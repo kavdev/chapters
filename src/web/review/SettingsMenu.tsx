@@ -39,6 +39,7 @@ const SHORTCUTS: [keys: string, action: string][] = [
     ["C", "Show or hide this chapter's files in the list"],
     ["Shift C", "Show or hide every chapter's files"],
     ["[", "Show or hide the chapter list"],
+    ["/", "Search the code at this commit"],
     ["?", "This list"],
 ]
 

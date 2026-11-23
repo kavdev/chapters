@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import type { FileChange, ReadyReviewSnapshot, Settings, SettingsPatch } from "../../shared/review"
 import type { FileReviewState } from "../../shared/reviewState"
 import { trpc } from "../api"
-import { ChevronDownIcon, ChevronUpIcon, SidebarIcon } from "../icons"
+import { ChevronDownIcon, ChevronUpIcon, SearchIcon, SidebarIcon } from "../icons"
 import { useShortcuts } from "../useShortcuts"
 
 import styles from "./ChangePane.module.css"
@@ -16,6 +16,7 @@ import { FileSection } from "./FileSection"
 import { FileStoryDialog } from "./story/FileStoryDialog"
 import { GoToChapterDialog } from "./GoToChapterDialog"
 import { foldKey, toSelection, type PinnedCommit } from "./pinnedCommit"
+import { SearchDialog } from "./SearchDialog"
 import { SettingsMenu } from "./SettingsMenu"
 import { useDiffOptions } from "./useDiffOptions"
 
@@ -124,6 +125,7 @@ export function ChangePane(props: ChangePaneProps) {
     const hasStory = (file: FileChange): boolean => (commitCountByPath.get(file.path) ?? 1) > 1
 
     const [storyPath, setStoryPath] = useState<string | null>(null)
+    const [isSearchOpen, setIsSearchOpen] = useState(false)
 
     const visibleFiles = files.filter((file) => !(settings.hideReviewed && props.stateOfFile(file) === "reviewed"))
     const isFolded = (file: FileChange): boolean =>
@@ -223,6 +225,7 @@ export function ChangePane(props: ChangePaneProps) {
         c: props.onToggleRailFiles,
         C: props.onToggleAllRailFiles,
         "[": () => props.onChangeSettings({ showRail: !settings.showRail }),
+        "/": () => setIsSearchOpen(true),
         n: () => setIsGoToOpen(true),
         ...chapterKeys,
     })
@@ -268,6 +271,15 @@ export function ChangePane(props: ChangePaneProps) {
                     </span>
                 </span>
                 <span className={styles.spacer} />
+                <button
+                    type="button"
+                    className={styles.iconButton}
+                    aria-label="Search the code at this commit"
+                    title="Search the code at this commit (/)"
+                    onClick={() => setIsSearchOpen(true)}
+                >
+                    <SearchIcon />
+                </button>
                 <button
                     type="button"
                     className={styles.toolbarButton}
@@ -345,6 +357,16 @@ export function ChangePane(props: ChangePaneProps) {
                     )}
                 </footer>
             </div>
+
+            {isSearchOpen && (
+                <SearchDialog
+                    reviewId={reviewId}
+                    commit={pinned.commit}
+                    number={pinned.position + 1}
+                    wrapLines={settings.wrapLines}
+                    onClose={() => setIsSearchOpen(false)}
+                />
+            )}
 
             {storyPath && (
                 <FileStoryDialog

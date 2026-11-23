@@ -25,6 +25,7 @@ import {
     type Repository,
 } from "./git/repository"
 import { runGit } from "./git/run"
+import { searchCommit, type SearchResult } from "./git/search"
 import { watchRepository } from "./git/watch"
 
 export type OpenReviewInput = {
@@ -227,6 +228,16 @@ export function createReviewService(database: Database, events: EventBus) {
                     () => undefined,
                 )
             }
+        },
+
+        /** Searches the repository as it was at a commit, by file name and by content. */
+        async search(reviewId: string, sha: string, query: string): Promise<SearchResult> {
+            return searchCommit((await requireReview(reviewId)).repositoryKey, sha, query)
+        },
+
+        /** A file's text at a commit, or null when the commit has no such file. */
+        async fileAt(reviewId: string, sha: string, path: string): Promise<string | null> {
+            return readFileAtRevision((await requireReview(reviewId)).repositoryKey, sha, path)
         },
 
         /** The patch of one file for a selection, without reading the rest of the change. */

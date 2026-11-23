@@ -6,7 +6,7 @@ const MAX_OUTPUT_BYTES = 256 * 1024 * 1024
 /** How long a command may run before it is stopped. The longest is a fetch of a large repository. */
 const TIMEOUT_MILLISECONDS = 10 * 60_000
 
-class CommandError extends Error {
+export class CommandError extends Error {
     constructor(
         readonly command: string,
         readonly args: readonly string[],

@@ -46,6 +46,8 @@ instead of as a service.
   fixup folded into a commit, files whose diff is unchanged are still reviewed. A file whose diff changed is
   flagged, and the flag opens what changed in it since you reviewed it.
 - **Story** (on a file changed by several chapters): the file as each of those chapters left it.
+- **Search** (the magnifier, or `/`): file names and code across the whole repository as it was at the open
+  commit.
 
 In the rail, opening a chapter shows its files, and they stay shown until hidden. The rail's right edge can be dragged
 to make it wider (double-click sets it back). The chapter list is one stop for `Tab`:
@@ -70,6 +72,7 @@ them.
 | `C`                   | Show or hide this chapter's files in the rail       |
 | `Shift+C`             | Show or hide every chapter's files                  |
 | `[`                   | Show or hide the rail                               |
+| `/`                   | Search the code at this commit                      |
 | `?`                   | The display settings, with this list of keys        |
 
 A key is told from its capital by `Shift` alone, so the keys work the same with Caps Lock on.

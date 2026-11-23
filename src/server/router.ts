@@ -22,6 +22,8 @@ export type Services = {
 }
 
 const reviewInput = z.object({ reviewId: z.string() })
+/** A commit named by its SHA. Nothing else is accepted, so a page can't pass git an option in its place. */
+const commitInput = reviewInput.extend({ sha: z.string().regex(/^[0-9a-f]{7,64}$/) })
 
 export function createAppRouter(services: Services) {
     const { events, reviews, marks, settings } = services
@@ -91,6 +93,14 @@ export function createAppRouter(services: Services) {
             patch: protectedProcedure
                 .input(reviewInput.extend({ selection: changeSelectionSchema }))
                 .query(async ({ input }) => ({ patch: await reviews.patch(input.reviewId, input.selection) })),
+
+            search: protectedProcedure
+                .input(commitInput.extend({ query: z.string().max(200) }))
+                .query(({ input }) => reviews.search(input.reviewId, input.sha, input.query)),
+
+            fileAt: protectedProcedure.input(commitInput.extend({ path: z.string() })).query(async ({ input }) => ({
+                contents: await reviews.fileAt(input.reviewId, input.sha, input.path),
+            })),
 
             filePatch: protectedProcedure
                 .input(reviewInput.extend({ selection: changeSelectionSchema, paths: z.array(z.string()).min(1) }))
