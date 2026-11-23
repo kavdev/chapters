@@ -197,7 +197,7 @@ export function useNoteEditing(reviewId: string, commit: CommitReference & { sha
         },
 
         remove(note: Note): void {
-            remove.mutate({ noteId: note.id })
+            remove.mutate({ noteIds: [note.id] })
         },
     }
 }

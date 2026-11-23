@@ -16,6 +16,11 @@ export function shortSha(sha: string): string {
     return sha.slice(0, 7)
 }
 
+/** An amount with the word for what is counted: "1 note", "3 notes". */
+export function count(amount: number, one: string, many: string): string {
+    return `${amount} ${amount === 1 ? one : many}`
+}
+
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" })
 
 const dayFormat = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" })

@@ -240,7 +240,7 @@
     border-bottom: 1px solid var(--border-faint);
 }
 
-/* How many notes of the reader's are on this file. It keeps them in sight while the file is folded. */
+/* How many notes of the reader's on this file are not sent yet. It keeps them in sight while the file is folded. */
 .notes {
     flex: none;
     padding: 0 7px;

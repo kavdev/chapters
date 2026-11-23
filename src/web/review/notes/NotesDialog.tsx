@@ -1,0 +1,231 @@
+import { useMutation } from "@tanstack/react-query"
+import { useEffect, useRef, useState } from "react"
+
+import {
+    composeNotesMessage,
+    isWaitingToBeSent,
+    noteLocation,
+    noteSummary,
+    type MessageChapter,
+    type Note,
+} from "../../../shared/note"
+import { queryClient, trpc } from "../../api"
+import { copyText } from "../../copyText"
+import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "../../Dialog"
+import { count, formatDate } from "../../format"
+import { CopyIcon } from "../../icons"
+import { Keys } from "../../Keys"
+
+import styles from "./NotesDialog.module.css"
+
+type NotesDialogProps = {
+    reviewId: string
+    reviewTitle: string
+    chapters: readonly MessageChapter[]
+    notes: readonly Note[]
+    /** Closes the dialog and brings a note into view where it sits in the diff. */
+    onShowNote: (note: Note) => void
+    onClose: () => void
+}
+
+/** How long the button says "Copied" after a copy. */
+const SAY_COPIED_FOR_MILLISECONDS = 2400
+
+/**
+ * Every note of the review, under its chapter, to copy for an agent or to delete.
+ *
+ * - The notes that wait to be sent start ticked.
+ * - The button copies the ticked ones as one message, to paste into an agent's thread.
+ * - The ticked ones can be deleted, after one question.
+ * - A row's place (its file and line) is a link that leaves the dialog for the note in the diff.
+ */
+export function NotesDialog(props: NotesDialogProps) {
+    const { notes, chapters } = props
+    const dialog = useRef<HTMLDialogElement>(null)
+    const [chosen, setChosen] = useState<ReadonlySet<string>>(
+        () => new Set(notes.filter(isWaitingToBeSent).map((note) => note.id)),
+    )
+    /** What the last press of the button did, said beside it for a moment. */
+    const [outcome, setOutcome] = useState<string | null>(null)
+    const [isConfirmingDelete, setIsConfirmingDelete] = useState(false)
+    const primary = useRef<HTMLButtonElement>(null)
+
+    useEffect(() => {
+        if (outcome === null) {
+            return
+        }
+
+        const timer = window.setTimeout(() => setOutcome(null), SAY_COPIED_FOR_MILLISECONDS)
+
+        return () => window.clearTimeout(timer)
+    }, [outcome])
+
+    const refresh = () => queryClient.invalidateQueries(trpc.notes.list.queryFilter({ reviewId: props.reviewId }))
+    const markSent = useMutation(trpc.notes.markSent.mutationOptions({ onSuccess: refresh }))
+    const remove = useMutation(
+        trpc.notes.remove.mutationOptions({
+            onSuccess: () => {
+                setIsConfirmingDelete(false)
+                void refresh()
+            },
+        }),
+    )
+
+    const selected = notes.filter((note) => chosen.has(note.id))
+    const message = composeNotesMessage(props.reviewTitle, chapters, selected)
+    const canSend = selected.length > 0
+
+    function toggle(noteId: string): void {
+        setIsConfirmingDelete(false)
+        setChosen((current) => {
+            const next = new Set(current)
+            if (!next.delete(noteId)) {
+                next.add(noteId)
+            }
+
+            return next
+        })
+    }
+
+    function tickOnly(ticked: readonly Note[]): void {
+        setIsConfirmingDelete(false)
+        setChosen(new Set(ticked.map((note) => note.id)))
+    }
+
+    /** Copies the ticked notes as one message, and records that they went. */
+    function copy(): void {
+        if (canSend && copyText(message)) {
+            markSent.mutate({ noteIds: selected.map((note) => note.id) })
+            setOutcome("Copied")
+        }
+    }
+
+    return (
+        <Dialog
+            ref={dialog}
+            className={styles.dialog}
+            startsOn={primary}
+            onClose={props.onClose}
+            onKeyDown={(event) => {
+                // Ctrl+Enter copies from anywhere in the dialog, a checkbox included.
+                if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+                    event.preventDefault()
+                    copy()
+                }
+            }}
+        >
+            <DialogHeader className={styles.header}>
+                <DialogTitle>Notes</DialogTitle>
+            </DialogHeader>
+
+            <div className={styles.list}>
+                {notes.length === 0 && (
+                    <p className={styles.empty}>
+                        No notes yet. Point at a line of a diff and press the +, or press <kbd>M</kbd> for a note on
+                        the current file.
+                    </p>
+                )}
+                {chapters.map((chapter) => {
+                    const ofChapter = notes.filter((note) => note.commit.changeKey === chapter.changeKey)
+                    if (ofChapter.length === 0) {
+                        return null
+                    }
+
+                    return (
+                        <section key={chapter.changeKey}>
+                            <h3 className={styles.chapter}>
+                                {chapter.number} · {chapter.subject}
+                            </h3>
+                            {ofChapter.map((note) => {
+                                return (
+                                    <label
+                                        key={note.id}
+                                        className={`${styles.row} ${chosen.has(note.id) ? styles.chosen : ""}`}
+                                    >
+                                        <input
+                                            type="checkbox"
+                                            checked={chosen.has(note.id)}
+                                            onChange={() => toggle(note.id)}
+                                        />
+                                        <button
+                                            type="button"
+                                            className={styles.location}
+                                            title="Show this note in the diff"
+                                            onClick={() => {
+                                                dialog.current?.close()
+                                                props.onShowNote(note)
+                                            }}
+                                        >
+                                            {noteLocation(note) ?? "commit"}
+                                            {note.lines?.side === "deletions" ? ", before" : ""}
+                                        </button>
+                                        <span className={styles.summary}>{noteSummary(note)}</span>
+                                        {note.sentAt && (
+                                            <span className={styles.tag} title={formatDate(note.sentAt)}>
+                                                copied
+                                            </span>
+                                        )}
+                                    </label>
+                                )
+                            })}
+                        </section>
+                    )
+                })}
+            </div>
+
+            <DialogFooter className={styles.footer}>
+                {notes.length > 0 && (
+                    <span className={styles.ticks} role="group" aria-label="Tick">
+                        <button type="button" onClick={() => tickOnly(notes)}>
+                            All
+                        </button>
+                        <button type="button" onClick={() => tickOnly([])}>
+                            None
+                        </button>
+                    </span>
+                )}
+                {isConfirmingDelete && canSend ? (
+                    <span className={styles.confirm} role="group" aria-label="Delete the ticked ones?">
+                        Delete {count(selected.length, "note", "notes")}?
+                        <button
+                            type="button"
+                            className={`${styles.link} ${styles.danger}`}
+                            disabled={remove.isPending}
+                            onClick={() => remove.mutate({ noteIds: selected.map((note) => note.id) })}
+                        >
+                            Delete
+                        </button>
+                        <button type="button" className={styles.link} onClick={() => setIsConfirmingDelete(false)}>
+                            Keep
+                        </button>
+                    </span>
+                ) : (
+                    canSend && (
+                        <button
+                            type="button"
+                            className={`${styles.link} ${styles.danger}`}
+                            onClick={() => setIsConfirmingDelete(true)}
+                        >
+                            Delete {selected.length} ticked…
+                        </button>
+                    )
+                )}
+                {remove.error && <span className={styles.failure}>Not deleted. {remove.error.message}</span>}
+                <span className={styles.spacer} />
+                <span className={styles.hint} role="status">
+                    {outcome}
+                </span>
+                <button
+                    ref={primary}
+                    type="button"
+                    className={`${styles.button} ${styles.primary} ${canSend ? "" : styles.disabled}`}
+                    aria-disabled={!canSend}
+                    title={canSend ? "Copies the ticked ones as one message for an agent." : "Tick at least one."}
+                    onClick={copy}
+                >
+                    <CopyIcon /> Copy {count(selected.length, "note", "notes")} <Keys>Ctrl ↵</Keys>
+                </button>
+            </DialogFooter>
+        </Dialog>
+    )
+}

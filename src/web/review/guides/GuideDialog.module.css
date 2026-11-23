@@ -159,6 +159,7 @@
     background: var(--accent-hover);
 }
 
+/* As the Notes dialog's button is with nothing ticked. */
 .confirm:disabled {
     border-color: var(--border);
     background: var(--control);

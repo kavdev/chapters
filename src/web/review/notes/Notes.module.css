@@ -14,6 +14,12 @@
     white-space: normal;
 }
 
+.sent {
+    border-left-color: var(--border);
+    /* A step back from the card, in both themes: the panel's gray is the card's own in the dark one. */
+    background: color-mix(in srgb, var(--text) 3%, var(--raised));
+}
+
 /* The open composer is only its box. */
 .composer {
     padding-top: 8px;
@@ -33,6 +39,10 @@
 .heading > svg {
     width: 13px;
     height: 13px;
+}
+
+summary.heading {
+    cursor: pointer;
 }
 
 .kind {
@@ -105,13 +115,18 @@
     font: 12px/1.5 var(--font-mono);
 }
 
-.summary {
+.sentSummary {
     flex: 1;
     min-width: 0;
     overflow: hidden;
     color: var(--text);
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+/* Unfolded, a sent note shows its words in full below, so the one-line version of them steps aside. */
+.sent[open] .sentSummary {
+    visibility: hidden;
 }
 
 /*

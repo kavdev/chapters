@@ -143,7 +143,8 @@ chapters action remove land
 | `↓` `↑` `←` `→`       | With a line picked: move it (`Esc` lets go of it)    |
 | `M`                   | Write a note on the picked line, or else the file    |
 | `Shift+M`             | Write a note on the commit                           |
-| `Ctrl+Enter`          | In Write guides: start                               |
+| `T`                   | Notes: copy them for an agent                        |
+| `Ctrl+Enter`          | In Notes: copy the ticked. In Write guides: start    |
 | `G`                   | Write guides                                         |
 | `O`                   | Pull request overview, and back (`A` in it: approve) |
 | `?`                   | The display settings, with this list of keys         |
@@ -167,7 +168,7 @@ and the effort are picked. A guide is stored against what the commit changes, so
 
 ## Notes
 
-A note is private to you. Point at a line of a diff and press the +, drag across line numbers
+A note is private to you until you send it. Point at a line of a diff and press the +, drag across line numbers
 for a range, or press `M` for the whole file and `Shift+M` for the commit. A file's header and the toolbar,
 beside the search, have a button for the same.
 
@@ -191,6 +192,13 @@ beside the search, have a button for the same.
   again, and a note on one of them shows above the file's diff with its code until you unfold them.
 - **Collapsing.** The first line of a note and of a guide's warning above a file collapses it to
   that line, and opens it again. What you collapse stays so until the page is reloaded.
+- **The notes dialog** (`T`) lists every note under its chapter. Notes that wait to be sent start
+  ticked. The button copies the ticked ones as one Markdown
+  message, to paste into the thread of the agent that works on the branch. "Delete N ticked" removes them
+  after one question. A row's file and line is a link to the note in the diff.
+- **Chapters you name.** When a note says "fold this into chapter 2" and chapter 2 has no notes of its own, the
+  message lists that chapter with its SHA and subject, so the agent knows which commit you mean.
+- **A sent note** stays at its line, folded, and can be deleted or sent again.
 
 A note belongs to its commit, not to a review. It follows the commit through a rebase or an amend, and shows in
 every review of the repository that has the commit.

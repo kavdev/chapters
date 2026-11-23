@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from "react"
 
 import { noteSummary, type Note } from "../../../shared/note"
 import { Chevron } from "../../Chevron"
+import { formatDate } from "../../format"
 import { ChatIcon } from "../../icons"
 
-import { useCollapsed } from "../useCollapsed"
+import { useCollapsed, useOpened } from "../useCollapsed"
 
 import styles from "./Notes.module.css"
 
@@ -100,12 +101,19 @@ function CollapseButton(props: { label: string; isCollapsed: boolean; onToggle: 
     )
 }
 
-/** A note as it sits in the diff: its words, with Edit and Delete. */
+/**
+ * A note as it sits in the diff.
+ *
+ * - Not sent yet, it shows its words, with Edit and Delete.
+ * - Sent, it is folded down to a line saying where it went, and can be unfolded or deleted.
+ */
 export function NoteCard(props: NoteCardProps) {
     const { note } = props
     const [isCollapsed, toggleCollapsed] = useCollapsed(`note:${note.id}`)
     const deleteButton = <DeleteNoteButton question="Delete this note?" onDelete={props.onDelete} />
+    const [isOpen, setIsOpen] = useOpened(`note:${note.id}`)
 
+    const sentAt = note.sentAt
     const thread = (
         <>
             {note.body && <div className={`${styles.body} ${styles.typed}`}>{note.body}</div>}
@@ -115,13 +123,33 @@ export function NoteCard(props: NoteCardProps) {
         </>
     )
 
+    if (sentAt) {
+        return (
+            <details
+                className={`${styles.note} ${styles.sent}`}
+                data-note-id={note.id}
+                open={isOpen}
+                onToggle={(event) => setIsOpen(event.currentTarget.open)}
+            >
+                <summary className={styles.heading}>
+                    <ChatIcon />
+                    <Chevron isOpen={isOpen} />
+                    <span>✓ Copied · {formatDate(sentAt)}</span>
+                    <span className={styles.sentSummary}>{noteSummary(note)}</span>
+                    <span className={styles.headingEnd}>{deleteButton}</span>
+                </summary>
+                {thread}
+            </details>
+        )
+    }
+
     return (
-        <div className={styles.note}>
+        <div className={styles.note} data-note-id={note.id}>
             <div className={styles.heading}>
                 <ChatIcon />
                 <CollapseButton label="Note" isCollapsed={isCollapsed} onToggle={toggleCollapsed} />
-                <span>{describePlace(note)}</span>
-                {isCollapsed && <span className={styles.summary}>{noteSummary(note)}</span>}
+                <span>{describePlace(note)} · not sent</span>
+                {isCollapsed && <span className={styles.sentSummary}>{noteSummary(note)}</span>}
                 {props.hasLostItsLines && (
                     <span className={styles.lost}>Its lines are not among the ones this diff shows</span>
                 )}

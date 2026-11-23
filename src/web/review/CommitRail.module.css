@@ -241,7 +241,7 @@
     white-space: nowrap;
 }
 
-/* How many notes a chapter has, on a line of its own under the count so the subject keeps its width. */
+/* How many unsent notes a chapter has, on a line of its own under the count so the subject keeps its width. */
 .notes {
     display: block;
     width: max-content;
@@ -362,6 +362,22 @@
 
 .headerActions button:hover {
     background: var(--hover);
+    color: var(--text);
+}
+
+/* A header button with something waiting behind it, such as notes not sent yet. */
+.headerActions button.wanted {
+    color: var(--text);
+}
+
+/* One with nothing behind it yet. It is there to be found, and stays out of the way. */
+.headerActions button.idle {
+    border-color: transparent;
+    background: transparent;
+    color: var(--faint);
+}
+
+.headerActions button.idle:hover {
     color: var(--text);
 }
 

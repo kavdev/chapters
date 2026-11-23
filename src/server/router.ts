@@ -191,7 +191,13 @@ export function createAppRouter(services: Services) {
                 .input(noteInput.extend({ body: z.string().trim().min(1) }))
                 .mutation(({ input }) => notes.update(input.noteId, input.body)),
 
-            remove: protectedProcedure.input(noteInput).mutation(({ input }) => notes.remove(input.noteId)),
+            remove: protectedProcedure
+                .input(z.object({ noteIds: z.array(z.string()).min(1) }))
+                .mutation(({ input }) => notes.remove(input.noteIds)),
+
+            markSent: protectedProcedure
+                .input(z.object({ noteIds: z.array(z.string()).min(1) }))
+                .mutation(({ input }) => notes.markSent(input.noteIds)),
         }),
 
         projects: router({

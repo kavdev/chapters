@@ -47,6 +47,8 @@ const noteSchema = noteDraftSchema.extend({
      * note's lines may have moved or be gone.
      */
     isCommitRewritten: z.boolean(),
+    /** When the note was last copied for an agent. Null for one that has not been. */
+    sentAt: z.string().nullable(),
     createdAt: z.string(),
 })
 export type Note = z.infer<typeof noteSchema>

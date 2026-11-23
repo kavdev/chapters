@@ -2,7 +2,7 @@ import type { FileDiffMetadata } from "@pierre/diffs"
 import type { FileDiffOptions } from "@pierre/diffs/react"
 import { useReducer, useRef, type CSSProperties } from "react"
 
-import type { Note } from "../../shared/note"
+import { isWaitingToBeSent, type Note } from "../../shared/note"
 import type { Callout, FileChange } from "../../shared/review"
 import type { FileReviewState } from "../../shared/reviewState"
 
@@ -91,6 +91,7 @@ export function FileSection(props: FileSectionProps) {
         window.setTimeout(placeAgain, 400)
         window.setTimeout(placeAgain, 1500)
     }
+    const unsentNotes = props.notes.filter(isWaitingToBeSent).length
     const { composer } = props.editing
     // A new note on the whole file is written between the header and the diff.
     const hasNewFileNote =
@@ -138,9 +139,9 @@ export function FileSection(props: FileSectionProps) {
                 {props.callouts.map((callout, position) => (
                     <CalloutChip key={position} callout={callout} opensToLeft />
                 ))}
-                {props.notes.length > 0 && (
+                {unsentNotes > 0 && (
                     <span className={styles.notes}>
-                        {props.notes.length} {props.notes.length === 1 ? "note" : "notes"}
+                        {unsentNotes} {unsentNotes === 1 ? "note" : "notes"}
                     </span>
                 )}
                 {props.storyChapters > 1 && (

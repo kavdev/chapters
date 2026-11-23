@@ -43,6 +43,8 @@ type PullRequestPageProps = {
     onToggleAllRailFiles: () => void
     /** Opens the dialog that writes guides for the review's commits. */
     onAskForGuides: () => void
+    /** Opens the dialog that sends notes to an agent. */
+    onSendNotes: () => void
     /** The Linear projects the review's tickets are in, once Linear has answered. */
     projects: ReviewProjects | undefined
     /** Opens the view of the tickets' Linear project. Missing when the review's tickets are in no project. */
@@ -118,6 +120,7 @@ export function PullRequestPage(props: PullRequestPageProps) {
         // The rail's own buttons show these keys, so they work here as they do beside a commit.
         C: props.onToggleAllRailFiles,
         g: props.onAskForGuides,
+        t: props.onSendNotes,
         l: () => props.onShowProject?.(),
         // Escape closes the innermost thing that is open: the list of checks first, then the overview. The menu
         // of actions closes itself on it, since these keys rest while a menu is open.

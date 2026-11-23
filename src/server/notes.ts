@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto"
 import type { Note, NoteDraft } from "../shared/note"
 import type { CommitSummary } from "../shared/review"
 
+import { inBatches, MAX_LISTED_VALUES } from "./batches"
 import type { Database } from "./database"
 import type { EventBus } from "./events"
 import type { Note as NoteRow } from "./generated/prisma/client"
@@ -46,6 +47,7 @@ function toNote(row: NoteRow, commits: readonly CommitSummary[]): Note | null {
             : null,
         body: row.body,
         isCommitRewritten: commit.changeKey !== row.changeKey,
+        sentAt: row.sentAt?.toISOString() ?? null,
         createdAt: row.createdAt.toISOString(),
     }
 }
@@ -112,8 +114,19 @@ export function createNoteService(database: Database, reviews: ReviewService, ev
             events.publish({ type: "notesChanged" })
         },
 
-        async remove(noteId: string): Promise<void> {
-            await database.note.deleteMany({ where: { id: noteId } })
+        async remove(noteIds: readonly string[]): Promise<void> {
+            for (const batch of inBatches(noteIds, MAX_LISTED_VALUES)) {
+                await database.note.deleteMany({ where: { id: { in: batch } } })
+            }
+            events.publish({ type: "notesChanged" })
+        },
+
+        /** Records that notes were copied for an agent. They stay where they are, folded away. */
+        async markSent(noteIds: readonly string[]): Promise<void> {
+            await database.note.updateMany({
+                where: { id: { in: [...noteIds] } },
+                data: { sentAt: new Date() },
+            })
             events.publish({ type: "notesChanged" })
         },
     }

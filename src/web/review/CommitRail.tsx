@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent } from "react"
 
-import type { Note } from "../../shared/note"
+import { isWaitingToBeSent, type Note } from "../../shared/note"
 import type { PullRequestOverview } from "../../shared/pullRequest"
 import type { CalloutLevel, CommitSummary, FileChange, GuideState, ReadyReviewSnapshot } from "../../shared/review"
 import {
@@ -44,6 +44,8 @@ type CommitRailProps = {
     tickets: readonly Ticket[]
     /** The reader's notes on the review's commits. */
     notes: readonly Note[]
+    /** Opens the dialog that sends notes to an agent. */
+    onSendNotes: () => void
     /** Opens the view of the tickets' Linear project. Missing when the review's tickets are in no project. */
     onShowProject: (() => void) | undefined
     /** The review's pull request as GitHub has it, or why it could not be read. Null for a review of local refs. */
@@ -139,6 +141,7 @@ export function CommitRail(props: CommitRailProps) {
 
     const commitKeys = snapshot.commits.map((commit) => commit.changeKey)
     const areAllExpanded = snapshot.commits.length > 0 && snapshot.commits.every(isCommitExpanded)
+    const unsentNotes = props.notes.filter(isWaitingToBeSent).length
     /** The number a pull request's review is titled with, such as `#6851`. Empty for any other review. */
     const pullRequestMark = /^#\d+(?= )/.exec(review.title)?.[0] ?? ""
     // The ticket each chapter is about: the first its message names. Chapters next to each other about the same
@@ -213,6 +216,18 @@ export function CommitRail(props: CommitRailProps) {
                             Project <kbd>L</kbd>
                         </button>
                     )}
+                    <button
+                        type="button"
+                        className={props.notes.length > 0 ? styles.wanted : styles.idle}
+                        title={
+                            props.notes.length === 0
+                                ? "Your notes on this review. There are none yet."
+                                : `Your notes on this review. ${unsentNotes === 0 ? "None waits" : unsentNotes === 1 ? "1 waits" : `${unsentNotes} wait`} to be sent.`
+                        }
+                        onClick={props.onSendNotes}
+                    >
+                        {props.notes.length > 0 ? `Notes (${props.notes.length})` : "Notes"} <kbd>T</kbd>
+                    </button>
                 </div>
             </header>
 
@@ -253,8 +268,11 @@ export function CommitRail(props: CommitRailProps) {
                                     subject={commit.subject}
                                     tickets={ticketsOfCommit(commit, props.tickets)}
                                     saidAbove={props.groupByTicket ? run.ticket : null}
-                                    notes={
-                                        props.notes.filter((note) => note.commit.changeKey === commit.changeKey).length
+                                    unsentNotes={
+                                        props.notes.filter(
+                                            (note) =>
+                                                note.commit.changeKey === commit.changeKey && isWaitingToBeSent(note),
+                                        ).length
                                     }
                                     progress={commitProgress(markIndex, commit)}
                                     guideStatus={props.guideStates[commit.changeKey]?.status}
@@ -291,8 +309,8 @@ function CommitRow(props: {
     tickets: readonly Ticket[]
     /** The ticket named in the heading above this chapter, which the row then doesn't repeat. */
     saidAbove: Ticket | null
-    /** How many notes of the reader's are on this commit. */
-    notes: number
+    /** How many notes of the reader's on this commit are not sent yet. */
+    unsentNotes: number
     progress: Progress
     /** Where the commit's guide stands, or undefined when it has none. */
     guideStatus: GuideState["status"] | undefined
@@ -347,9 +365,9 @@ function CommitRow(props: {
                         </span>
                     )}
                     <StateIcon progress={progress} /> {progress.reviewed}/{progress.total}
-                    {props.notes > 0 && (
-                        <span className={styles.notes} title="Notes of yours on this chapter">
-                            {props.notes} {props.notes === 1 ? "note" : "notes"}
+                    {props.unsentNotes > 0 && (
+                        <span className={styles.notes} title="Notes of yours on this chapter that are not sent yet">
+                            {props.unsentNotes} {props.unsentNotes === 1 ? "note" : "notes"}
                         </span>
                     )}
                 </span>

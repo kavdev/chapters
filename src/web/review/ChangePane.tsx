@@ -54,6 +54,12 @@ type ChangePaneProps = {
     tickets: readonly Ticket[]
     /** The reader's notes on the pinned commit. */
     notes: readonly Note[]
+    /** A note to bring into view. The counter makes a repeated request for one note count. */
+    shownNote: { noteId: string; request: number } | null
+    /** Called once the note is in view, or can't be found, so that it is not shown again on the next draw. */
+    onNoteShown: () => void
+    /** Opens the dialog that sends notes to an agent. */
+    onSendNotes: () => void
     /** Opens the view of the tickets' Linear project. Missing when the review's tickets are in no project. */
     onShowProject: (() => void) | undefined
     stateOfFile: (file: FileChange) => FileReviewState
@@ -78,6 +84,16 @@ type ChangePaneProps = {
     onToggleAllRailFiles: () => void
     onChangeSettings: (changes: SettingsPatch) => void
 }
+
+/** How long a note that was asked for is looked for before giving up: its diff may take a while to load. */
+const FIND_NOTE_FOR_MILLISECONDS = 6_000
+
+/** The ring a note is lit with for a moment when it is brought into view. */
+const NOTE_FLASH: Keyframe[] = [
+    { boxShadow: "0 0 0 2px var(--accent)" },
+    { boxShadow: "0 0 0 2px var(--accent)", offset: 0.6 },
+    { boxShadow: "0 0 0 2px transparent" },
+]
 
 /** Why a file starts folded, other than being reviewed. Null when it starts open. */
 function defaultFoldReason(file: FileChange, settings: Settings): string | null {
@@ -228,6 +244,39 @@ export function ChangePane(props: ChangePaneProps) {
             pendingScroll.current = null
         }
     }, [patchQuery.data])
+
+    // A note asked for is scrolled to once it is drawn. Its diff may still be loading, or drawing the diffs above
+    // it, so it is looked for until it is there and has stopped moving. It is lit for a moment when found.
+    const noteShown = useRef(props.onNoteShown)
+    noteShown.current = props.onNoteShown
+    useEffect(() => {
+        const noteId = props.shownNote?.noteId
+        if (!noteId) {
+            return
+        }
+
+        const startedAt = Date.now()
+        let settledTop: number | null = null
+        const timer = window.setInterval(() => {
+            const card = scroller.current?.querySelector<HTMLElement>(`[data-note-id="${CSS.escape(noteId)}"]`)
+            // In view and where the last look left it: nothing above it is still growing.
+            const hasSettled = card !== null && card !== undefined && card.getBoundingClientRect().top === settledTop
+            if (hasSettled) {
+                card.animate(NOTE_FLASH, { duration: 1400, easing: "ease-out" })
+            }
+            if (hasSettled || Date.now() - startedAt > FIND_NOTE_FOR_MILLISECONDS) {
+                window.clearInterval(timer)
+                noteShown.current()
+
+                return
+            }
+
+            card?.scrollIntoView({ block: "center" })
+            settledTop = card?.getBoundingClientRect().top ?? null
+        }, 120)
+
+        return () => window.clearInterval(timer)
+    }, [props.shownNote])
 
     function startFileNote(file: FileChange): void {
         // A folded file would hide the note being written on it.
@@ -405,6 +454,7 @@ export function ChangePane(props: ChangePaneProps) {
         // open lets go of the picked line.
         Escape: () => (editing.composer ? editing.dismiss() : editing.pick(null)),
         m: startNote,
+        t: props.onSendNotes,
         l: () => props.onShowProject?.(),
         M: startCommitNote,
         n: () => setIsGoToOpen(true),

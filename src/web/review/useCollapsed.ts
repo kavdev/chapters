@@ -20,3 +20,23 @@ export function useCollapsed(key: string): [isCollapsed: boolean, toggle: () => 
         },
     ]
 }
+
+/** What the reader has opened or folded of the things that start folded, by a key of its own. */
+const opened = new Map<string, boolean>()
+
+/**
+ * Whether something that is folded to one line until it is opened, such as a note that was sent, is open, and
+ * what opens or folds it. Kept as `useCollapsed` keeps its choices: until the page is reloaded, whatever commit is
+ * on screen in between.
+ */
+export function useOpened(key: string): [isOpen: boolean, setIsOpen: (isOpen: boolean) => void] {
+    const [isOpen, setIsOpen] = useState(() => opened.get(key) ?? false)
+
+    return [
+        isOpen,
+        (next) => {
+            opened.set(key, next)
+            setIsOpen(next)
+        },
+    ]
+}

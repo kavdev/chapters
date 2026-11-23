@@ -37,6 +37,7 @@ import {
 } from "./pinnedCommit"
 import { ProjectDialog } from "./project/ProjectDialog"
 import { PullRequestPage } from "./pullRequest/PullRequestPage"
+import { NotesDialog } from "./notes/NotesDialog"
 import { ReadyToMergeDialog } from "./tickets/ReadyToMergeDialog"
 import { ticketsCompletedBy, ticketsOfCommit } from "./tickets/tickets"
 import styles from "./ReviewScreen.module.css"
@@ -196,6 +197,16 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
     const notesQuery = useQuery(trpc.notes.list.queryOptions({ reviewId }))
     /** The reader's notes on the commits of the review. */
     const notes = notesQuery.data ?? NO_NOTES
+    const messageChapters = useMemo(
+        () =>
+            snapshot.commits.map((commit, position) => ({
+                number: position + 1,
+                sha: commit.sha,
+                subject: commit.subject,
+                changeKey: commit.changeKey,
+            })),
+        [snapshot.commits],
+    )
     // The Linear projects the review's tickets are in. They change slowly; the dialog asks afresh when it opens.
     const projectsQuery = useQuery(
         trpc.projects.forReview.queryOptions({ reviewId }, { staleTime: 60_000, refetchInterval: 120_000 }),
@@ -207,6 +218,10 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
         setIsProjectOpen(true)
         void queryClient.invalidateQueries(trpc.projects.forReview.queryFilter({ reviewId }))
     }
+    const [isSendingNotes, setIsSendingNotes] = useState(false)
+    const openSendNotes = (): void => setIsSendingNotes(true)
+    /** A note to bring into view in the diff, as a row of the send dialog asks. The pane says when it has. */
+    const [shownNote, setShownNote] = useState<{ noteId: string; request: number } | null>(null)
     const pinnedNotes = useMemo(
         () => notes.filter((note) => note.commit.changeKey === pinned.commit.changeKey),
         [notes, pinned],
@@ -269,6 +284,36 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
         if (unreviewed) {
             openCommit(unreviewed.sha)
         }
+    }
+
+    /**
+     * Brings a note into view where it sits: opens its chapter, unfolds its file, and has the pane scroll to it.
+     * A note whose commit has left the review has no place to show.
+     */
+    function showNote(note: Note): void {
+        const commit =
+            snapshot.commits.find((candidate) => candidate.changeKey === note.commit.changeKey) ??
+            snapshot.commits.find((candidate) => candidate.subject === note.commit.subject)
+        if (commit) {
+            showInChapter(commit, note.path, note.id)
+        }
+    }
+
+    /** Opens a chapter, unfolds a file of it, and has the pane scroll to the card with an id and light it. */
+    function showInChapter(commit: CommitSummary, path: string | null, cardId: string): void {
+        if (!(isPinnedCurrent && pinned.commit.sha === commit.sha)) {
+            setPinned((current) => pinCommit(snapshot, commit.sha) ?? current)
+        }
+        setRailExpanded([commit.changeKey], true)
+
+        const file = commit.files.find((candidate) => candidate.path === path)
+        if (file) {
+            // A folded file hides its notes.
+            setFoldOverrides((current) => ({ ...current, [foldKey(file)]: false }))
+        }
+        setShownFile((current) => (file ? { path: file.path, request: (current?.request ?? 0) + 1 } : null))
+        setIsOverviewOpen(false)
+        setShownNote((current) => ({ noteId: cardId, request: (current?.request ?? 0) + 1 }))
     }
 
     const { mutate: saveViewState } = useMutation(trpc.reviews.setViewState.mutationOptions())
@@ -429,6 +474,7 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
                     expansion={railExpansion}
                     tickets={tickets}
                     notes={notes}
+                    onSendNotes={openSendNotes}
                     onShowProject={hasProject ? openProject : undefined}
                     pullRequest={isPullRequest ? { overview: pullRequest, error: pullRequestError } : null}
                     isOverviewOpen={isOverviewOpen}
@@ -485,6 +531,7 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
                     projects={projects}
                     onToggleAllRailFiles={toggleAllRailFiles}
                     onAskForGuides={askForAllGuides}
+                    onSendNotes={openSendNotes}
                     onShowProject={hasProject ? openProject : undefined}
                     settings={settings}
                     commitNumber={pinned.position + 1}
@@ -509,6 +556,9 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
                     guideState={pinnedGuide}
                     tickets={pinnedTickets}
                     notes={pinnedNotes}
+                    shownNote={shownNote}
+                    onNoteShown={() => setShownNote(null)}
+                    onSendNotes={openSendNotes}
                     onShowProject={hasProject ? openProject : undefined}
                     currentPath={currentPath}
                     onSetCurrentPath={setCurrentPath}
@@ -552,6 +602,17 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
                     projects={projects}
                     error={projectsQuery.error?.message ?? null}
                     onClose={() => setIsProjectOpen(false)}
+                />
+            )}
+
+            {isSendingNotes && (
+                <NotesDialog
+                    reviewId={reviewId}
+                    reviewTitle={snapshot.review.title}
+                    chapters={messageChapters}
+                    notes={notes}
+                    onShowNote={showNote}
+                    onClose={() => setIsSendingNotes(false)}
                 />
             )}
 
