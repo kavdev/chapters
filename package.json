@@ -1,0 +1,58 @@
+{
+    "name": "chapters",
+    "version": "0.1.0",
+    "private": true,
+    "description": "Commit-by-commit code review that runs on your own machine.",
+    "license": "MIT",
+    "type": "module",
+    "engines": {
+        "node": ">=24.11"
+    },
+    "bin": {
+        "chapters": "./bin/chapters.js"
+    },
+    "scripts": {
+        "dev": "node scripts/dev.js",
+        "build": "prisma generate && vite build",
+        "start": "tsx src/server/main.ts",
+        "typecheck": "tsc --noEmit",
+        "test": "vitest run",
+        "format": "prettier --write .",
+        "format:check": "prettier --check .",
+        "db:migrate": "prisma migrate dev"
+    },
+    "dependencies": {
+        "@fontsource-variable/geist-mono": "^5.3.0",
+        "@fontsource-variable/inter": "^5.3.0",
+        "@pierre/diffs": "^1.7.0",
+        "@prisma/adapter-better-sqlite3": "7.10.1",
+        "@prisma/client": "7.10.1",
+        "@tanstack/react-query": "^5.108.3",
+        "@trpc/client": "^11.29.7",
+        "@trpc/server": "^11.29.7",
+        "@trpc/tanstack-react-query": "^11.29.7",
+        "better-sqlite3": "^12.11.1",
+        "prisma": "7.10.1",
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1",
+        "react-markdown": "^10.1.0",
+        "rehype-raw": "^7.0.0",
+        "rehype-sanitize": "^6.0.0",
+        "remark-gfm": "^4.0.1",
+        "tsx": "^4.23.15",
+        "ws": "^8.23.0",
+        "zod": "^4.6.7"
+    },
+    "devDependencies": {
+        "@types/better-sqlite3": "^9.6.0",
+        "@types/node": "^24.19.2",
+        "@types/react": "^19.3.0",
+        "@types/react-dom": "^19.3.0",
+        "@types/ws": "^8.18.2",
+        "@vitejs/plugin-react": "^6.3.0",
+        "prettier": "^3.10.1",
+        "typescript": "^7.0.2",
+        "vite": "^8.3.8",
+        "vitest": "^5.1.1"
+    }
+}

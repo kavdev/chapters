@@ -1,0 +1,56 @@
+generator client {
+    provider = "prisma-client"
+    output   = "../src/server/generated/prisma"
+}
+
+datasource db {
+    provider = "sqlite"
+}
+
+/// One thing being reviewed: the commits between a base and a head in one repository.
+model Review {
+    id                String   @id
+    /// The repository's shared git directory. Worktrees of one repository share it, so marks follow the
+    /// repository, and git runs against it so a review outlives the worktree it was opened from.
+    repositoryKey     String
+    /// The checkout the review was opened from. Shown to the reader.
+    repositoryPath    String
+    title             String
+    /// "range" for local refs, "pullRequest" for a GitHub pull request fetched into refs/chapters/.
+    kind              String
+    baseRef           String
+    headRef           String
+    pullRequestNumber Int?
+    pullRequestUrl    String?
+    /// JSON: the selected commit and the files folded or unfolded by hand. See `viewStateSchema`.
+    viewState         String   @default("{}")
+    createdAt         DateTime @default(now())
+    openedAt          DateTime @default(now())
+
+    @@unique([repositoryKey, baseRef, headRef])
+}
+
+/// A file marked as reviewed. The mark belongs to the content of the file's diff, not to a commit SHA, so it
+/// survives a rebase or a fixup folded into another commit as long as that file's diff is unchanged.
+model FileMark {
+    id            Int      @id @default(autoincrement())
+    repositoryKey String
+    path          String
+    /// Hash of the lines the diff adds and removes. See `summarizeSection`.
+    diffKey       String
+    /// Subject of the commit the diff was in, or null for a mark made in the all-changes view. Used to tell
+    /// "this file changed since you reviewed it" apart from "never reviewed".
+    commitSubject String?
+    /// The commit the diff was in when it was marked, kept so the old diff can still be shown.
+    commitSha     String?
+    markedAt      DateTime @default(now())
+
+    @@unique([repositoryKey, path, diffKey])
+    @@index([repositoryKey, path])
+}
+
+/// App-wide preferences, such as the diff layout. One row per key, JSON in `value`.
+model Setting {
+    key   String @id
+    value String
+}
