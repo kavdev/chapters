@@ -9,11 +9,11 @@ import { runtime } from "./runtime"
 const url = `${runtime.serverUrl}/trpc`
 
 /**
- * Requests that take seconds at a time. Requests made at the same moment are
+ * Requests that wait on GitHub or Claude, for seconds at a time. Requests made at the same moment are
  * sent as one batch, and a batch is answered when its slowest member is. So these travel alone: next to them in
- * a batch, a quick request would wait as long as they do.
+ * a batch, the last reading of a pull request would wait as long as they do.
  */
-const SLOW_REQUESTS = new Set(["reviews.open", "reviews.openInEditor"])
+const SLOW_REQUESTS = new Set(["pullRequest.overview", "reviews.open", "reviews.openInEditor"])
 
 /**
  * The socket the event stream travels over. A browser gives an address six connections for requests, shared by

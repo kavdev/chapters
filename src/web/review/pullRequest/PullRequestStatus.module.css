@@ -1,0 +1,86 @@
+.status {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    width: calc(100% + 12px);
+    margin: 8px -6px 0;
+    padding: 5px 6px;
+    border-radius: var(--radius);
+    font-size: 12px;
+    line-height: 18px;
+}
+
+.status:hover {
+    background: var(--hover);
+}
+
+.current,
+.current:hover {
+    background: var(--selected);
+}
+
+/*
+ * The facts run on like words in a line of text, so that when they don't fit on one line the browser can break
+ * them into lines of about the same length. As boxes in a row, the last one would be left on a line by itself.
+ */
+.facts {
+    display: block;
+    flex: 1;
+    min-width: 0;
+    line-height: 20px;
+    text-wrap: balance;
+}
+
+.facts > *,
+.facts > span > span {
+    margin-right: 10px;
+    vertical-align: middle;
+}
+
+.facts > :last-child {
+    margin-right: 0;
+}
+
+.fact {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--muted);
+    white-space: nowrap;
+}
+
+.problem,
+.behind {
+    color: var(--warning);
+}
+
+.bad {
+    color: var(--danger);
+}
+
+/* Where the pull request stands, as a small pill. Color is the meaning here: open, merged, closed. */
+.standing {
+    display: inline-block;
+    padding: 0 7px;
+    border: 1px solid currentColor;
+    border-radius: var(--radius-full);
+    font-weight: 600;
+    line-height: 16px;
+}
+
+.isDraft {
+    color: var(--muted);
+}
+
+.isOpen {
+    color: var(--success);
+}
+
+/* Merged is violet on GitHub, and violet is what is GitHub's here. */
+.isMerged {
+    color: var(--github);
+}
+
+.isClosed {
+    color: var(--danger);
+}

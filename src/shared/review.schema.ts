@@ -185,6 +185,8 @@ export const viewStateSchema = z.object({
     railExpansion: z.record(z.string(), z.boolean()).default({}),
     /** The path of the file the reader was on in the open commit, which a reload returns to. */
     currentPath: z.string().nullable().default(null),
+    /** Whether the pull request overview was on screen in place of a commit, which a reload returns to as well. */
+    isOverviewOpen: z.boolean().default(false),
 })
 export type ViewState = z.infer<typeof viewStateSchema>
 

@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent } from "react"
 
+import type { PullRequestOverview } from "../../shared/pullRequest"
 import type { CalloutLevel, CommitSummary, FileChange, GuideState, ReadyReviewSnapshot } from "../../shared/review"
 import {
     commitProgress,
@@ -19,6 +20,7 @@ import styles from "./CommitRail.module.css"
 import { groupFiles } from "./guides/fileGroups"
 import { splitPath } from "./fileRules"
 import type { PinnedCommit } from "./pinnedCommit"
+import { PullRequestStatus } from "./pullRequest/PullRequestStatus"
 import { StateIcon } from "./StateIcon"
 
 type CommitRailProps = {
@@ -32,6 +34,11 @@ type CommitRailProps = {
     groupByGuide: boolean
     /** Rows whose file list was opened or closed by hand. A row not listed shows its files while it is open. */
     expansion: Record<string, boolean>
+    /** The review's pull request as GitHub has it, or why it could not be read. Null for a review of local refs. */
+    pullRequest: { overview: PullRequestOverview | undefined; error: string | null } | null
+    /** Whether the pull request overview is on screen in place of a commit. */
+    isOverviewOpen: boolean
+    onOpenOverview: () => void
     onSetExpanded: (keys: string[], isExpanded: boolean) => void
     onPinCommit: (sha: string) => void
     /** Opens the dialog that writes guides for the review's commits. */
@@ -51,10 +58,10 @@ export function CommitRail(props: CommitRailProps) {
     const isCommitOpen = (commit: CommitSummary): boolean => isPinnedCurrent && pinned.commit.sha === commit.sha
     const isCommitExpanded = (commit: CommitSummary): boolean => expansion[commit.changeKey] ?? isCommitOpen(commit)
 
-    // The open chapter is kept in sight. In a long review it is otherwise far out of the list after a key or a
-    // reload. Only a change of chapter does this, so scrolling the list by hand is left alone.
+    // The open chapter is kept in sight. In a long review it is otherwise far out of the list after a key, a
+    // reload or "Back to commit". Only a change of chapter does this, so scrolling the list by hand is left alone.
     const list = useRef<HTMLOListElement>(null)
-    const openSha = isPinnedCurrent ? pinned.commit.sha : null
+    const openSha = isPinnedCurrent && !props.isOverviewOpen ? pinned.commit.sha : null
     const hasShownOpenRow = useRef(false)
     useEffect(() => {
         const row = list.current?.querySelector('[aria-current="true"]')
@@ -120,17 +127,29 @@ export function CommitRail(props: CommitRailProps) {
 
     const commitKeys = snapshot.commits.map((commit) => commit.changeKey)
     const areAllExpanded = snapshot.commits.length > 0 && snapshot.commits.every(isCommitExpanded)
+    /** The number a pull request's review is titled with, such as `#6851`. Empty for any other review. */
+    const pullRequestMark = /^#\d+(?= )/.exec(review.title)?.[0] ?? ""
     const hasEveryGuide = snapshot.commits.every((commit) => props.guideStates[commit.changeKey]?.status === "ready")
 
     return (
         <nav className={styles.rail} aria-label="Chapters">
             <header className={styles.header}>
                 <h1 className={styles.title} title={review.title}>
-                    {review.title}
+                    {/* A pull request's number is said more quietly than its title, as the overview says it. */}
+                    {pullRequestMark && <span className={styles.pullRequestNumber}>{pullRequestMark}</span>}
+                    {review.title.slice(pullRequestMark.length)}
                 </h1>
                 <p className={styles.range}>
                     {shortRef(review.baseRef)} <span aria-label="from">←</span> {shortRef(review.headRef)}
                 </p>
+                {props.pullRequest && (
+                    <PullRequestStatus
+                        overview={props.pullRequest.overview}
+                        error={props.pullRequest.error}
+                        isOpen={props.isOverviewOpen}
+                        onOpen={props.onOpenOverview}
+                    />
+                )}
                 <ProgressBar progress={reviewProgress(markIndex, snapshot)} />
                 <div className={styles.headerActions}>
                     <button type="button" onClick={() => props.onSetExpanded(commitKeys, !areAllExpanded)}>
@@ -164,7 +183,7 @@ export function CommitRail(props: CommitRailProps) {
                             subject={commit.subject}
                             progress={commitProgress(markIndex, commit)}
                             guideStatus={props.guideStates[commit.changeKey]?.status}
-                            isOpen={isCommitOpen(commit)}
+                            isOpen={isCommitOpen(commit) && !props.isOverviewOpen}
                             isExpanded={isCommitExpanded(commit)}
                             onOpen={() => props.onPinCommit(commit.sha)}
                             onToggleExpanded={() => props.onSetExpanded([commit.changeKey], !isCommitExpanded(commit))}

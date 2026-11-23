@@ -44,6 +44,7 @@ const SHORTCUTS: [keys: string, action: string][] = [
     ["Shift E", "Open the commit in VS Code"],
     ["Ctrl ↵", "In Write guides: start"],
     ["G", "Write guides"],
+    ["O", "Pull request overview, and back"],
     ["?", "This list"],
 ]
 

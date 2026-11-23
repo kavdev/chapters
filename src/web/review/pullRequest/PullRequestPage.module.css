@@ -1,0 +1,291 @@
+.toolbarLink {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 6px;
+    border-radius: var(--radius);
+    color: var(--muted);
+    text-decoration: none;
+}
+
+.toolbarLink:hover {
+    background: var(--hover);
+    color: var(--text);
+}
+
+.toolbarLink svg,
+.checkListButton svg,
+.check > svg:last-child {
+    flex: none;
+    width: 12px;
+    height: 12px;
+}
+
+/* Beside the toolbar's title while the last reading is on screen and GitHub is being asked again. */
+.refreshing {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted);
+}
+
+/* The lines of a description that is still being read. */
+.loadingLines {
+    display: grid;
+    gap: 10px;
+}
+
+.overview {
+    display: grid;
+    gap: 26px;
+    max-width: 900px;
+    padding: 20px 2px 0;
+}
+
+.overview code {
+    padding: 1px 4px;
+    border-radius: var(--radius-sm);
+    background: var(--hover);
+    font-size: 0.92em;
+}
+
+.title {
+    margin: 0;
+    color: var(--text-strong);
+    font-size: 20px;
+    font-weight: 600;
+    font-variation-settings: var(--display-variation);
+    letter-spacing: var(--display-tracking);
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.number {
+    color: var(--faint);
+    font-weight: var(--weight-normal);
+}
+
+.meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    margin-top: 8px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.meta strong {
+    color: var(--text);
+    font-weight: 600;
+}
+
+.label {
+    padding: 0 7px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-full);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.readiness {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--panel);
+}
+
+.rows {
+    margin: 0;
+    padding: 6px 0;
+}
+
+.row {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 12px;
+    padding: 5px 14px;
+}
+
+.row dt {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--muted);
+}
+
+.row dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+/*
+ * A section's title is a small label, not a heading in the text's own sizes: the description below it is written
+ * by someone else and brings its own headings, which must not look like parts of this page.
+ */
+.sectionTitle {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin: 0 0 10px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.sectionNote {
+    font-size: 12px;
+    font-weight: var(--weight-normal);
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.none {
+    color: var(--muted);
+}
+
+.checkList {
+    position: relative;
+    display: inline-block;
+}
+
+.checkListButton {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin: -2px -7px;
+    padding: 2px 7px;
+    border-radius: var(--radius);
+}
+
+.checkListButton:hover,
+.checkListButton[aria-expanded="true"] {
+    background: var(--hover);
+}
+
+.checkListButton svg {
+    color: var(--muted);
+}
+
+/* The list of checks, dropped down from the button. A long one scrolls. */
+.checks {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: -7px;
+    z-index: 30;
+    width: max-content;
+    min-width: 280px;
+    max-width: min(520px, 80vw);
+    max-height: min(420px, 60vh);
+    padding: 4px;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--overlay);
+    box-shadow: var(--shadow-high);
+}
+
+.check {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 5px 8px;
+    border-radius: var(--radius);
+    color: inherit;
+    text-decoration: none;
+}
+
+a.check:hover {
+    background: var(--menu-hover);
+}
+
+.checkName {
+    overflow-wrap: anywhere;
+}
+
+.checkWorkflow {
+    flex: 1;
+    color: var(--muted);
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.check > svg:last-child {
+    margin-left: auto;
+    color: var(--faint);
+}
+
+.comment {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+}
+
+.comment + .comment {
+    margin-top: 10px;
+}
+
+.commentHeading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 37px;
+    padding: 6px 8px 6px 12px;
+    background: var(--panel);
+    border-radius: var(--radius-md);
+}
+
+summary.commentHeading {
+    cursor: pointer;
+}
+
+/* The mark that a comment folds. It points down while the comment is open. */
+.comment[open] > .commentHeading .commentFold svg {
+    transform: rotate(90deg);
+}
+
+.comment[open] > .commentHeading {
+    border-bottom: 1px solid var(--border);
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
+}
+
+.bot {
+    padding: 0 6px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-full);
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.commentDate {
+    flex: 1;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.commentLink {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: var(--radius);
+    color: var(--muted);
+}
+
+.commentLink:hover {
+    background: var(--hover);
+    color: var(--text);
+}
+
+.commentLink svg {
+    width: 13px;
+    height: 13px;
+}
+
+.commentBody {
+    padding: 10px 12px;
+}

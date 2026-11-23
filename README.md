@@ -10,7 +10,7 @@ the branch changes.
 ## Requirements
 
 - Node 24.11 or newer
-- git
+- git, and the GitHub CLI (`gh`), signed in, for pull requests
 - Claude Code (`claude`) for guides
 
 ## Set up
@@ -28,6 +28,7 @@ Run these inside a repository:
 
 ```sh
 chapters open              # the current branch against the remote's default branch
+chapters open 6970         # pull request #6970
 chapters open feature/x --base origin/epic
 chapters open main..feature/x
 chapters open main --root  # a default branch itself, from its first commit
@@ -58,6 +59,19 @@ to make it wider (double-click sets it back). The chapter list is one stop for `
 once the keyboard is in it, `↓` and `↑` move over its rows and files, `→` shows a chapter's files and `←` hides
 them.
 
+### A pull request
+
+A review of a pull request shows where it stands on GitHub in the rail's header: draft, open or merged, its
+checks, its reviews, and whether it is behind its base branch. That line opens the overview (`O`), which has the
+description, the conversation under the pull request, and the checks as a list that drops down, each one a link
+to its page on GitHub.
+
+A link to a pull request's review opens on the overview. A reload returns to wherever you were.
+
+- GitHub is asked again every minute while the page is on screen. New commits on the pull request are
+  fetched then, so the review follows a push by someone else without being reopened. A pull request that was
+  renamed gives the review its new title, unless the review was opened with a `--title` of your own.
+
 ### Keys
 
 | Key                   | Does                                                |
@@ -80,6 +94,7 @@ them.
 | `Shift+E`             | Open the commit in VS Code                          |
 | `Ctrl+Enter`          | In Write guides: start                              |
 | `G`                   | Write guides                                        |
+| `O`                   | Pull request overview, and back                     |
 | `?`                   | The display settings, with this list of keys        |
 
 A key is told from its capital by `Shift` alone, so the keys work the same with Caps Lock on.
@@ -133,8 +148,9 @@ is down is sent nothing.
 `~/.local/share/chapters/` (or `$XDG_DATA_HOME/chapters`, or `$CHAPTERS_DATA_DIR`) holds the database, the access
 token, the editor checkouts and the server log. `CHAPTERS_PORT` changes the port.
 
-In a repository, Chapters only adds refs of its own: `refs/chapters/reviewed/<sha>` to keep a commit you
-reviewed a file in, so what changed since can still be shown after the branch is rewritten.
+In a repository, Chapters only adds refs of its own: `refs/chapters/pull/<number>` for a pull request's head, and
+`refs/chapters/reviewed/<sha>` to keep a commit you reviewed a file in, so what changed since can still be shown
+after the branch is rewritten.
 
 ## Develop
 

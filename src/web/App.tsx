@@ -11,6 +11,8 @@ import { useServerEvents } from "./useServerEvents"
 
 export function App() {
     const [reviewId, setReviewId] = useState(runtime.reviewId)
+    // True once a link inside the page has led from one review to another.
+    const [hasFollowedLink, setHasFollowedLink] = useState(false)
 
     // The page starts out not connected and connects within a moment. Only a page that stays unconnected says
     // so, or every load would open with the warning for a blink.
@@ -28,6 +30,7 @@ export function App() {
             const linked = new URLSearchParams(window.location.hash.slice(1)).get("review")
             if (linked) {
                 setReviewId(linked)
+                setHasFollowedLink(true)
             } else {
                 // Back from a review to the address without one is back to the list of reviews.
                 setReviewId(null)
@@ -68,7 +71,11 @@ export function App() {
                 </div>
             )}
 
-            {reviewId ? <ReviewScreen key={reviewId} reviewId={reviewId} /> : <ReviewPicker />}
+            {reviewId ? (
+                <ReviewScreen key={reviewId} reviewId={reviewId} wasLinkedTo={hasFollowedLink} />
+            ) : (
+                <ReviewPicker />
+            )}
         </div>
     )
 }

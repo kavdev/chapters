@@ -14,7 +14,7 @@ import {
     type SettingsPatch,
     type ViewState,
 } from "../../shared/review"
-import { buildMarkIndex, commitProgress, fileReviewState } from "../../shared/reviewState"
+import { buildMarkIndex, commitProgress, fileReviewState, reviewProgress } from "../../shared/reviewState"
 import { queryClient, trpc } from "../api"
 import { shortRef } from "../format"
 import { MessagePage } from "../MessagePage"
@@ -33,13 +33,36 @@ import {
     toRememberedSelection,
     type PinnedCommit,
 } from "./pinnedCommit"
+import { PullRequestPage } from "./pullRequest/PullRequestPage"
 import styles from "./ReviewScreen.module.css"
 
 /** How long the selection and folds sit unchanged before they are saved. */
 const SAVE_VIEW_STATE_AFTER_MILLISECONDS = 400
 
-/** Loads a review and shows it. Everything below this component can assume the data is there. */
-export function ReviewScreen(props: { reviewId: string }) {
+/**
+ * How often GitHub is asked about the pull request while the page is on screen. Each answer also brings the
+ * review's commits in step with GitHub, so this is how soon a push by someone else shows up here.
+ */
+const READ_PULL_REQUEST_EVERY_MILLISECONDS = 60_000
+
+/**
+ * Whether the page is on screen because it was reloaded, or returned to with Back, and not because a link to it
+ * was opened. A review of a pull request opens on the pull request's overview; a reload returns to where the
+ * reader was.
+ */
+function wasPageReloaded(): boolean {
+    const [navigation] = performance.getEntriesByType("navigation")
+
+    return navigation instanceof PerformanceNavigationTiming && navigation.type !== "navigate"
+}
+
+/**
+ * Loads a review and shows it. Everything below this component can assume the data is there.
+ *
+ * `wasLinkedTo` is true when the review was reached by a link inside the page, from another review. It then
+ * opens as a link to it does, on the overview, even in a tab that was reloaded earlier.
+ */
+export function ReviewScreen(props: { reviewId: string; wasLinkedTo: boolean }) {
     const { reviewId } = props
     const snapshotQuery = useQuery(trpc.reviews.snapshot.queryOptions({ reviewId }))
     const marksQuery = useQuery(trpc.marks.list.queryOptions({ reviewId }))
@@ -47,6 +70,10 @@ export function ReviewScreen(props: { reviewId: string }) {
     const guidesQuery = useQuery(trpc.guides.list.queryOptions({ reviewId }))
     // Read once: after that the page itself is the source of the selection and folds, and only writes them.
     const viewStateQuery = useQuery(trpc.reviews.viewState.queryOptions({ reviewId }, { staleTime: Infinity }))
+
+    // Asked for together with the review itself, so the last reading of a pull request is already here when the
+    // review is drawn, and its overview never starts out as placeholders on a reload.
+    useQuery(trpc.pullRequest.lastOverview.queryOptions({ reviewId }, { staleTime: Infinity }))
 
     const failure = snapshotQuery.error ?? marksQuery.error ?? viewStateQuery.error
     if (failure) {
@@ -86,6 +113,7 @@ export function ReviewScreen(props: { reviewId: string }) {
             guideStates={guidesQuery.data ?? {}}
             initialPinned={initialPinned}
             initialViewState={viewStateQuery.data}
+            wasLinkedTo={props.wasLinkedTo}
         />
     )
 }
@@ -99,6 +127,8 @@ type ReviewWorkspaceProps = {
     /** The commit to open on. Read once, when the review is first shown. */
     initialPinned: PinnedCommit
     initialViewState: ViewState
+    /** True when a link inside the page led here from another review. */
+    wasLinkedTo: boolean
 }
 
 /** The review itself: the rail, the open change, and the state that connects them. */
@@ -118,8 +148,10 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
     )
     const isPinnedCurrent = isCurrent(pinned, snapshot)
 
-    // The tab says which review it holds, in as few letters as a tab has room for: its branch.
-    const tabTitle = shortRef(snapshot.review.headRef)
+    // The tab says which review it holds, in as few letters as a tab has room for: a pull request by its number,
+    // a review of local refs by its branch.
+    const { pullRequestNumber, headRef } = snapshot.review
+    const tabTitle = pullRequestNumber === null ? shortRef(headRef) : `#${pullRequestNumber}`
     useEffect(() => {
         document.title = `${tabTitle} · Chapters`
 
@@ -128,11 +160,44 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
         }
     }, [tabTitle])
 
+    const isPullRequest = snapshot.review.kind === "pullRequest"
+    const pullRequestQuery = useQuery(
+        trpc.pullRequest.overview.queryOptions(
+            { reviewId },
+            { enabled: isPullRequest, refetchInterval: READ_PULL_REQUEST_EVERY_MILLISECONDS, staleTime: 10_000 },
+        ),
+    )
+    // What GitHub said last time, kept by the server. It is on screen at once while GitHub is asked again.
+    const lastPullRequestQuery = useQuery(
+        trpc.pullRequest.lastOverview.queryOptions({ reviewId }, { enabled: isPullRequest, staleTime: Infinity }),
+    )
+    const pullRequest = pullRequestQuery.data ?? lastPullRequestQuery.data ?? undefined
+    /** True while what is shown of the pull request is the last reading, and not what GitHub says now. */
+    const isPullRequestStale = pullRequest !== undefined && pullRequestQuery.data == null
+    const pullRequestError = pullRequestQuery.error?.message ?? null
+    /** Whether the pull request overview is shown in place of the open commit. */
+    const [isOverviewOpen, setIsOverviewOpen] = useState(
+        () =>
+            isPullRequest && (wasPageReloaded() && !props.wasLinkedTo ? props.initialViewState.isOverviewOpen : true),
+    )
+
     /**
-     * Opens a commit, from the rail or a key. Its files drop down in the rail with it, and stay
+     * Leaves the overview for a commit. The commit's pane is drawn anew, and it opens on the file asked for: the
+     * one the reader was on when returning to the same commit, or the top for another commit.
+     */
+    function closeOverview(path: string | null): void {
+        setShownFile((current) => (path ? { path, request: (current?.request ?? 0) + 1 } : null))
+        setIsOverviewOpen(false)
+    }
+
+    /**
+     * Opens a commit, from the rail, a key or the overview. Its files drop down in the rail with it, and stay
      * until they are hidden by hand: a reader who opens a chapter nearly always wants to see what is in it.
      */
     function openCommit(sha: string): void {
+        if (isOverviewOpen) {
+            closeOverview(isPinnedCurrent && pinned.commit.sha === sha ? currentPath : null)
+        }
         setPinned((current) => pinCommit(snapshot, sha) ?? current)
 
         const commit = snapshot.commits.find((candidate) => candidate.sha === sha)
@@ -170,6 +235,7 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
             foldOverrides,
             railExpansion,
             currentPath,
+            isOverviewOpen,
         }
         const timer = window.setTimeout(() => {
             saveViewState({ reviewId, viewState })
@@ -178,7 +244,7 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
         }, SAVE_VIEW_STATE_AFTER_MILLISECONDS)
 
         return () => window.clearTimeout(timer)
-    }, [pinned, foldOverrides, railExpansion, currentPath, reviewId, saveViewState])
+    }, [pinned, foldOverrides, railExpansion, currentPath, isOverviewOpen, reviewId, saveViewState])
 
     const marksKey = trpc.marks.list.queryKey({ reviewId })
     const { mutate: saveMarks } = useMutation(
@@ -307,6 +373,9 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
                     guideStates={guideStates}
                     groupByGuide={settings.groupByGuide}
                     expansion={railExpansion}
+                    pullRequest={isPullRequest ? { overview: pullRequest, error: pullRequestError } : null}
+                    isOverviewOpen={isOverviewOpen}
+                    onOpenOverview={() => setIsOverviewOpen(true)}
                     onAskForGuides={askForAllGuides}
                     onSetExpanded={setRailExpanded}
                     onPinCommit={openCommit}
@@ -317,6 +386,7 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
                             setPinned((current) => pinCommit(snapshot, sha) ?? current)
                         }
                         setShownFile((current) => ({ path, request: (current?.request ?? 0) + 1 }))
+                        setIsOverviewOpen(false)
                     }}
                 />
             )}
@@ -346,37 +416,62 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
                     onDoubleClick={() => saveSettings({ railWidth: null })}
                 />
             )}
-            <ChangePane
-                snapshot={snapshot}
-                pinned={pinned}
-                isPinnedCurrent={isPinnedCurrent}
-                settings={settings}
-                foldOverrides={foldOverrides}
-                shownFile={shownFile}
-                groups={groups}
-                guideState={pinnedGuide}
-                currentPath={currentPath}
-                onSetCurrentPath={setCurrentPath}
-                onAskForGuide={() => setGuideRequest({ selection: [pinned.commit.changeKey] })}
-                onToggleRailFiles={() => setRailExpanded([pinned.commit.changeKey], !isRailExpanded(pinned.commit))}
-                onToggleAllRailFiles={toggleAllRailFiles}
-                stateOfFile={stateOfFile}
-                reviewedShaOf={reviewedShaOf}
-                onUpdate={() => setPinned((current) => successorOf(current, snapshot) ?? current)}
-                onPinCommit={openCommit}
-                onPinUnreviewed={openUnreviewedCommit}
-                onSetFold={(file, isFolded) =>
-                    setFoldOverrides((current) => ({ ...current, [foldKey(file)]: isFolded }))
-                }
-                onSetAllFolds={(files, isFolded) =>
-                    setFoldOverrides((current) => ({
-                        ...current,
-                        ...Object.fromEntries(files.map((file) => [foldKey(file), isFolded])),
-                    }))
-                }
-                onToggleReviewed={toggleReviewed}
-                onChangeSettings={saveSettings}
-            />
+            {isOverviewOpen ? (
+                <PullRequestPage
+                    overview={pullRequest}
+                    error={pullRequestError}
+                    isStale={isPullRequestStale}
+                    title={snapshot.review.title}
+                    progress={reviewProgress(markIndex, snapshot)}
+                    onToggleAllRailFiles={toggleAllRailFiles}
+                    onAskForGuides={askForAllGuides}
+                    settings={settings}
+                    commitNumber={pinned.position + 1}
+                    onClose={() => closeOverview(currentPath)}
+                    onGoToChapter={(number) => {
+                        const commit = snapshot.commits[number - 1]
+                        if (commit) {
+                            openCommit(commit.sha)
+                        }
+                    }}
+                    onChangeSettings={saveSettings}
+                />
+            ) : (
+                <ChangePane
+                    snapshot={snapshot}
+                    pinned={pinned}
+                    isPinnedCurrent={isPinnedCurrent}
+                    settings={settings}
+                    foldOverrides={foldOverrides}
+                    shownFile={shownFile}
+                    groups={groups}
+                    guideState={pinnedGuide}
+                    currentPath={currentPath}
+                    onSetCurrentPath={setCurrentPath}
+                    onOpenOverview={isPullRequest ? () => setIsOverviewOpen(true) : undefined}
+                    onAskForGuide={() => setGuideRequest({ selection: [pinned.commit.changeKey] })}
+                    onToggleRailFiles={() =>
+                        setRailExpanded([pinned.commit.changeKey], !isRailExpanded(pinned.commit))
+                    }
+                    onToggleAllRailFiles={toggleAllRailFiles}
+                    stateOfFile={stateOfFile}
+                    reviewedShaOf={reviewedShaOf}
+                    onUpdate={() => setPinned((current) => successorOf(current, snapshot) ?? current)}
+                    onPinCommit={openCommit}
+                    onPinUnreviewed={openUnreviewedCommit}
+                    onSetFold={(file, isFolded) =>
+                        setFoldOverrides((current) => ({ ...current, [foldKey(file)]: isFolded }))
+                    }
+                    onSetAllFolds={(files, isFolded) =>
+                        setFoldOverrides((current) => ({
+                            ...current,
+                            ...Object.fromEntries(files.map((file) => [foldKey(file), isFolded])),
+                        }))
+                    }
+                    onToggleReviewed={toggleReviewed}
+                    onChangeSettings={saveSettings}
+                />
+            )}
 
             {guideRequest && (
                 <GuideDialog

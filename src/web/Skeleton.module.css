@@ -1,9 +1,26 @@
+.skeleton {
+    flex: none;
+    display: inline-block;
+    max-width: 100%;
+    border-radius: var(--radius-full);
+    background: linear-gradient(90deg, var(--border) 25%, var(--selected) 50%, var(--border) 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.3s linear infinite;
+    vertical-align: middle;
+}
+
+@keyframes shimmer {
+    to {
+        background-position: -200% 0;
+    }
+}
+
 .spinner {
     flex: none;
     display: inline-block;
-    width: 22px;
-    height: 22px;
-    border: 2px solid var(--border);
+    width: 12px;
+    height: 12px;
+    border: 1.5px solid var(--border);
     border-top-color: var(--accent);
     border-radius: 50%;
     animation: turn 0.8s linear infinite;
@@ -13,6 +30,12 @@
     to {
         transform: rotate(360deg);
     }
+}
+
+.large {
+    width: 22px;
+    height: 22px;
+    border-width: 2px;
 }
 
 .area {
@@ -25,8 +48,12 @@
     color: var(--muted);
 }
 
-/* For a reader who asked for less motion, the ring turns slowly. */
+/* For a reader who asked for less motion, the shapes hold still and the ring turns slowly. */
 @media (prefers-reduced-motion: reduce) {
+    .skeleton {
+        animation: none;
+    }
+
     .spinner {
         animation-duration: 2.4s;
     }

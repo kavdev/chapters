@@ -9,7 +9,7 @@ export function shortRef(ref: string): string {
         return shortSha(ref)
     }
 
-    return ref.replace(/^refs\/(heads|remotes)\//, "")
+    return ref.replace(/^refs\/(heads|remotes)\//, "").replace(/^refs\/chapters\/pull\/(\d+)$/, "pull request #$1")
 }
 
 export function shortSha(sha: string): string {

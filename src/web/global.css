@@ -47,6 +47,8 @@
     /* An amber, not a yellow: mixed into a dark surface a yellow turns olive, and an amber stays warm. */
     --warning: #a35f00;
     --danger: #d63b40;
+    /* GitHub's violet, which is what a merged pull request has there. */
+    --github: #7c3aed;
     /* Tints behind chips. Mixed in OKLab: a mix in LCH would carry the gray's own hue into the color. */
     --success-surface: color-mix(in oklab, #ffffff 90%, #43bc58);
     --warning-surface: color-mix(in oklab, #ffffff 86%, #f2a33c);
@@ -111,6 +113,7 @@
         --info: #6f7ffe;
         --success: #26a544;
         --warning: #f2a33c;
+        --github: #a78bfa;
         --danger: #f34e52;
         --success-surface: color-mix(in oklab, #111212 82%, #26a544);
         --warning-surface: color-mix(in oklab, #111212 84%, #f2a33c);

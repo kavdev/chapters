@@ -49,6 +49,8 @@ type ChangePaneProps = {
     /** The path of the file the keyboard acts on, or null for the first file. */
     currentPath: string | null
     onSetCurrentPath: (path: string | null) => void
+    /** Shows the pull request overview in place of the commit. Missing when the review is not of a pull request. */
+    onOpenOverview: (() => void) | undefined
     onAskForGuide: () => void
     onUpdate: () => void
     onPinCommit: (sha: string) => void
@@ -249,6 +251,7 @@ export function ChangePane(props: ChangePaneProps) {
         "[": () => props.onChangeSettings({ showRail: !settings.showRail }),
         "/": () => setIsSearchOpen(true),
         g: props.onAskForGuide,
+        o: () => props.onOpenOverview?.(),
         n: () => setIsGoToOpen(true),
         ...chapterKeys,
     })
