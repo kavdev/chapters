@@ -302,6 +302,26 @@ export function conversationOf(
     return [...fromComments, ...fromReviews].sort((left, right) => left.createdAt.localeCompare(right.createdAt))
 }
 
+/**
+ * The pull request's review page in Linear, from the comment Linear's bot leaves on the pull request. The comment
+ * can name the reviews of other pull requests too, those of a stack. Its own is the one it links with the
+ * guide open.
+ */
+export function linearReviewUrlOf(comments: readonly RawComment[], botLogins: ReadonlySet<string>): string | null {
+    for (const comment of comments) {
+        if (!botLogins.has(comment.author?.login ?? "")) {
+            continue
+        }
+
+        const own = /https:\/\/linear\.app\/[\w-]+\/review\/[\w-]+(?=\?openGuide=true)/.exec(comment.body)
+        if (own) {
+            return own[0]
+        }
+    }
+
+    return null
+}
+
 /** `owner/name` from a pull request's URL. */
 function repositoryOf(url: string): string {
     const [, owner = "", name = ""] = new URL(url).pathname.split("/")
@@ -339,6 +359,7 @@ export async function readPullRequest(url: string): Promise<PullRequestReading> 
         title: raw.title,
         url: raw.url,
         repository: repositoryOf(raw.url),
+        linearReviewUrl: linearReviewUrlOf(raw.comments, botLogins),
         body: raw.body,
         author: raw.author.login,
         isOwn,

@@ -14,6 +14,7 @@ import { dataDirectory, serverPort, tokenFile } from "./paths"
 import { createReviewService } from "./reviews"
 import { createAppRouter } from "./router"
 import { createSettingsService } from "./settings"
+import { createTicketService } from "./tickets"
 
 /** The token pages must present. Created on first start and kept, so pages opened earlier keep working. */
 async function loadOrCreateToken(): Promise<string> {
@@ -60,6 +61,7 @@ async function main(): Promise<void> {
     const router = createAppRouter({
         events,
         reviews,
+        tickets: createTicketService(reviews, events),
         marks: createMarkService(database, events),
         guides,
         settings: createSettingsService(database, events),

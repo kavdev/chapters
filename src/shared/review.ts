@@ -56,6 +56,7 @@ export const DEFAULT_SETTINGS: Settings = {
     foldGenerated: true,
     showRail: true,
     groupByGuide: true,
+    groupByTicket: false,
     railWidth: null,
     guideModel: "opus-5.5",
     guideEffort: "high",

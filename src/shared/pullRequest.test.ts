@@ -22,6 +22,7 @@ function pullRequest(changes: Partial<PullRequestOverview> = {}): PullRequestOve
         title: "Added a thing.",
         url: "https://github.com/owner/name/pull/12",
         repository: "owner/name",
+        linearReviewUrl: null,
         body: "",
         author: "someone",
         isOwn: false,

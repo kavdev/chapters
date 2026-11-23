@@ -11,7 +11,7 @@ function file(path: string): FileChange {
 const COMMIT: CommitSummary = {
     sha: "a".repeat(40),
     parentRevision: "b".repeat(40),
-    subject: "Changed three files.",
+    subject: "Changed three files. ENG-1",
     body: "",
     authorName: "Someone",
     authoredAt: "2026-11-22T00:00:00Z",

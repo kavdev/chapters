@@ -203,6 +203,8 @@ const settingsFields = {
     showRail: z.boolean(),
     /** Whether a commit's files are shown in its guide's groups, when it has a guide. */
     groupByGuide: z.boolean(),
+    /** Whether the rail puts neighbouring chapters that name the same Linear ticket under one heading. */
+    groupByTicket: z.boolean(),
     /** How wide the rail was dragged, in pixels. Null leaves it at its usual share of the window. */
     railWidth: z.number().int().min(MIN_RAIL_WIDTH).max(MAX_RAIL_WIDTH).nullable(),
     /** The Claude model that writes guides, and how hard it thinks. */

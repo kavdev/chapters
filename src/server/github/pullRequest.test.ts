@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { checkStateOf, conversationOf, latestChecks, type RawCheck } from "./pullRequest"
+import { checkStateOf, conversationOf, latestChecks, linearReviewUrlOf, type RawCheck } from "./pullRequest"
 
 describe("checkStateOf", () => {
     it("reads a check run by its conclusion once it has finished", () => {
@@ -72,5 +72,27 @@ describe("conversationOf", () => {
 
     it("keeps an approval that has no text", () => {
         expect(conversationOf([], [review("APPROVED", "", "2026-11-23T05:00:00Z")], BOTS)).toHaveLength(1)
+    })
+})
+
+describe("linearReviewUrlOf", () => {
+    const bots = new Set(["linear-code"])
+    const comment = (login: string, body: string) => ({ author: { login }, body, createdAt: "", url: "" })
+    const stacked = comment(
+        "linear-code",
+        "Stack: [below](https://linear.app/team/review/fixed-the-dates-9a47f725cd95)\n" +
+            "[Review in Linear](https://linear.app/team/review/fixed-the-weekday-d06043d1ec16?openGuide=true)",
+    )
+
+    it("takes the review the bot links with its guide open, not another one of the stack", () => {
+        expect(linearReviewUrlOf([stacked], bots)).toBe(
+            "https://linear.app/team/review/fixed-the-weekday-d06043d1ec16",
+        )
+    })
+
+    it("only believes the bot", () => {
+        const pasted = comment("someone", "https://linear.app/team/review/elsewhere-123456789abc?openGuide=true")
+
+        expect(linearReviewUrlOf([pasted], bots)).toBeNull()
     })
 })

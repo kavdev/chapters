@@ -43,6 +43,11 @@ export const pullRequestOverviewSchema = z.object({
     url: z.string(),
     /** `owner/name`. */
     repository: z.string(),
+    /**
+     * The pull request's review page in Linear, when Linear follows the repository. Linear's bot leaves the
+     * address in a comment on the pull request, which is the only place it can be read from.
+     */
+    linearReviewUrl: z.string().nullable(),
     body: z.string(),
     author: z.string(),
     /** Whether the signed-in GitHub user wrote it. GitHub won't let them approve it, so a bot does on request. */

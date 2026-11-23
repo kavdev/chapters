@@ -11,6 +11,7 @@ import {
     settingsPatchSchema,
     viewStateSchema,
 } from "../shared/review.schema"
+import { ticketMoveSchema } from "../shared/ticket.schema"
 
 import type { ActionService } from "./actions"
 import type { EventBus } from "./events"
@@ -18,6 +19,7 @@ import type { GuideService } from "./guides"
 import type { MarkService } from "./marks"
 import type { ReviewService } from "./reviews"
 import type { SettingsService } from "./settings"
+import type { TicketService } from "./tickets"
 import { protectedProcedure, publicProcedure, router } from "./trpc"
 
 export type Services = {
@@ -26,6 +28,7 @@ export type Services = {
     marks: MarkService
     guides: GuideService
     settings: SettingsService
+    tickets: TicketService
     actions: ActionService
     /** Identifies the built page bundle, so a page can tell that it is older than the one on disk. */
     buildId: () => Promise<string>
@@ -38,7 +41,7 @@ const reviewInput = z.object({ reviewId: z.string() })
 const commitInput = reviewInput.extend({ sha: z.string().regex(/^[0-9a-f]{7,64}$/) })
 
 export function createAppRouter(services: Services) {
-    const { events, reviews, marks, guides, settings, actions } = services
+    const { events, reviews, marks, guides, settings, tickets, actions } = services
 
     return router({
         /**
@@ -155,6 +158,18 @@ export function createAppRouter(services: Services) {
             approve: protectedProcedure
                 .input(reviewInput)
                 .mutation(({ input }) => reviews.approvePullRequest(input.reviewId)),
+        }),
+
+        tickets: router({
+            /** The Linear tickets the review's commits and its pull request name, with where each stands. */
+            list: protectedProcedure.input(reviewInput).query(({ input }) => tickets.list(input.reviewId)),
+
+            /** Moves a ticket to "In Review" or "Ready to Merge" in Linear. */
+            move: protectedProcedure
+                .input(
+                    z.object({ identifier: z.string().regex(/^[A-Z][A-Z0-9]{1,9}-\d{1,6}$/), move: ticketMoveSchema }),
+                )
+                .mutation(({ input }) => tickets.move(input.identifier, input.move)),
         }),
 
         marks: router({
