@@ -54,3 +54,24 @@ model Setting {
     key   String @id
     value String
 }
+
+/// A reading guide for one commit, written by a model. Stored against the commit's change key, not its SHA, so
+/// it is kept across a rebase and shared by every review that contains the same change.
+model CommitGuide {
+    id            Int      @id @default(autoincrement())
+    repositoryKey String
+    changeKey     String
+    /// "running", "ready" or "failed".
+    status        String
+    /// JSON matching `commitGuideSchema` when ready.
+    guide         String?
+    /// Who wrote it, as shown to the reader: "Opus 5.5 · High".
+    model         String
+    error         String?
+    durationMs    Int?
+    /// What the run would have cost at API prices, as Claude Code reports it.
+    costUsd       Float?
+    updatedAt     DateTime @updatedAt
+
+    @@unique([repositoryKey, changeKey])
+}

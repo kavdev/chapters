@@ -75,6 +75,19 @@ export function runGitWithInput(gitDirectory: string, args: readonly string[], i
     })
 }
 
+/**
+ * Settings that stop git from running the user's signature checkers. A format can ask git to check a commit's
+ * signature (`%G?`), and the commit and its signature may be a pull request's, made to be fed to them.
+ */
+export const WITHOUT_SIGNATURE_CHECKS = [
+    "-c",
+    "gpg.program=false",
+    "-c",
+    "gpg.ssh.program=false",
+    "-c",
+    "gpg.x509.program=false",
+]
+
 /** Runs git inside a checkout, for the few questions that depend on one, such as which branch it is on. */
 export function runGitInCheckout(directory: string, args: readonly string[]): Promise<string> {
     return run("git", args, { workingDirectory: directory })

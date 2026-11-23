@@ -71,8 +71,8 @@ export function createReviewService(database: Database, events: EventBus) {
     const refReadings = new Map<string, Promise<RefState>>()
 
     /**
-     * A review's head and base as they are now. A page asks for a review's commits and marks at once,
-     * and each of those needs this: they share one reading instead of each starting its own.
+     * A review's head and base as they are now. A page asks for a review's commits, marks and
+     * guides at once, and each of those needs this: they share one reading instead of each starting its own.
      */
     function readRefStateShared(review: Review): Promise<RefState> {
         const key = `${review.id}\0${review.baseRef}\0${review.headRef}`

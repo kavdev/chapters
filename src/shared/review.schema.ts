@@ -1,10 +1,10 @@
 /**
- * The schemas of a review and its settings, and the types inferred from them. The page takes the types
+ * The schemas of a review, its guides and its settings, and the types inferred from them. The page takes the types
  * from `./review` and never imports this file, which keeps zod out of what it loads.
  */
 import { z } from "zod"
 
-import { MAX_RAIL_WIDTH, MIN_RAIL_WIDTH } from "./review"
+import { GUIDE_EFFORT_NAMES, GUIDE_MODEL_NAMES, MAX_RAIL_WIDTH, MIN_RAIL_WIDTH } from "./review"
 
 /** How a file changed between two trees, as git reports it. */
 const fileStatusSchema = z.enum(["added", "modified", "deleted", "renamed", "copied", "typeChanged"])
@@ -39,7 +39,7 @@ const commitSummarySchema = z.object({
     files: z.array(fileChangeSchema),
     /**
      * Identifies what this commit changes: a hash of its files' paths and diff keys. Like a diff key it survives a
-     * rebase.
+     * rebase, so a guide written for the commit is found again under its new SHA.
      */
     changeKey: z.string(),
 })
@@ -90,6 +90,70 @@ export const changeSelectionSchema = z.discriminatedUnion("kind", [
 ])
 export type ChangeSelection = z.infer<typeof changeSelectionSchema>
 
+/** How serious a callout is. See `calloutSchema`. */
+const calloutLevelSchema = z.enum(["info", "warning", "danger"])
+export type CalloutLevel = z.infer<typeof calloutLevelSchema>
+
+/**
+ * Something in a commit the reviewer should know before reading on.
+ * - `danger`: could lose or corrupt data, money or access, cannot be undone, or breaks code that depends on it.
+ * - `warning`: changes behaviour beyond what the commit says, or changes something much other code depends on.
+ * - `info`: context that saves reading time.
+ */
+const calloutSchema = z.object({
+    level: calloutLevelSchema,
+    title: z.string(),
+    /** The evidence: what was found and where. */
+    body: z.string(),
+    /** The file the callout is about, or null when it is about the commit as a whole. */
+    path: z.string().nullable().default(null),
+})
+export type Callout = z.infer<typeof calloutSchema>
+
+/** How much of the reviewer's attention a group of files needs. */
+const attentionSchema = z.enum(["skim", "read", "close"])
+export type Attention = z.infer<typeof attentionSchema>
+
+/** A reading guide for one commit: its files arranged into groups that are read together. */
+export const commitGuideSchema = z.object({
+    /** What the commit does and the order to read it in. */
+    summary: z.string(),
+    /** Few or none. A guide written before callouts existed has none. */
+    callouts: z.array(calloutSchema).default([]),
+    /** In reading order. Every file of the commit is in exactly one group. */
+    groups: z.array(
+        z.object({
+            title: z.string(),
+            /** What changes in these files and what to check while reading them. */
+            description: z.string(),
+            attention: attentionSchema.default("read"),
+            files: z.array(z.string()),
+        }),
+    ),
+})
+export type CommitGuide = z.infer<typeof commitGuideSchema>
+
+export const guideModelSchema = z.enum(GUIDE_MODEL_NAMES)
+export type GuideModel = z.infer<typeof guideModelSchema>
+
+export const guideEffortSchema = z.enum(GUIDE_EFFORT_NAMES)
+export type GuideEffort = z.infer<typeof guideEffortSchema>
+
+const guideStateSchema = z.discriminatedUnion("status", [
+    z.object({ status: z.literal("running") }),
+    z.object({
+        status: z.literal("ready"),
+        guide: commitGuideSchema,
+        /** Who wrote it, as shown to the reader: "Opus 5.5 · High". */
+        writtenBy: z.string(),
+        durationMilliseconds: z.number().nullable(),
+        /** What the run would have cost at API prices, as Claude Code reports it. A measure of usage. */
+        costUsd: z.number().nullable(),
+    }),
+    z.object({ status: z.literal("failed"), error: z.string() }),
+])
+export type GuideState = z.infer<typeof guideStateSchema>
+
 export const fileMarkSchema = z.object({
     path: z.string(),
     diffKey: z.string(),
@@ -132,8 +196,13 @@ const settingsFields = {
     /** Whether lock files, migrations and other generated files start folded. */
     foldGenerated: z.boolean(),
     showRail: z.boolean(),
+    /** Whether a commit's files are shown in its guide's groups, when it has a guide. */
+    groupByGuide: z.boolean(),
     /** How wide the rail was dragged, in pixels. Null leaves it at its usual share of the window. */
     railWidth: z.number().int().min(MIN_RAIL_WIDTH).max(MAX_RAIL_WIDTH).nullable(),
+    /** The Claude model that writes guides, and how hard it thinks. */
+    guideModel: guideModelSchema,
+    guideEffort: guideEffortSchema,
 }
 
 const settingsSchema = z.object(settingsFields)

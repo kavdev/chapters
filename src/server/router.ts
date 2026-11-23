@@ -2,9 +2,17 @@ import { tracked } from "@trpc/server"
 import { z } from "zod"
 
 import type { ServerEvent } from "../shared/events"
-import { changeSelectionSchema, fileMarkSchema, settingsPatchSchema, viewStateSchema } from "../shared/review.schema"
+import {
+    changeSelectionSchema,
+    fileMarkSchema,
+    guideEffortSchema,
+    guideModelSchema,
+    settingsPatchSchema,
+    viewStateSchema,
+} from "../shared/review.schema"
 
 import type { EventBus } from "./events"
+import type { GuideService } from "./guides"
 import type { MarkService } from "./marks"
 import type { ReviewService } from "./reviews"
 import type { SettingsService } from "./settings"
@@ -14,6 +22,7 @@ export type Services = {
     events: EventBus
     reviews: ReviewService
     marks: MarkService
+    guides: GuideService
     settings: SettingsService
     /** Identifies the built page bundle, so a page can tell that it is older than the one on disk. */
     buildId: () => Promise<string>
@@ -26,7 +35,7 @@ const reviewInput = z.object({ reviewId: z.string() })
 const commitInput = reviewInput.extend({ sha: z.string().regex(/^[0-9a-f]{7,64}$/) })
 
 export function createAppRouter(services: Services) {
-    const { events, reviews, marks, settings } = services
+    const { events, reviews, marks, guides, settings } = services
 
     return router({
         /**
@@ -154,6 +163,46 @@ export function createAppRouter(services: Services) {
                         const shas = input.marks.flatMap((mark) => (mark.commitSha ? [mark.commitSha] : []))
                         await reviews.keepCommits(input.reviewId, shas)
                     }
+                }),
+        }),
+
+        guides: router({
+            /** The guide state of each commit in the review that has one, by the commit's change key. */
+            list: protectedProcedure.input(reviewInput).query(async ({ input }) => {
+                const snapshot = await reviews.snapshot(input.reviewId)
+                if (snapshot.status !== "ready") {
+                    return {}
+                }
+
+                return guides.states(
+                    await reviews.repositoryKey(input.reviewId),
+                    snapshot.commits.map((commit) => commit.changeKey),
+                )
+            }),
+
+            /**
+             * Starts writing guides for the named commits and returns at once. The model and effort are kept as
+             * the settings' choice, so the next time the page asks, it offers what was used last.
+             */
+            generate: protectedProcedure
+                .input(
+                    reviewInput.extend({
+                        changeKeys: z.array(z.string()),
+                        model: guideModelSchema,
+                        effort: guideEffortSchema,
+                    }),
+                )
+                .mutation(async ({ input }) => {
+                    const snapshot = await reviews.snapshot(input.reviewId)
+                    if (snapshot.status !== "ready") {
+                        return
+                    }
+
+                    const commits = snapshot.commits.filter((commit) => input.changeKeys.includes(commit.changeKey))
+                    const options = { model: input.model, effort: input.effort }
+
+                    await settings.update({ guideModel: options.model, guideEffort: options.effort })
+                    await guides.generate(await reviews.repositoryKey(input.reviewId), commits, options)
                 }),
         }),
 

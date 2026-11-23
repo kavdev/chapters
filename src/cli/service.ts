@@ -29,7 +29,7 @@ function unitValue(text: string): string {
 
 /**
  * The unit that runs the server. It records the whole PATH of the shell that installs it, because the server
- * runs git, and a systemd service otherwise starts with a bare PATH that may not have it. Under
+ * runs git and claude, and a systemd service otherwise starts with a bare PATH that has none of them. Under
  * WSL that includes the Windows folders: git may be set up to use the Windows SSH client (`ssh.exe`) for its
  * keys, and a fetch fails without it.
  */

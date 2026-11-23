@@ -6,6 +6,7 @@ import { challengeAnswer } from "./browserAccess"
 import { applyMigrations, openDatabase } from "./database"
 import { keepEditorCheckoutsTidy } from "./editor"
 import { EventBus } from "./events"
+import { createGuideService } from "./guides"
 import { createAppServer, readWebBuild } from "./http"
 import { createMarkService } from "./marks"
 import { dataDirectory, serverPort, tokenFile } from "./paths"
@@ -48,6 +49,8 @@ async function main(): Promise<void> {
     const token = await loadOrCreateToken()
     const database = openDatabase()
     const events = new EventBus()
+    const guides = createGuideService(database, events)
+    await guides.recoverFromRestart()
     // Not awaited: tidying old checkouts should not hold up the start.
     keepEditorCheckoutsTidy()
 
@@ -57,6 +60,7 @@ async function main(): Promise<void> {
         events,
         reviews,
         marks: createMarkService(database, events),
+        guides,
         settings: createSettingsService(database, events),
         buildId: async () => (await readWebBuild())?.script ?? "unbuilt",
         answerChallenge: (challenge) => challengeAnswer(token, challenge),

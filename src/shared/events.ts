@@ -13,4 +13,6 @@ export type ServerEvent =
     | { type: "reviewsChanged" }
     /** Reviewed marks changed in a repository, from this page or another window. */
     | { type: "marksChanged"; repositoryKey: string }
+    /** A commit's guide started, finished or failed. */
+    | { type: "guidesChanged" }
     | { type: "settingsChanged" }
