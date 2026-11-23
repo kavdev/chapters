@@ -10,6 +10,7 @@ import {
     type MarkIndex,
     type Progress,
 } from "../../shared/reviewState"
+import type { Ticket } from "../../shared/ticket"
 import { shortRef } from "../format"
 import { Chevron } from "../Chevron"
 import { SparkIcon } from "../icons"
@@ -22,6 +23,8 @@ import { splitPath } from "./fileRules"
 import type { PinnedCommit } from "./pinnedCommit"
 import { PullRequestStatus } from "./pullRequest/PullRequestStatus"
 import { StateIcon } from "./StateIcon"
+import { TicketDot } from "./tickets/TicketChip"
+import { runsByTicket, splitAtTickets, ticketsOfCommit } from "./tickets/tickets"
 
 type CommitRailProps = {
     snapshot: ReadyReviewSnapshot
@@ -32,8 +35,12 @@ type CommitRailProps = {
     /** The guide state of each commit that has one, by change key. */
     guideStates: Record<string, GuideState>
     groupByGuide: boolean
+    /** Whether neighbouring chapters about the same Linear ticket are put under one heading. */
+    groupByTicket: boolean
     /** Rows whose file list was opened or closed by hand. A row not listed shows its files while it is open. */
     expansion: Record<string, boolean>
+    /** The Linear tickets the review's commits name, with where each stands. */
+    tickets: readonly Ticket[]
     /** The review's pull request as GitHub has it, or why it could not be read. Null for a review of local refs. */
     pullRequest: { overview: PullRequestOverview | undefined; error: string | null } | null
     /** Whether the pull request overview is on screen in place of a commit. */
@@ -129,6 +136,33 @@ export function CommitRail(props: CommitRailProps) {
     const areAllExpanded = snapshot.commits.length > 0 && snapshot.commits.every(isCommitExpanded)
     /** The number a pull request's review is titled with, such as `#6851`. Empty for any other review. */
     const pullRequestMark = /^#\d+(?= )/.exec(review.title)?.[0] ?? ""
+    // The ticket each chapter is about: the first its message names. Chapters next to each other about the same
+    // ticket share one line down the rail's edge, in the color of the ticket's state in Linear.
+    const ticketOfChapter = snapshot.commits.map((commit) => ticketsOfCommit(commit, props.tickets)[0])
+
+    /** The line at the left of chapter `number`: its color, and whether it runs on from the chapter above or below. */
+    function stripeOf(number: number): { className?: string; style?: CSSProperties } {
+        const ticket = ticketOfChapter[number - 1]
+        if (!ticket) {
+            return {}
+        }
+
+        const isSame = (other: Ticket | undefined): boolean => other?.identifier === ticket.identifier
+        const joins = [
+            isSame(ticketOfChapter[number - 2]) ? styles.joinsAbove : "",
+            isSame(ticketOfChapter[number]) ? styles.joinsBelow : "",
+        ]
+
+        return {
+            className: [styles.ofTicket, ...joins].join(" "),
+            style: { "--ticket-color": ticket.stateColor } as CSSProperties,
+        }
+    }
+
+    // Ungrouped, the chapters are one run with no heading.
+    const runs = props.groupByTicket
+        ? runsByTicket(snapshot.commits, props.tickets)
+        : [{ ticket: null, chapters: snapshot.commits.map((commit, position) => ({ commit, number: position + 1 })) }]
     const hasEveryGuide = snapshot.commits.every((commit) => props.guideStates[commit.changeKey]?.status === "ready")
 
     return (
@@ -137,7 +171,17 @@ export function CommitRail(props: CommitRailProps) {
                 <h1 className={styles.title} title={review.title}>
                     {/* A pull request's number is said more quietly than its title, as the overview says it. */}
                     {pullRequestMark && <span className={styles.pullRequestNumber}>{pullRequestMark}</span>}
-                    {review.title.slice(pullRequestMark.length)}
+                    {/* Ticket ids in the title are said as quietly as they are in the rows below. */}
+                    {splitAtTickets(review.title.slice(pullRequestMark.length), props.tickets).map(
+                        (piece, position) =>
+                            typeof piece === "string" ? (
+                                <Fragment key={position}>{piece}</Fragment>
+                            ) : (
+                                <span key={position} className={styles.ticket}>
+                                    {piece.identifier}
+                                </span>
+                            ),
+                    )}
                 </h1>
                 <p className={styles.range}>
                     {shortRef(review.baseRef)} <span aria-label="from">←</span> {shortRef(review.headRef)}
@@ -175,29 +219,51 @@ export function CommitRail(props: CommitRailProps) {
                 onKeyDown={moveInList}
                 style={{ "--number-width": `${String(snapshot.commits.length).length}ch` } as CSSProperties}
             >
-                {snapshot.commits.map((commit, position) => (
-                    <li key={commit.sha} data-sha={commit.sha}>
-                        <CommitRow
-                            number={position + 1}
-                            isTabStop={commit.sha === tabStopSha}
-                            subject={commit.subject}
-                            progress={commitProgress(markIndex, commit)}
-                            guideStatus={props.guideStates[commit.changeKey]?.status}
-                            isOpen={isCommitOpen(commit) && !props.isOverviewOpen}
-                            isExpanded={isCommitExpanded(commit)}
-                            onOpen={() => props.onPinCommit(commit.sha)}
-                            onToggleExpanded={() => props.onSetExpanded([commit.changeKey], !isCommitExpanded(commit))}
-                        />
-                        {isCommitExpanded(commit) && (
-                            <FileList
-                                files={commit.files}
-                                guideState={props.guideStates[commit.changeKey]}
-                                groupByGuide={props.groupByGuide}
-                                stateOf={(file) => fileReviewState(markIndex, file, commit.subject)}
-                                onShow={(path) => props.onShowFile(commit.sha, path)}
-                            />
+                {runs.map((run) => (
+                    <Fragment key={run.chapters[0]?.commit.sha}>
+                        {props.groupByTicket && (
+                            // A run about no ticket has no heading, only a line that sets it off from the last one.
+                            <li className={run.ticket ? styles.ticketHeading : styles.ticketBreak}>
+                                {run.ticket && (
+                                    <>
+                                        <TicketDot ticket={run.ticket} />
+                                        <span className={styles.ticketId}>{run.ticket.identifier}</span>
+                                        <span className={styles.ticketTitle} title={run.ticket.title}>
+                                            {run.ticket.title}
+                                        </span>
+                                    </>
+                                )}
+                            </li>
                         )}
-                    </li>
+                        {run.chapters.map(({ commit, number }) => (
+                            <li key={commit.sha} data-sha={commit.sha} {...stripeOf(number)}>
+                                <CommitRow
+                                    number={number}
+                                    isTabStop={commit.sha === tabStopSha}
+                                    subject={commit.subject}
+                                    tickets={ticketsOfCommit(commit, props.tickets)}
+                                    saidAbove={props.groupByTicket ? run.ticket : null}
+                                    progress={commitProgress(markIndex, commit)}
+                                    guideStatus={props.guideStates[commit.changeKey]?.status}
+                                    isOpen={isCommitOpen(commit) && !props.isOverviewOpen}
+                                    isExpanded={isCommitExpanded(commit)}
+                                    onOpen={() => props.onPinCommit(commit.sha)}
+                                    onToggleExpanded={() =>
+                                        props.onSetExpanded([commit.changeKey], !isCommitExpanded(commit))
+                                    }
+                                />
+                                {isCommitExpanded(commit) && (
+                                    <FileList
+                                        files={commit.files}
+                                        guideState={props.guideStates[commit.changeKey]}
+                                        groupByGuide={props.groupByGuide}
+                                        stateOf={(file) => fileReviewState(markIndex, file, commit.subject)}
+                                        onShow={(path) => props.onShowFile(commit.sha, path)}
+                                    />
+                                )}
+                            </li>
+                        ))}
+                    </Fragment>
                 ))}
             </ol>
         </nav>
@@ -208,6 +274,10 @@ export function CommitRail(props: CommitRailProps) {
 function CommitRow(props: {
     number: number
     subject: string
+    /** The tickets the commit's message names. */
+    tickets: readonly Ticket[]
+    /** The ticket named in the heading above this chapter, which the row then doesn't repeat. */
+    saidAbove: Ticket | null
     progress: Progress
     /** Where the commit's guide stands, or undefined when it has none. */
     guideStatus: GuideState["status"] | undefined
@@ -243,7 +313,7 @@ function CommitRow(props: {
             >
                 <span className={styles.number}>{props.number}</span>
                 <span className={styles.subject}>
-                    {props.subject}
+                    <SubjectWithTickets subject={props.subject} tickets={props.tickets} saidAbove={props.saidAbove} />
                     {progress.changed > 0 && (
                         <span className={styles.changedNote}>
                             {progress.changed} {progress.changed === 1 ? "file" : "files"} changed since you reviewed
@@ -265,6 +335,44 @@ function CommitRow(props: {
                 </span>
             </button>
         </div>
+    )
+}
+
+/**
+ * A commit's subject with each ticket id in it said more quietly than the words around it. A ticket the message
+ * names only in its body is added after the subject, so no ticket goes unseen in the rail. Where a ticket
+ * stands is not said here: it is the color of the line down the row's edge.
+ */
+function SubjectWithTickets(props: { subject: string; tickets: readonly Ticket[]; saidAbove: Ticket | null }) {
+    const mark = (ticket: Ticket) => (
+        <span className={styles.ticket} title={`${ticket.stateName}: ${ticket.title}`}>
+            {ticket.identifier}
+        </span>
+    )
+    // A ticket the heading above already names is left out of the row, with the space that led up to it.
+    const isSaidAbove = (piece: string | Ticket): boolean => typeof piece !== "string" && piece === props.saidAbove
+    const allPieces = splitAtTickets(props.subject, props.tickets)
+    const pieces = allPieces
+        .map((piece, position) =>
+            typeof piece === "string" &&
+            allPieces[position + 1] !== undefined &&
+            isSaidAbove(allPieces[position + 1] ?? "")
+                ? piece.trimEnd()
+                : piece,
+        )
+        .filter((piece) => !isSaidAbove(piece))
+    const namedOnlyInBody = props.tickets.filter((ticket) => !allPieces.includes(ticket) && ticket !== props.saidAbove)
+
+    return (
+        <>
+            {pieces.map((piece, position) => (
+                // A subject's pieces never change order, so their position tells them apart.
+                <Fragment key={position}>{typeof piece === "string" ? piece : mark(piece)}</Fragment>
+            ))}
+            {namedOnlyInBody.map((ticket) => (
+                <Fragment key={ticket.identifier}> {mark(ticket)}</Fragment>
+            ))}
+        </>
     )
 }
 

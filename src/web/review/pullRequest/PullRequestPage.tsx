@@ -5,7 +5,8 @@ import { actionsForRepository } from "../../../shared/action"
 import { approvalBlockers, type PullRequestOverview } from "../../../shared/pullRequest"
 import type { Settings, SettingsPatch } from "../../../shared/review"
 import type { Progress } from "../../../shared/reviewState"
-import { queryClient, trpc } from "../../api"
+import { canMove, REVIEW_STATE_NAMES, type ReviewTicket } from "../../../shared/ticket"
+import { client, queryClient, trpc } from "../../api"
 import { GitHubMarkdown } from "../../GitHubMarkdown"
 import { Skeleton, Spinner } from "../../Skeleton"
 import { ExternalLinkIcon, SidebarIcon } from "../../icons"
@@ -35,6 +36,8 @@ type PullRequestPageProps = {
     title: string
     /** How much of the review's files are marked as reviewed. */
     progress: Progress
+    /** The Linear tickets the pull request and its commits are tied to. */
+    tickets: readonly ReviewTicket[]
     /** Shows every chapter's files in the rail, or hides them all when they are all shown. */
     onToggleAllRailFiles: () => void
     /** Opens the dialog that writes guides for the review's commits. */
@@ -59,14 +62,30 @@ export function PullRequestPage(props: PullRequestPageProps) {
     const [isCheckListOpen, setIsCheckListOpen] = useState(false)
     const [isActionMenuOpen, setIsActionMenuOpen] = useState(false)
 
-    const approve = useMutation(
-        trpc.pullRequest.approve.mutationOptions({
-            onSuccess: () => {
-                setIsApproveOpen(false)
-                void queryClient.invalidateQueries(trpc.pullRequest.overview.queryFilter({ reviewId }))
-            },
-        }),
-    )
+    /**
+     * Approves the pull request, then moves the tickets picked in the dialog to "Ready to Merge". A ticket that
+     * could not be moved does not undo the approval: it is reported, and can be moved from its own button.
+     */
+    const approve = useMutation({
+        mutationFn: async (ticketIdentifiers: string[]) => {
+            await client.pullRequest.approve.mutate({ reviewId })
+
+            const failures: string[] = []
+            for (const identifier of ticketIdentifiers) {
+                await client.tickets.move.mutate({ identifier, move: "readyToMerge" }).catch((error: unknown) => {
+                    failures.push(`${identifier}: ${error instanceof Error ? error.message : String(error)}`)
+                })
+            }
+
+            return failures
+        },
+        onSuccess: () => {
+            setIsApproveOpen(false)
+            void queryClient.invalidateQueries(trpc.pullRequest.overview.queryFilter({ reviewId }))
+            void queryClient.invalidateQueries(trpc.tickets.pathFilter())
+        },
+    })
+    const unmovedTickets = approve.data ?? []
     const approval = overview ? approvalStateOf(overview, approve.isSuccess, props.isStale) : null
     const blockers = overview ? approvalBlockers(overview, progress.reviewed, progress.total) : []
     // The actions registered with `chapters action add`. If they can't be read, the menu goes on without them.
@@ -128,6 +147,11 @@ export function PullRequestPage(props: PullRequestPageProps) {
                     </span>
                 )}
                 <span className={paneStyles.spacer} />
+                {overview?.linearReviewUrl && (
+                    <a className={styles.toolbarLink} href={overview.linearReviewUrl} target="_blank" rel="noreferrer">
+                        Open in Linear <ExternalLinkIcon />
+                    </a>
+                )}
                 {overview && (
                     <a className={styles.toolbarLink} href={overview.url} target="_blank" rel="noreferrer">
                         Open on GitHub <ExternalLinkIcon />
@@ -141,6 +165,13 @@ export function PullRequestPage(props: PullRequestPageProps) {
             {props.error && (
                 <div className={`${paneStyles.notice} ${paneStyles.noticeError}`} role="alert">
                     GitHub could not be read{overview ? ", so this may be out of date" : ""}. {props.error}
+                </div>
+            )}
+
+            {unmovedTickets.length > 0 && (
+                <div className={`${paneStyles.notice} ${paneStyles.noticeError}`} role="alert">
+                    Approved, but not every ticket could be moved to {REVIEW_STATE_NAMES.readyToMerge}.{" "}
+                    {unmovedTickets.join(" ")}
                 </div>
             )}
 
@@ -165,6 +196,7 @@ export function PullRequestPage(props: PullRequestPageProps) {
                             <Readiness
                                 overview={overview}
                                 progress={progress}
+                                tickets={props.tickets}
                                 isCheckListOpen={isCheckListOpen}
                                 onSetCheckListOpen={setIsCheckListOpen}
                             />
@@ -188,9 +220,10 @@ export function PullRequestPage(props: PullRequestPageProps) {
                 <ApproveDialog
                     overview={overview}
                     blockers={blockers}
+                    tickets={props.tickets.filter((ticket) => canMove(ticket, "readyToMerge"))}
                     isPending={approve.isPending}
                     error={approve.error?.message ?? null}
-                    onApprove={() => approve.mutate({ reviewId })}
+                    onApprove={(ticketIdentifiers) => approve.mutate(ticketIdentifiers)}
                     onClose={() => {
                         setIsApproveOpen(false)
                         approve.reset()

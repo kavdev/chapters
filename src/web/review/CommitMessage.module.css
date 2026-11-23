@@ -13,6 +13,10 @@
     overflow-wrap: anywhere;
 }
 
+.ticketId {
+    color: var(--faint);
+}
+
 .body {
     margin-top: 8px;
     white-space: pre-wrap;
@@ -24,6 +28,15 @@
     margin-top: 6px;
     color: var(--muted);
     font-size: 12px;
+}
+
+/* A ticket after the SHA, set a little apart from it, with the button that takes it into review. */
+.ticket {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: 8px;
+    vertical-align: 1px;
 }
 
 .sha {

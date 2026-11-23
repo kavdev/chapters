@@ -116,6 +116,7 @@
 
 .row {
     display: grid;
+    align-items: start;
     grid-template-columns: 96px minmax(0, 1fr);
     gap: 12px;
     padding: 5px 14px;
@@ -348,6 +349,46 @@
 }
 
 .none {
+    color: var(--muted);
+}
+
+/*
+ * One line per ticket: how it is tied, its chip, its title, and at the right the button that moves it. Every
+ * line has the four cells, with an empty one where there is no button, so the columns line up down the list.
+ */
+.tickets {
+    display: grid;
+    grid-template-columns: max-content max-content minmax(0, 1fr) max-content;
+    /* Every row as high as one with a button in it, so the list keeps one rhythm. */
+    grid-auto-rows: 22px;
+    align-items: center;
+    gap: 6px 10px;
+}
+
+.ticketRelation {
+    color: var(--muted);
+}
+
+.tickets li {
+    display: contents;
+}
+
+/* A chip keeps its own width instead of filling the column the longest chip sets. */
+.tickets li > a {
+    justify-self: start;
+}
+
+.ticketAction {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.ticketTitle {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     color: var(--muted);
 }
 

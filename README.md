@@ -55,7 +55,8 @@ instead of as a service.
   day is removed, unless something is working in it or it has changes.
 
 In the rail, opening a chapter shows its files, and they stay shown until hidden. The rail's right edge can be dragged
-to make it wider (double-click sets it back). The chapter list is one stop for `Tab`:
+to make it wider (double-click sets it back), and "Group chapters by ticket" in the display settings puts
+neighbouring chapters about the same Linear ticket under one heading. The chapter list is one stop for `Tab`:
 once the keyboard is in it, `↓` and `↑` move over its rows and files, `→` shows a chapter's files and `←` hides
 them.
 
@@ -64,7 +65,7 @@ them.
 A review of a pull request shows where it stands on GitHub in the rail's header: draft, open or merged, its
 checks, its reviews, and whether it is behind its base branch. That line opens the overview (`O`), which has the
 description, the conversation under the pull request, and the checks as a list that drops down, each one a link
-to its page on GitHub.
+to its page on GitHub. "Open in Linear" goes to Linear's own review page for the pull request.
 
 A link to a pull request's review opens on the overview. A reload returns to wherever you were.
 
@@ -167,6 +168,24 @@ stays so until the page is reloaded.
 
 `chapters linear login` connects Linear with a personal API key, read from `--key-file <path>` or standard input.
 The key needs the Read permission, and "Create and update issues" for moving a ticket from the page.
+
+With Linear connected, a chapter shows its tickets as chips with their status, and a pull request's overview
+lists the tickets of all its commits and of its own title and description. A ticket belongs to a commit or a pull
+request when its id (`ENG-4785`) is in the subject or the title, or follows a linking word in the body, as in
+`Closes ENG-4785` or `Part of ENG-4785`. An id the body mentions in passing does not count. The overview also
+lists a ticket that only Linear ties to the pull request, as it does from a branch name like
+`feature/eng-4785-…`, and marks it "per Linear".
+
+The tickets of a review are read together, with one request for each Linear team among them, once a minute while
+the page is open.
+
+- A ticket in any state ahead of "In Review" has a button beside its chip in the commit's byline that moves it
+  there. Nothing moves by itself.
+- Moving a ticket to "Ready to Merge" is offered twice: when the last file of the chapters that name it is marked
+  as reviewed, and in the Approve dialog, where each ticket of the pull request is ticked to begin with.
+
+The two states are found by those names in the ticket's own team. A team without them shows its tickets' status
+and offers no moves.
 
 ## How it works
 

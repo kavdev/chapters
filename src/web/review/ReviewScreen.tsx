@@ -15,6 +15,7 @@ import {
     type ViewState,
 } from "../../shared/review"
 import { buildMarkIndex, commitProgress, fileReviewState, reviewProgress } from "../../shared/reviewState"
+import type { ReviewTicket } from "../../shared/ticket"
 import { queryClient, trpc } from "../api"
 import { shortRef } from "../format"
 import { MessagePage } from "../MessagePage"
@@ -34,6 +35,8 @@ import {
     type PinnedCommit,
 } from "./pinnedCommit"
 import { PullRequestPage } from "./pullRequest/PullRequestPage"
+import { ReadyToMergeDialog } from "./tickets/ReadyToMergeDialog"
+import { ticketsCompletedBy, ticketsOfCommit } from "./tickets/tickets"
 import styles from "./ReviewScreen.module.css"
 
 /** How long the selection and folds sit unchanged before they are saved. */
@@ -44,6 +47,11 @@ const SAVE_VIEW_STATE_AFTER_MILLISECONDS = 400
  * review's commits in step with GitHub, so this is how soon a push by someone else shows up here.
  */
 const READ_PULL_REQUEST_EVERY_MILLISECONDS = 60_000
+
+/** How often Linear is asked where the review's tickets stand. Someone else moves one a few times a day. */
+const READ_TICKETS_EVERY_MILLISECONDS = 60_000
+
+const NO_TICKETS: readonly ReviewTicket[] = []
 
 /**
  * Whether the page is on screen because it was reloaded, or returned to with Back, and not because a link to it
@@ -175,6 +183,20 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
     /** True while what is shown of the pull request is the last reading, and not what GitHub says now. */
     const isPullRequestStale = pullRequest !== undefined && pullRequestQuery.data == null
     const pullRequestError = pullRequestQuery.error?.message ?? null
+    const ticketsQuery = useQuery(
+        trpc.tickets.list.queryOptions({ reviewId }, { refetchInterval: READ_TICKETS_EVERY_MILLISECONDS }),
+    )
+    /** The Linear tickets the review's commits and its pull request name. Empty while Linear is not connected. */
+    const tickets = ticketsQuery.data?.tickets ?? NO_TICKETS
+    const pinnedTickets = useMemo(() => ticketsOfCommit(pinned.commit, tickets), [pinned, tickets])
+
+    /**
+     * Tickets whose chapters were just reviewed to the last file, waiting to be offered a move to "Ready to
+     * Merge". They are offered one at a time.
+     */
+    const [completedTickets, setCompletedTickets] = useState<string[]>([])
+    const offeredTicket = tickets.find((ticket) => ticket.identifier === completedTickets[0])
+
     /** Whether the pull request overview is shown in place of the open commit. */
     const [isOverviewOpen, setIsOverviewOpen] = useState(
         () =>
@@ -348,7 +370,17 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
             commitSubject: pinned.commit.subject,
             commitSha: pinned.commit.sha,
         }
-        setMarks([mark], stateOfFile(file) !== "reviewed")
+        const isBecomingReviewed = stateOfFile(file) !== "reviewed"
+        setMarks([mark], isBecomingReviewed)
+
+        // The last file of a ticket's chapters is the moment to offer moving the ticket on.
+        if (isBecomingReviewed && isPinnedCurrent) {
+            const completed = ticketsCompletedBy(snapshot, tickets, markIndex, {
+                commitSha: pinned.commit.sha,
+                path: file.path,
+            })
+            setCompletedTickets((current) => [...current, ...completed.map((ticket) => ticket.identifier)])
+        }
 
         // Let the file follow its new state: reviewed files fold, unreviewed ones open.
         setFoldOverrides((current) => {
@@ -372,7 +404,9 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
                     isPinnedCurrent={isPinnedCurrent}
                     guideStates={guideStates}
                     groupByGuide={settings.groupByGuide}
+                    groupByTicket={settings.groupByTicket}
                     expansion={railExpansion}
+                    tickets={tickets}
                     pullRequest={isPullRequest ? { overview: pullRequest, error: pullRequestError } : null}
                     isOverviewOpen={isOverviewOpen}
                     onOpenOverview={() => setIsOverviewOpen(true)}
@@ -424,6 +458,7 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
                     isStale={isPullRequestStale}
                     title={snapshot.review.title}
                     progress={reviewProgress(markIndex, snapshot)}
+                    tickets={tickets}
                     onToggleAllRailFiles={toggleAllRailFiles}
                     onAskForGuides={askForAllGuides}
                     settings={settings}
@@ -447,6 +482,7 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
                     shownFile={shownFile}
                     groups={groups}
                     guideState={pinnedGuide}
+                    tickets={pinnedTickets}
                     currentPath={currentPath}
                     onSetCurrentPath={setCurrentPath}
                     onOpenOverview={isPullRequest ? () => setIsOverviewOpen(true) : undefined}
@@ -471,6 +507,15 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
                     }
                     onToggleReviewed={toggleReviewed}
                     onChangeSettings={saveSettings}
+                />
+            )}
+
+            {offeredTicket && (
+                <ReadyToMergeDialog
+                    // One dialog per ticket: the next one offered starts fresh.
+                    key={offeredTicket.identifier}
+                    ticket={offeredTicket}
+                    onClose={() => setCompletedTickets((current) => current.slice(1))}
                 />
             )}
 

@@ -1,7 +1,9 @@
-import { useRef } from "react"
+import { useRef, useState } from "react"
 
 import type { PullRequestOverview } from "../../../shared/pullRequest"
+import { REVIEW_STATE_NAMES, type Ticket } from "../../../shared/ticket"
 import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "../../Dialog"
+import { TicketChip } from "../tickets/TicketChip"
 
 import styles from "./ApproveDialog.module.css"
 
@@ -9,10 +11,13 @@ type ApproveDialogProps = {
     overview: PullRequestOverview
     /** What still stands in the way of approving, as sentences. Empty when the pull request is ready. */
     blockers: readonly string[]
+    /** The pull request's tickets that are not at "Ready to Merge" yet. Approving offers to move them there. */
+    tickets: readonly Ticket[]
     isPending: boolean
     /** Why the last attempt failed, when it did. */
     error: string | null
-    onApprove: () => void
+    /** Approves, then moves the tickets with these ids to "Ready to Merge". */
+    onApprove: (ticketIdentifiers: string[]) => void
     onClose: () => void
 }
 
@@ -20,6 +25,9 @@ type ApproveDialogProps = {
  * Asks before a pull request is approved, because approving is something other people see. It says what will be
  * sent to GitHub, and lists what is not ready yet when something isn't. Approving anyway stays possible: the
  * reader may know why a failed check or an unread file doesn't matter.
+ *
+ * Approving a pull request and calling its tickets ready to merge are one judgment, so the dialog offers to move
+ * the tickets as well. Each is ticked to begin with and can be left out.
  */
 export function ApproveDialog(props: ApproveDialogProps) {
     const { overview, blockers } = props
@@ -27,6 +35,19 @@ export function ApproveDialog(props: ApproveDialogProps) {
     const cancelButton = useRef<HTMLButtonElement>(null)
     const approveButton = useRef<HTMLButtonElement>(null)
     const isReady = blockers.length === 0
+    const [skippedTickets, setSkippedTickets] = useState<ReadonlySet<string>>(new Set())
+    const chosenTickets = props.tickets.filter((ticket) => !skippedTickets.has(ticket.identifier))
+
+    function toggleTicket(identifier: string): void {
+        setSkippedTickets((current) => {
+            const next = new Set(current)
+            if (!next.delete(identifier)) {
+                next.add(identifier)
+            }
+
+            return next
+        })
+    }
 
     return (
         <Dialog
@@ -63,6 +84,23 @@ export function ApproveDialog(props: ApproveDialogProps) {
                     </div>
                 )}
 
+                {props.tickets.length > 0 && (
+                    <div className={styles.tickets}>
+                        <p className={styles.ticketsTitle}>Also move to {REVIEW_STATE_NAMES.readyToMerge} in Linear</p>
+                        {props.tickets.map((ticket) => (
+                            <label key={ticket.identifier} className={styles.ticketOption}>
+                                <input
+                                    type="checkbox"
+                                    checked={!skippedTickets.has(ticket.identifier)}
+                                    onChange={() => toggleTicket(ticket.identifier)}
+                                />
+                                <TicketChip ticket={ticket} />
+                                <span className={styles.ticketTitle}>{ticket.title}</span>
+                            </label>
+                        ))}
+                    </div>
+                )}
+
                 {props.error && (
                     <p className={styles.error} role="alert">
                         GitHub did not take it. {props.error}
@@ -84,7 +122,7 @@ export function ApproveDialog(props: ApproveDialogProps) {
                     type="button"
                     className={styles.confirm}
                     disabled={props.isPending}
-                    onClick={props.onApprove}
+                    onClick={() => props.onApprove(chosenTickets.map((ticket) => ticket.identifier))}
                 >
                     {props.isPending ? "Approving…" : isReady ? "Approve" : "Approve anyway"}
                 </button>

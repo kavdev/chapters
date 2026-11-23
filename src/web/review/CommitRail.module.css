@@ -82,9 +82,46 @@
 }
 
 .row {
+    position: relative;
     display: flex;
     align-items: stretch;
     border-radius: var(--radius);
+}
+
+/*
+ * A chapter about a ticket has a thin line down its left edge, in the color of the ticket's state in Linear. It
+ * runs the height of the chapter, its listed files included. Between chapters next to each other about the same
+ * ticket the line runs on unbroken, so each ticket is one stripe, and a new ticket starts a new one after a gap.
+ *
+ * The line is in the gutter at the list's left, beside the rows and not on them. On a row it ran through the
+ * rounded corner of the tile that marks the open chapter, and the two shapes fought there.
+ */
+.ofTicket {
+    position: relative;
+}
+
+.ofTicket::before {
+    position: absolute;
+    top: 5px;
+    bottom: 5px;
+    left: -4px;
+    z-index: 1;
+    width: 2px;
+    border-radius: 1px;
+    background: var(--ticket-color);
+    content: "";
+}
+
+.joinsAbove::before {
+    top: 0;
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+}
+
+.joinsBelow::before {
+    bottom: 0;
+    border-bottom-right-radius: 0;
+    border-bottom-left-radius: 0;
 }
 
 .row:hover {
@@ -141,6 +178,51 @@
 .open .subject {
     color: var(--text-strong);
     font-weight: var(--weight-medium);
+}
+
+/* A ticket id in a subject, with the dot of its state. The two stay together on one line. */
+.ticket {
+    /* The id is said more quietly than the subject around it, as a pull request's number is beside its title. */
+    color: var(--faint);
+    font-weight: var(--weight-normal);
+    white-space: nowrap;
+}
+
+/* The heading over a run of chapters about one ticket: its dot, its id and its title on one line. */
+.ticketHeading {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+    padding: 8px 8px 3px 22px;
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.ticketHeading:first-child,
+.ticketBreak:first-child {
+    margin-top: 0;
+    border-top: 0;
+}
+
+.ticketId {
+    flex: none;
+    font-weight: 600;
+}
+
+.ticketTitle {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* The line before a run of chapters that are about no ticket. */
+.ticketBreak {
+    margin-top: 6px;
+    padding-top: 5px;
+    border-top: 1px solid var(--border);
 }
 
 .changedNote {

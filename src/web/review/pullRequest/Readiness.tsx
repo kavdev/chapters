@@ -6,6 +6,7 @@ import {
     type PullRequestReview,
 } from "../../../shared/pullRequest"
 import type { Progress } from "../../../shared/reviewState"
+import type { ReviewTicket } from "../../../shared/ticket"
 import { StateIcon } from "../StateIcon"
 
 import { CheckList } from "./CheckList"
@@ -13,6 +14,7 @@ import { CheckStateIcon } from "./CheckStateIcon"
 import styles from "./PullRequestPage.module.css"
 import { describeReviewDecision } from "./pullRequestText"
 import { ReadinessRow } from "./ReadinessRow"
+import { TicketsRow } from "./TicketsRow"
 
 const REVIEW_VERBS: Record<PullRequestReview["state"], string | null> = {
     approved: "approved",
@@ -53,6 +55,7 @@ function reviewsState(overview: PullRequestOverview): CheckState {
 export function Readiness(props: {
     overview: PullRequestOverview
     progress: Progress
+    tickets: readonly ReviewTicket[]
     isCheckListOpen: boolean
     onSetCheckListOpen: (isOpen: boolean) => void
 }) {
@@ -82,6 +85,7 @@ export function Readiness(props: {
                 {describeReviews(overview)}
             </ReadinessRow>
             {overview.state === "open" && <BaseRow overview={overview} />}
+            {props.tickets.length > 0 && <TicketsRow tickets={props.tickets} />}
         </dl>
     )
 }

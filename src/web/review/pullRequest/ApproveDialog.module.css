@@ -4,6 +4,8 @@
 
 .body {
     display: grid;
+    /* One column that may shrink: a long ticket title is cut short instead of widening the dialog. */
+    grid-template-columns: minmax(0, 1fr);
     gap: 12px;
     padding: 8px 16px 4px;
     color: var(--muted);
@@ -76,4 +78,57 @@
 .body strong {
     color: var(--text);
     font-weight: 600;
+}
+
+/* A ticket with its title, in the dialogs that offer to move it. */
+.ticketLine {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    color: var(--text);
+}
+
+/* A box, a chip and a title to a row. The chips are of different widths, and the titles start in one column. */
+.tickets {
+    display: grid;
+    grid-template-columns: max-content max-content minmax(0, 1fr);
+    gap: 6px 8px;
+}
+
+.tickets > .ticketsTitle {
+    grid-column: 1 / -1;
+}
+
+.ticketsTitle {
+    color: var(--text);
+    font-weight: 600;
+}
+
+.ticketOption {
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-column: 1 / -1;
+    align-items: baseline;
+    justify-items: start;
+    min-width: 0;
+    color: var(--text);
+    cursor: pointer;
+}
+
+.ticketOption > .ticketTitle {
+    justify-self: stretch;
+    color: var(--muted);
+}
+
+.ticketOption input {
+    margin: 0;
+    accent-color: var(--accent);
+    align-self: center;
+}
+
+.ticketTitle {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }

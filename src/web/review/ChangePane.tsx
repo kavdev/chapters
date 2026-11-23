@@ -11,6 +11,7 @@ import type {
     SettingsPatch,
 } from "../../shared/review"
 import type { FileReviewState } from "../../shared/reviewState"
+import type { Ticket } from "../../shared/ticket"
 import { trpc } from "../api"
 import { ChevronDownIcon, ChevronUpIcon, EditorIcon, SearchIcon, SidebarIcon } from "../icons"
 import { Markdown } from "../Markdown"
@@ -43,6 +44,8 @@ type ChangePaneProps = {
     groups: FileGroup[]
     /** The pinned commit's guide, when it has one. */
     guideState: GuideState | undefined
+    /** The Linear tickets the pinned commit's message names. */
+    tickets: readonly Ticket[]
     stateOfFile: (file: FileChange) => FileReviewState
     /** The commit a changed file was in when it was last marked as reviewed, or null. */
     reviewedShaOf: (file: FileChange) => string | null
@@ -351,7 +354,7 @@ export function ChangePane(props: ChangePaneProps) {
                  * toolbar, so it reads as the top of the pane and the files as what the pane holds.
                  */}
                 <div className={styles.commitHeader}>
-                    <CommitMessage commit={pinned.commit} />
+                    <CommitMessage commit={pinned.commit} tickets={props.tickets} />
                     <GuidePanel guideState={props.guideState} onAskForGuide={props.onAskForGuide} />
                 </div>
 

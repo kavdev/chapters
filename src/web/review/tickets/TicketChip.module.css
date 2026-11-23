@@ -1,0 +1,57 @@
+.dot {
+    flex: none;
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+}
+
+.chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 0 8px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-full);
+    background: var(--raised);
+    color: var(--text);
+    font-size: 12px;
+    line-height: 18px;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.chip:hover {
+    background: var(--hover);
+}
+
+.state {
+    color: var(--muted);
+}
+
+.move {
+    flex: none;
+    padding: 1px 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--control);
+    font-weight: var(--weight-medium);
+    color: var(--text);
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.move:hover:not(:disabled) {
+    background: var(--hover);
+}
+
+.move:disabled {
+    color: var(--muted);
+    cursor: default;
+}
+
+.error {
+    color: var(--danger);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}

@@ -13,10 +13,12 @@ type SettingsMenuProps = {
     onChange: (changes: SettingsPatch) => void
 }
 
-type ToggleKey = "groupByGuide" | "wrapLines" | "hideReviewed" | "foldTests" | "foldStories" | "foldGenerated"
+type ToggleKey =
+    "groupByGuide" | "groupByTicket" | "wrapLines" | "hideReviewed" | "foldTests" | "foldStories" | "foldGenerated"
 
 const TOGGLES: { key: ToggleKey; label: string }[] = [
     { key: "groupByGuide", label: "Group files by guide" },
+    { key: "groupByTicket", label: "Group chapters by ticket" },
     { key: "wrapLines", label: "Wrap lines" },
     { key: "hideReviewed", label: "Hide reviewed files" },
     { key: "foldTests", label: "Fold tests" },
