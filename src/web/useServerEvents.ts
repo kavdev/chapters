@@ -20,6 +20,7 @@ function refetchWhatChanged(event: ServerEvent): void {
         case "reviewChanged":
             void queryClient.invalidateQueries(trpc.reviews.snapshot.queryFilter({ reviewId: event.reviewId }))
             void queryClient.invalidateQueries(trpc.marks.list.queryFilter({ reviewId: event.reviewId }))
+            void queryClient.invalidateQueries(trpc.notes.list.queryFilter({ reviewId: event.reviewId }))
             // New commits can name tickets the review did not have before.
             void queryClient.invalidateQueries(trpc.tickets.list.queryFilter({ reviewId: event.reviewId }))
             break
@@ -31,6 +32,9 @@ function refetchWhatChanged(event: ServerEvent): void {
             break
         case "guidesChanged":
             void queryClient.invalidateQueries(trpc.guides.pathFilter())
+            break
+        case "notesChanged":
+            void queryClient.invalidateQueries(trpc.notes.pathFilter())
             break
         case "ticketsChanged":
             void queryClient.invalidateQueries(trpc.tickets.pathFilter())

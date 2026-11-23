@@ -1,7 +1,8 @@
 import type { FileDiffMetadata } from "@pierre/diffs"
-import { FileDiff, type FileDiffOptions } from "@pierre/diffs/react"
-import { useRef, type CSSProperties } from "react"
+import type { FileDiffOptions } from "@pierre/diffs/react"
+import { useReducer, useRef, type CSSProperties } from "react"
 
+import type { Note } from "../../shared/note"
 import type { Callout, FileChange } from "../../shared/review"
 import type { FileReviewState } from "../../shared/reviewState"
 
@@ -12,6 +13,12 @@ import { CalloutChip } from "./guides/CalloutChip"
 import { CalloutNote } from "./guides/CalloutNote"
 import { splitPath } from "./fileRules"
 import styles from "./FileSection.module.css"
+import { placeNotes, type PlacedNotes } from "./notes/lines"
+import { AddNoteButton } from "./notes/AddNoteButton"
+import { NotedFileDiff } from "./notes/NotedFileDiff"
+import { NotesAt } from "./notes/NotesAt"
+import noteStyles from "./notes/Notes.module.css"
+import type { NoteEditing } from "./notes/useNoteEditing"
 
 const STATUS_LABELS: Record<FileChange["status"], string> = {
     added: "Added",
@@ -44,6 +51,10 @@ type FileSectionProps = {
     state: FileReviewState
     /** The guide's callouts about this file. */
     callouts: Callout[]
+    /** The reader's notes on this file in this commit. */
+    notes: readonly Note[]
+    /** Writing and changing notes in this commit. */
+    editing: NoteEditing
     /** Whether this is the file the keyboard acts on. It is marked by a bar at its left. */
     isCurrent: boolean
     onMakeCurrent: () => void
@@ -58,6 +69,8 @@ type FileSectionProps = {
     onShowChanges: (() => void) | undefined
     onToggleFold: () => void
     onToggleReviewed: () => void
+    /** Starts a note on the whole file. */
+    onAddNote: () => void
 }
 
 /** One file of the change: a header with its path, counts and Reviewed checkbox, and its diff underneath. */
@@ -67,6 +80,21 @@ export function FileSection(props: FileSectionProps) {
     const estimatedHeight = estimatedHeightOf(file, props.diffOptions.diffStyle !== "unified")
     // Every callout is a chip in the header. A warning or a danger is also written out above the diff.
     const seriousCallouts = props.callouts.filter((callout) => callout.level !== "info")
+
+    const placedNotes = placeNotes(props.diff, props.notes)
+    // A note on unchanged lines that are folded away waits above the diff. When the reader unfolds lines, the
+    // diff library loads the whole files into the diff without a word to the page: so the notes are placed again
+    // a moment after a press in the diff, while one of them waits.
+    const [, placeAgain] = useReducer((count: number) => count + 1, 0)
+    const hasWaitingNote = placedNotes.onFile.some((placed) => placed.hasLostItsLines)
+    const placeAgainSoon = (): void => {
+        window.setTimeout(placeAgain, 400)
+        window.setTimeout(placeAgain, 1500)
+    }
+    const { composer } = props.editing
+    // A new note on the whole file is written between the header and the diff.
+    const hasNewFileNote =
+        composer !== null && !composer.editing && composer.place.path === file.path && composer.place.lines === null
 
     return (
         <section
@@ -110,6 +138,11 @@ export function FileSection(props: FileSectionProps) {
                 {props.callouts.map((callout, position) => (
                     <CalloutChip key={position} callout={callout} opensToLeft />
                 ))}
+                {props.notes.length > 0 && (
+                    <span className={styles.notes}>
+                        {props.notes.length} {props.notes.length === 1 ? "note" : "notes"}
+                    </span>
+                )}
                 {props.storyChapters > 1 && (
                     <button
                         type="button"
@@ -126,6 +159,7 @@ export function FileSection(props: FileSectionProps) {
                     {file.deletions > 0 && <span className={styles.deletions}>−{file.deletions}</span>}
                 </span>
 
+                <AddNoteButton subject="this file" shortcut="M" onAdd={props.onAddNote} />
                 <label className={styles.reviewed}>
                     <input type="checkbox" checked={state === "reviewed"} onChange={props.onToggleReviewed} />
                     Reviewed
@@ -139,18 +173,32 @@ export function FileSection(props: FileSectionProps) {
                     ))}
                 </div>
             )}
+            {!props.isFolded && (placedNotes.onFile.length > 0 || hasNewFileNote) && (
+                <div className={noteStyles.fileNotes}>
+                    <NotesAt
+                        entries={placedNotes.onFile}
+                        hasNewNote={hasNewFileNote}
+                        fileName={name}
+                        editing={props.editing}
+                    />
+                </div>
+            )}
             {!props.isFolded && (
                 <div
                     className={styles.body}
                     // About what the diff will take, for the scroll bar until the diff has been drawn.
                     style={{ "--estimated-height": `${estimatedHeight}px` } as CSSProperties}
+                    onClick={hasWaitingNote ? placeAgainSoon : undefined}
                 >
                     <FileBody
                         file={file}
+                        fileName={name}
                         diff={props.diff}
                         options={props.diffOptions}
                         isLoading={props.isPatchLoading}
                         loadingHeight={estimatedHeight}
+                        notes={placedNotes.onLines}
+                        editing={props.editing}
                     />
                 </div>
             )}
@@ -167,11 +215,14 @@ const MOST_BARS = 3 * PLACEHOLDER_BARS.length
 
 function FileBody(props: {
     file: FileChange
+    fileName: string
     diff: FileDiffMetadata | undefined
     options: FileDiffOptions<undefined, undefined>
     isLoading: boolean
     /** How tall the placeholder is while the diff loads: about what the diff will take. */
     loadingHeight: number
+    notes: PlacedNotes["onLines"]
+    editing: NoteEditing
 }) {
     // A diff that was waited for comes in over a moment. One that was there at once, as on a commit opened
     // before, is drawn at once.
@@ -183,7 +234,14 @@ function FileBody(props: {
     if (props.diff) {
         return (
             <div data-appears={hasWaited.current ? "inPlace" : undefined}>
-                <FileDiff fileDiff={props.diff} options={props.options} />
+                <NotedFileDiff
+                    path={props.file.path}
+                    fileName={props.fileName}
+                    diff={props.diff}
+                    options={props.options}
+                    notes={props.notes}
+                    editing={props.editing}
+                />
             </div>
         )
     }

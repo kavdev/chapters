@@ -235,6 +235,19 @@
 }
 
 .callouts {
+    /* In line with the notes under it, whose cards sit 12px in. */
     padding: 2px 12px;
     border-bottom: 1px solid var(--border-faint);
+}
+
+/* How many notes of the reader's are on this file. It keeps them in sight while the file is folded. */
+.notes {
+    flex: none;
+    padding: 0 7px;
+    border-radius: var(--radius-full);
+    background: var(--tint);
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 18px;
+    white-space: nowrap;
 }

@@ -56,4 +56,60 @@ export const DIFF_STYLES = `
     [data-expand-button]:hover {
         color: var(--diffs-fg-number);
     }
+    /*
+     * In two columns the library lights a picked row in both. A note is on one side: the line the commit
+     * removes, or the one it adds. So the column the note is not in keeps its own colors. The page says which
+     * side is lit with a property on the diff, which this asks its container for.
+     */
+    @container style(--chapters-lit-side: additions) {
+        [data-deletions] [data-selected-line] {
+            --mix-selection-light: 100%;
+            --mix-selection-dark: 100%;
+            cursor: inherit;
+        }
+        [data-deletions] [data-selected-line]:where([data-column-number]) {
+            color: var(--diffs-fg-number);
+        }
+        [data-deletions] [data-selected-line]:where([data-column-number])::before,
+        [data-deletions] [data-selected-line]:where([data-column-number])::after {
+            content: none;
+        }
+    }
+    @container style(--chapters-lit-side: deletions) {
+        [data-additions] [data-selected-line] {
+            --mix-selection-light: 100%;
+            --mix-selection-dark: 100%;
+            cursor: inherit;
+        }
+        [data-additions] [data-selected-line]:where([data-column-number]) {
+            color: var(--diffs-fg-number);
+        }
+        [data-additions] [data-selected-line]:where([data-column-number])::before,
+        [data-additions] [data-selected-line]:where([data-column-number])::after {
+            content: none;
+        }
+    }
+    /* A line picked with the keyboard is brought into view clear of the bars that stay at the top. */
+    [data-selected-line] {
+        scroll-margin: 96px 0 48px;
+    }
+    /*
+     * The lines picked for a note. Either end of the range can be dragged to move it, which a grip at the left
+     * of the first and the last line number says.
+     */
+    [data-selected-line="first"]:where([data-column-number]),
+    [data-selected-line="last"]:where([data-column-number]) {
+        cursor: ns-resize;
+    }
+    [data-selected-line="first"]:where([data-column-number])::before,
+    [data-selected-line="last"]:where([data-column-number])::before {
+        content: "";
+        position: absolute;
+        left: 3px;
+        top: 4px;
+        width: 4px;
+        height: calc(100% - 8px);
+        border-radius: 2px;
+        background: var(--diffs-selection-base);
+    }
 `

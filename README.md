@@ -127,7 +127,7 @@ chapters action remove land
 | `Shift+J` / `Shift+K` | Next / previous commit with files left to review     |
 | `1` to `9`            | Go to that chapter                                   |
 | `N`                   | Go to a chapter by number                            |
-| `↓` / `↑`             | Next / previous file                                 |
+| `↓` / `↑`             | Next / previous file, when no line is picked         |
 | `Space`               | Fold or unfold the file                              |
 | `F`                   | Fold or unfold every file                            |
 | `U`                   | Split or unified diff                                |
@@ -139,6 +139,10 @@ chapters action remove land
 | `[`                   | Show or hide the rail                                |
 | `/`                   | Search the code at this commit                       |
 | `Shift+E`             | Open the commit in VS Code                           |
+| `X`                   | Pick a line: under the pointer, or the file's first  |
+| `↓` `↑` `←` `→`       | With a line picked: move it (`Esc` lets go of it)    |
+| `M`                   | Write a note on the picked line, or else the file    |
+| `Shift+M`             | Write a note on the commit                           |
 | `Ctrl+Enter`          | In Write guides: start                               |
 | `G`                   | Write guides                                         |
 | `O`                   | Pull request overview, and back (`A` in it: approve) |
@@ -161,8 +165,35 @@ longer spells it out; a guide written earlier keeps its list until it is rewritt
 Writing a guide spends usage, so every "Write guide" button opens a dialog first, where the chapters, the model
 and the effort are picked. A guide is stored against what the commit changes, so it survives a rebase.
 
-The first line of a guide's warning above a file collapses it to that line, and opens it again. What you collapse
-stays so until the page is reloaded.
+## Notes
+
+A note is private to you. Point at a line of a diff and press the +, drag across line numbers
+for a range, or press `M` for the whole file and `Shift+M` for the commit. A file's header and the toolbar,
+beside the search, have a button for the same.
+
+- **The box** is only a box until you type. Then its buttons come in. `Enter` is a new line everywhere, and
+  `Ctrl+Enter` saves the note. `Esc` closes an empty box at once. With words in it, it
+  asks first whether to discard them, and `Esc` again keeps them. Words typed stay when the box moves to another
+  line or file, and a box left open on a commit is there when you come back.
+- **A range** is lit while you drag, with a count beside the pointer. Once the box is open the range can still
+  change: drag its first or last line number to move that end, or Shift+click a line number to move the end
+  nearer to it.
+- **From the keyboard.** `X` picks a line, and the line is lit: the line under the pointer when the pointer was
+  the last thing you used, and otherwise the first line of the current file. While a line is picked, `↓` and
+  `↑` move it line by line, and in the split layout `←` and `→` move it to the other column of its row. `M`
+  writes a note on the picked line. `Esc` closes the box, and `Esc` again
+  lets go of the line, which gives the arrows back to the files. With no line picked, `M` is about
+  the current file. `Shift+M` is about the commit.
+- **Unchanged lines.** A note can be on any line the diff shows, the unchanged lines you unfold included, and the
+  arrows move a picked line over those too. A note on an unchanged line stays in the column you started it in. A place
+  in the left column reads "line 17, before": the number the line had before the commit, whether the commit removes the
+  line or leaves it. A place in the right column is the number alone. After a reload the unfolded lines are folded
+  again, and a note on one of them shows above the file's diff with its code until you unfold them.
+- **Collapsing.** The first line of a note and of a guide's warning above a file collapses it to
+  that line, and opens it again. What you collapse stays so until the page is reloaded.
+
+A note belongs to its commit, not to a review. It follows the commit through a rebase or an amend, and shows in
+every review of the repository that has the commit.
 
 ## Linear tickets
 

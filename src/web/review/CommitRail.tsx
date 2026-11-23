@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent } from "react"
 
+import type { Note } from "../../shared/note"
 import type { PullRequestOverview } from "../../shared/pullRequest"
 import type { CalloutLevel, CommitSummary, FileChange, GuideState, ReadyReviewSnapshot } from "../../shared/review"
 import {
@@ -41,6 +42,8 @@ type CommitRailProps = {
     expansion: Record<string, boolean>
     /** The Linear tickets the review's commits name, with where each stands. */
     tickets: readonly Ticket[]
+    /** The reader's notes on the review's commits. */
+    notes: readonly Note[]
     /** Opens the view of the tickets' Linear project. Missing when the review's tickets are in no project. */
     onShowProject: (() => void) | undefined
     /** The review's pull request as GitHub has it, or why it could not be read. Null for a review of local refs. */
@@ -250,6 +253,9 @@ export function CommitRail(props: CommitRailProps) {
                                     subject={commit.subject}
                                     tickets={ticketsOfCommit(commit, props.tickets)}
                                     saidAbove={props.groupByTicket ? run.ticket : null}
+                                    notes={
+                                        props.notes.filter((note) => note.commit.changeKey === commit.changeKey).length
+                                    }
                                     progress={commitProgress(markIndex, commit)}
                                     guideStatus={props.guideStates[commit.changeKey]?.status}
                                     isOpen={isCommitOpen(commit) && !props.isOverviewOpen}
@@ -285,6 +291,8 @@ function CommitRow(props: {
     tickets: readonly Ticket[]
     /** The ticket named in the heading above this chapter, which the row then doesn't repeat. */
     saidAbove: Ticket | null
+    /** How many notes of the reader's are on this commit. */
+    notes: number
     progress: Progress
     /** Where the commit's guide stands, or undefined when it has none. */
     guideStatus: GuideState["status"] | undefined
@@ -339,6 +347,11 @@ function CommitRow(props: {
                         </span>
                     )}
                     <StateIcon progress={progress} /> {progress.reviewed}/{progress.total}
+                    {props.notes > 0 && (
+                        <span className={styles.notes} title="Notes of yours on this chapter">
+                            {props.notes} {props.notes === 1 ? "note" : "notes"}
+                        </span>
+                    )}
                 </span>
             </button>
         </div>

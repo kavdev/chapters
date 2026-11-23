@@ -11,7 +11,7 @@
     --background: #fafafb;
     /* A quieter surface set inside the pane: bars, headings, code blocks. */
     --panel: #f4f4f5;
-    /* Cards: a file's section, a chip. */
+    /* Cards: a file's section, a note, a chip. */
     --raised: #ffffff;
     /* Menus and popovers. */
     --overlay: #ffffff;
@@ -37,7 +37,7 @@
     --faint: #9c9c9e;
     /*
      * What is selected, current or the main action is marked in near-black here and near-white in the dark
-     * theme. Color is kept for meaning: reviewed, changed, a warning.
+     * theme. Color is kept for meaning: reviewed, changed, a warning, a note.
      */
     --accent: #1f1f21;
     --accent-hover: #3a3a3d;

@@ -108,7 +108,7 @@ export function GuideDialog(props: GuideDialogProps) {
             className={styles.dialog}
             onClose={props.onClose}
             onKeyDown={(event) => {
-                // Ctrl+Enter starts from anywhere in the dialog.
+                // Ctrl+Enter starts from anywhere in the dialog, as it saves a note from anywhere in its box.
                 if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
                     event.preventDefault()
                     write()

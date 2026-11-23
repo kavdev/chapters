@@ -16,6 +16,7 @@ import {
 } from "../../shared/review"
 import { buildMarkIndex, commitProgress, fileReviewState, reviewProgress } from "../../shared/reviewState"
 import type { ReviewTicket } from "../../shared/ticket"
+import type { Note } from "../../shared/note"
 import { queryClient, trpc } from "../api"
 import { shortRef } from "../format"
 import { MessagePage } from "../MessagePage"
@@ -53,6 +54,7 @@ const READ_PULL_REQUEST_EVERY_MILLISECONDS = 60_000
 const READ_TICKETS_EVERY_MILLISECONDS = 60_000
 
 const NO_TICKETS: readonly ReviewTicket[] = []
+const NO_NOTES: readonly Note[] = []
 
 /**
  * Whether the page is on screen because it was reloaded, or returned to with Back, and not because a link to it
@@ -191,6 +193,9 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
     const tickets = ticketsQuery.data?.tickets ?? NO_TICKETS
     const pinnedTickets = useMemo(() => ticketsOfCommit(pinned.commit, tickets), [pinned, tickets])
 
+    const notesQuery = useQuery(trpc.notes.list.queryOptions({ reviewId }))
+    /** The reader's notes on the commits of the review. */
+    const notes = notesQuery.data ?? NO_NOTES
     // The Linear projects the review's tickets are in. They change slowly; the dialog asks afresh when it opens.
     const projectsQuery = useQuery(
         trpc.projects.forReview.queryOptions({ reviewId }, { staleTime: 60_000, refetchInterval: 120_000 }),
@@ -202,6 +207,10 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
         setIsProjectOpen(true)
         void queryClient.invalidateQueries(trpc.projects.forReview.queryFilter({ reviewId }))
     }
+    const pinnedNotes = useMemo(
+        () => notes.filter((note) => note.commit.changeKey === pinned.commit.changeKey),
+        [notes, pinned],
+    )
     /**
      * Tickets whose chapters were just reviewed to the last file, waiting to be offered a move to "Ready to
      * Merge". They are offered one at a time.
@@ -419,6 +428,7 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
                     groupByTicket={settings.groupByTicket}
                     expansion={railExpansion}
                     tickets={tickets}
+                    notes={notes}
                     onShowProject={hasProject ? openProject : undefined}
                     pullRequest={isPullRequest ? { overview: pullRequest, error: pullRequestError } : null}
                     isOverviewOpen={isOverviewOpen}
@@ -498,6 +508,7 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
                     groups={groups}
                     guideState={pinnedGuide}
                     tickets={pinnedTickets}
+                    notes={pinnedNotes}
                     onShowProject={hasProject ? openProject : undefined}
                     currentPath={currentPath}
                     onSetCurrentPath={setCurrentPath}

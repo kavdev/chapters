@@ -1,0 +1,358 @@
+/*
+ * A note of the reader's, drawn inside the diff under the lines it is on. It is set in the page's own type, not
+ * the diff's, with a gray bar at its left.
+ */
+.note {
+    margin: 6px 12px 8px 12px;
+    max-width: 860px;
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--muted);
+    border-radius: var(--radius);
+    background: var(--raised);
+    color: var(--text);
+    font: var(--weight-normal) 13px/1.5 var(--font-sans);
+    white-space: normal;
+}
+
+/* The open composer is only its box. */
+.composer {
+    padding-top: 8px;
+    border-left-color: var(--accent);
+}
+
+.heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 8px;
+    padding: 5px 10px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.heading > svg {
+    width: 13px;
+    height: 13px;
+}
+
+.kind {
+    color: var(--text);
+    font-weight: 600;
+}
+
+/* The start of a card's first line. A press collapses the card to that line, and opens it again. */
+.collapse {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+}
+
+.headingEnd {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-left: auto;
+}
+
+.link {
+    color: var(--muted);
+    font-size: 12px;
+    /* A link among these is drawn as the buttons beside it are: underlined only while pointed at. */
+    text-decoration: none;
+}
+
+.link:hover {
+    color: var(--text);
+    text-decoration: underline;
+}
+
+/* The question a Delete link turns into, with its two answers. */
+.confirm {
+    display: inline-flex;
+    gap: 10px;
+    align-items: baseline;
+    color: var(--text);
+    font-size: 12px;
+}
+
+.link.danger {
+    color: var(--danger);
+    font-weight: 600;
+}
+
+.body {
+    padding: 0 10px 8px;
+    overflow-wrap: anywhere;
+}
+
+/* Words as the reader typed them, line breaks and all. */
+.typed {
+    white-space: pre-wrap;
+}
+
+.lost {
+    color: var(--warning);
+}
+
+/* The code a note was written on, shown with it once those lines are gone from the diff. */
+.oldLines {
+    margin: 0 10px 8px;
+    padding: 6px 8px;
+    overflow-x: auto;
+    border-radius: var(--radius-sm);
+    background: var(--tint);
+    color: var(--muted);
+    font: 12px/1.5 var(--font-mono);
+}
+
+.summary {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/*
+ * The box everything is written in. It is one line until something is typed; then it grows with the words and
+ * its buttons come in under them.
+ */
+.field {
+    margin: 0 8px 8px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--input);
+    transition: border-color var(--duration) var(--ease-out);
+}
+
+.field:focus-within {
+    border-color: var(--muted);
+}
+
+.fieldRow {
+    display: flex;
+    align-items: flex-start;
+}
+
+/*
+ * The words and, unseen behind them, the same words again. Both are in one cell, which is as tall as the taller
+ * of the two, so the box grows with what is typed. A long note scrolls here, not in the box.
+ */
+.grow {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+    max-height: 320px;
+    overflow-y: auto;
+}
+
+.grow::after {
+    /* The space keeps a last line that is still empty. */
+    content: attr(data-words) " ";
+    visibility: hidden;
+}
+
+.grow::after,
+.input {
+    grid-area: 1 / 1;
+    min-width: 0;
+    padding: 6px 9px;
+    font: inherit;
+    line-height: 20px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.input {
+    display: block;
+    width: 100%;
+    margin: 0;
+    overflow: hidden;
+    border: 0;
+    background: none;
+    color: var(--text);
+    resize: none;
+    outline: none;
+}
+
+.input::placeholder {
+    color: var(--faint);
+}
+
+/* Closes a box nothing is typed in. Once there are words, Cancel does it. */
+.dismiss {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    margin: 4px 4px 0 0;
+    border-radius: var(--radius-sm);
+    color: var(--faint);
+}
+
+.dismiss:hover {
+    background: var(--hover);
+    color: var(--text);
+}
+
+.dismiss svg {
+    width: 12px;
+    height: 12px;
+}
+
+.fieldBar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 0 6px 6px;
+    animation: arrive var(--duration) var(--ease-out);
+}
+
+@keyframes arrive {
+    from {
+        opacity: 0;
+        transform: translateY(-3px);
+    }
+}
+
+.barEnd {
+    display: flex;
+    gap: 6px;
+    margin-left: auto;
+}
+
+/* The question Escape asks stands a little off the button beside it, so its last answer is not read as part of it. */
+.barEnd .confirm {
+    align-items: center;
+    margin-right: 8px;
+}
+
+.button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--control);
+    color: var(--text);
+    font-weight: var(--weight-medium);
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.button:hover:not(:disabled) {
+    background: var(--hover);
+}
+
+.button:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.button kbd {
+    border: 0;
+    background: none;
+    color: inherit;
+    opacity: 0.7;
+}
+
+.quiet {
+    border-color: transparent;
+    background: none;
+    color: var(--muted);
+}
+
+.primary {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--accent-text);
+}
+
+.primary:hover:not(:disabled) {
+    border-color: var(--accent-hover);
+    background: var(--accent-hover);
+}
+
+.error {
+    padding: 0 10px 8px;
+    color: var(--danger);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+/*
+ * The button that starts a note on the line the pointer is over. The diff library places it in the gutter, at
+ * the right edge of the line number, and draws the number above whatever sets no layer of its own. So it is
+ * raised over the number, and moved to the edge between the number and the code, where the library's own button
+ * sits.
+ */
+.addButton {
+    position: relative;
+    z-index: 4;
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 16px;
+    height: 16px;
+    /* In the gap between the digits and the code, so it covers neither. */
+    margin: 2px -8px 0 0;
+    border-radius: var(--radius-sm);
+    background: var(--accent);
+    color: var(--accent-text);
+    font: 700 12px/1 var(--font-sans);
+    cursor: pointer;
+}
+
+/* How many lines are being picked, beside the pointer while it drags down the line numbers. */
+.dragCount {
+    position: fixed;
+    z-index: 50;
+    padding: 0 8px;
+    border-radius: var(--radius-full);
+    background: var(--info);
+    color: #fff;
+    font: 600 11px/18px var(--font-sans);
+    pointer-events: none;
+}
+
+/* Notes on a whole file sit between its header and its diff; notes on the commit, under its message. */
+.fileNotes,
+.commitNotes {
+    padding: 2px 0;
+}
+
+.commitNotes .note {
+    margin-left: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .fieldBar {
+        animation: none;
+    }
+}
+
+/* Starts a note on a whole file or commit, from its header. */
+.noteButton {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: var(--radius-sm);
+    color: var(--muted);
+}
+
+.noteButton.inToolbar {
+    width: var(--control-height);
+    height: var(--control-height);
+    border-radius: var(--radius);
+}
+
+.noteButton:hover {
+    background: var(--hover);
+    color: var(--text);
+}

@@ -111,6 +111,15 @@ export function ExternalLinkIcon() {
     )
 }
 
+/** A speech bubble, at the start of a note's heading: the mark of what the reader wrote. */
+export function ChatIcon() {
+    return (
+        <Icon>
+            <path d="M3.75 2.75h8.5a2 2 0 0 1 2 2v4.5a2 2 0 0 1-2 2H7.5l-3.25 2.5v-2.5h-.5a2 2 0 0 1-2-2v-4.5a2 2 0 0 1 2-2z" />
+        </Icon>
+    )
+}
+
 export function CloseIcon() {
     return (
         <Icon>
@@ -141,5 +150,15 @@ export function SparkIcon(props: { isMuted?: boolean }) {
                 <path key={angle} d="M8 1.75v12.5" transform={`rotate(${angle} 8 8)`} />
             ))}
         </svg>
+    )
+}
+
+/** A speech bubble with a plus at its corner, for writing a note on something. */
+export function NoteIcon() {
+    return (
+        <Icon>
+            <path d="M13.75 6.75v-2a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v4.5a2 2 0 0 0 2 2h.5v2.5l3.25-2.5h1" />
+            <path d="M12.25 9.25v4.5M10 11.5h4.5" />
+        </Icon>
     )
 }

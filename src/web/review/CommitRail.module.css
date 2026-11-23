@@ -241,6 +241,19 @@
     white-space: nowrap;
 }
 
+/* How many notes a chapter has, on a line of its own under the count so the subject keeps its width. */
+.notes {
+    display: block;
+    width: max-content;
+    margin: 2px 0 0 auto;
+    padding: 0 5px;
+    border-radius: var(--radius-full);
+    background: var(--hover);
+    color: var(--text);
+    font-size: 11px;
+    line-height: 15px;
+}
+
 .files {
     padding: 2px 0 8px;
 }

@@ -1,7 +1,8 @@
-import { parsePatchFiles, type FileDiffMetadata } from "@pierre/diffs"
+import { DIFFS_TAG_NAME, parsePatchFiles, type FileDiffMetadata } from "@pierre/diffs"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { useEffect, useMemo, useRef, useState } from "react"
 
+import type { LineSide, Note } from "../../shared/note"
 import type {
     Callout,
     FileChange,
@@ -26,6 +27,11 @@ import { FileSection } from "./FileSection"
 import { FileStoryDialog } from "./story/FileStoryDialog"
 import { GoToChapterDialog } from "./GoToChapterDialog"
 import { GuidePanel } from "./guides/GuidePanel"
+import { AddNoteButton } from "./notes/AddNoteButton"
+import noteStyles from "./notes/Notes.module.css"
+import { NotesAt } from "./notes/NotesAt"
+import { firstLine, lineAcross, stepLine, isUnchangedOldSide, textOfLines, type LinePosition } from "./notes/lines"
+import { isSamePlace, useNoteEditing, type NotePlace } from "./notes/useNoteEditing"
 import { foldKey, toSelection, type PinnedCommit } from "./pinnedCommit"
 import { SearchDialog } from "./SearchDialog"
 import { SettingsMenu } from "./SettingsMenu"
@@ -46,6 +52,8 @@ type ChangePaneProps = {
     guideState: GuideState | undefined
     /** The Linear tickets the pinned commit's message names. */
     tickets: readonly Ticket[]
+    /** The reader's notes on the pinned commit. */
+    notes: readonly Note[]
     /** Opens the view of the tickets' Linear project. Missing when the review's tickets are in no project. */
     onShowProject: (() => void) | undefined
     stateOfFile: (file: FileChange) => FileReviewState
@@ -146,6 +154,15 @@ export function ChangePane(props: ChangePaneProps) {
     }, [snapshot.commits])
     const hasStory = (file: FileChange): boolean => (commitCountByPath.get(file.path) ?? 1) > 1
 
+    const editing = useNoteEditing(reviewId, {
+        changeKey: pinned.commit.changeKey,
+        subject: pinned.commit.subject,
+        sha: pinned.commit.sha,
+    })
+    const commitNotes = props.notes.filter((note) => note.path === null)
+    const hasNewCommitNote =
+        editing.composer !== null && !editing.composer.editing && editing.composer.place.path === null
+
     const [storyPath, setStoryPath] = useState<string | null>(null)
     const [isSearchOpen, setIsSearchOpen] = useState(false)
     const openInEditor = useMutation(trpc.reviews.openInEditor.mutationOptions())
@@ -212,6 +229,129 @@ export function ChangePane(props: ChangePaneProps) {
         }
     }, [patchQuery.data])
 
+    function startFileNote(file: FileChange): void {
+        // A folded file would hide the note being written on it.
+        props.onSetFold(file, false)
+        editing.start({ path: file.path, lines: null })
+    }
+
+    /** A line of a file as a place for a note, with its text as the diff has it. */
+    function placeOf(path: string, position: LinePosition): NotePlace {
+        const diff = diffsByPath.get(path)
+        const text = diff ? (textOfLines(diff, position.side, position.line, position.line) ?? "") : ""
+        const range = { side: position.side, start: position.line, end: position.line }
+        // A line of the left column is one the commit removes, or an unchanged one under its old number.
+        const isUnchanged = (diff && isUnchangedOldSide(diff, range)) || undefined
+
+        return { path, lines: { ...range, text, isUnchanged } }
+    }
+
+    /**
+     * Whether a file's diff has a line on screen. Unchanged lines far from a change are folded away until the
+     * reader unfolds them, and only the diff library knows which are: so this asks what it has drawn.
+     */
+    function isShown(path: string, position: LinePosition): boolean {
+        const file = `[data-file-path="${CSS.escape(path)}"] ${DIFFS_TAG_NAME}`
+        const drawn = scroller.current?.querySelector(file)?.shadowRoot
+        if (!drawn) {
+            return true
+        }
+
+        // In two columns a row is in its column. In one, a removed line is known by its kind.
+        return [...drawn.querySelectorAll(`[data-line="${position.line}"]`)].some((row) => {
+            const isOldSide =
+                row.closest("[data-deletions]") !== null || row.getAttribute("data-line-type") === "change-deletion"
+
+            return isOldSide === (position.side === "deletions")
+        })
+    }
+
+    /** Picks a line and brings it into view. The diff lights it a moment later, which is when it can be found. */
+    function pick(line: NotePlace): void {
+        editing.pick(line)
+        window.setTimeout(() => {
+            const file = `[data-file-path="${CSS.escape(line.path ?? "")}"] ${DIFFS_TAG_NAME}`
+            const lit = scroller.current?.querySelector(file)?.shadowRoot?.querySelector("[data-selected-line]")
+            lit?.scrollIntoView({ block: "nearest" })
+        }, 80)
+    }
+
+    /**
+     * X picks a line, for the key that starts a note to act on, and for the arrows to move:
+     *
+     * - With the pointer on a line, that line. On the line already picked, it lets go of it.
+     * - Otherwise, with a line picked, it lets go of it.
+     * - Otherwise the first line of the current file.
+     */
+    function pickLine(): void {
+        const hovered = editing.hoveredLine()
+        if (hovered?.path && visibleFiles.some((file) => file.path === hovered.path)) {
+            editing.pick(isSamePlace(hovered, editing.selection) ? null : hovered)
+            setCurrentPath(hovered.path)
+
+            return
+        }
+        if (editing.selection) {
+            editing.pick(null)
+
+            return
+        }
+
+        const diff = currentFile && diffsByPath.get(currentFile.path)
+        const first =
+            currentFile && diff
+                ? firstLine(diff, settings.diffStyle === "split", (line) => isShown(currentFile.path, line))
+                : null
+        if (currentFile && first) {
+            // A folded file would hide the line.
+            props.onSetFold(currentFile, false)
+            pick(placeOf(currentFile.path, first))
+        }
+    }
+
+    /** The picked line as the keyboard moves it, with the diff it is in. Null when no line of a diff is picked. */
+    function pickedLine(): { path: string; diff: FileDiffMetadata; position: LinePosition } | null {
+        const { path, lines } = editing.selection ?? { path: null, lines: null }
+        const diff = path ? diffsByPath.get(path) : undefined
+
+        return path && lines && diff ? { path, diff, position: { side: lines.side, line: lines.start } } : null
+    }
+
+    function movePickedLine(direction: 1 | -1): void {
+        const picked = pickedLine()
+        if (picked) {
+            const isSplit = settings.diffStyle === "split"
+            const next = stepLine(picked.diff, isSplit, picked.position, direction, (line) =>
+                isShown(picked.path, line),
+            )
+            pick(placeOf(picked.path, next))
+        }
+    }
+
+    /** In two columns, moves the picked line to the other column of its row, when the row has a line there. */
+    function crossPickedLine(side: LineSide): void {
+        const picked = pickedLine()
+        const across = picked && settings.diffStyle === "split" ? lineAcross(picked.diff, picked.position, side) : null
+        if (picked && across) {
+            pick(placeOf(picked.path, across))
+        }
+    }
+
+    /** Starts a note on the line that is picked, or on the current file when none is. */
+    function startNote(): void {
+        const picked = editing.selection
+        if (picked) {
+            editing.start(picked)
+        } else if (currentFile) {
+            startFileNote(currentFile)
+        }
+    }
+
+    function startCommitNote(): void {
+        editing.start({ path: null, lines: null })
+        scroller.current?.scrollTo({ top: 0 })
+    }
+
     function goToChapter(number: number): void {
         const commit = snapshot.commits[number - 1]
         if (commit) {
@@ -229,8 +369,11 @@ export function ChangePane(props: ChangePaneProps) {
         k: () => previous && props.onPinCommit(previous.sha),
         J: () => props.onPinUnreviewed(1),
         K: () => props.onPinUnreviewed(-1),
-        ArrowDown: () => moveCurrentFile(1),
-        ArrowUp: () => moveCurrentFile(-1),
+        // With a line picked the arrows move over the lines of its file. Otherwise they move over the files.
+        ArrowDown: () => (editing.selection ? movePickedLine(1) : moveCurrentFile(1)),
+        ArrowUp: () => (editing.selection ? movePickedLine(-1) : moveCurrentFile(-1)),
+        ArrowLeft: () => crossPickedLine("deletions"),
+        ArrowRight: () => crossPickedLine("additions"),
         " ": () => currentFile && props.onSetFold(currentFile, !isFolded(currentFile)),
         r: () => {
             if (!currentFile) {
@@ -257,7 +400,13 @@ export function ChangePane(props: ChangePaneProps) {
         "/": () => setIsSearchOpen(true),
         g: props.onAskForGuide,
         o: () => props.onOpenOverview?.(),
+        x: pickLine,
+        // Escape outside a box closes the box that is open, after a question when words are in it, and with none
+        // open lets go of the picked line.
+        Escape: () => (editing.composer ? editing.dismiss() : editing.pick(null)),
+        m: startNote,
         l: () => props.onShowProject?.(),
+        M: startCommitNote,
         n: () => setIsGoToOpen(true),
         ...chapterKeys,
     })
@@ -303,6 +452,7 @@ export function ChangePane(props: ChangePaneProps) {
                     </span>
                 </span>
                 <span className={styles.spacer} />
+                <AddNoteButton subject="this commit" shortcut="Shift+M" isInToolbar onAdd={startCommitNote} />
                 <button
                     type="button"
                     className={styles.iconButton}
@@ -360,6 +510,16 @@ export function ChangePane(props: ChangePaneProps) {
                     <CommitMessage commit={pinned.commit} tickets={props.tickets} />
                     <GuidePanel guideState={props.guideState} onAskForGuide={props.onAskForGuide} />
                 </div>
+                {(commitNotes.length > 0 || hasNewCommitNote) && (
+                    <div className={noteStyles.commitNotes}>
+                        <NotesAt
+                            entries={commitNotes.map((note) => ({ note }))}
+                            hasNewNote={hasNewCommitNote}
+                            fileName={null}
+                            editing={editing}
+                        />
+                    </div>
+                )}
 
                 {patchQuery.isError && (
                     <p className={styles.error}>Could not load this diff. {patchQuery.error.message}</p>
@@ -408,6 +568,8 @@ export function ChangePane(props: ChangePaneProps) {
                                     diffOptions={diffOptions}
                                     state={props.stateOfFile(file)}
                                     callouts={fileCallouts.filter((callout) => callout.path === file.path)}
+                                    notes={props.notes.filter((note) => note.path === file.path)}
+                                    editing={editing}
                                     isCurrent={file === currentFile}
                                     isFolded={isFolded(file)}
                                     foldReason={defaultFoldReason(file, settings)}
@@ -420,6 +582,7 @@ export function ChangePane(props: ChangePaneProps) {
                                     }
                                     onToggleFold={() => props.onSetFold(file, !isFolded(file))}
                                     onToggleReviewed={() => props.onToggleReviewed(file)}
+                                    onAddNote={() => startFileNote(file)}
                                 />
                             ))}
                         </section>
