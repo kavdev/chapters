@@ -34,3 +34,23 @@ export function worstCheckState(checks: readonly PullRequestCheck[]): CheckState
 export function isApproved(overview: PullRequestOverview): boolean {
     return overview.reviewDecision === "approved" || overview.isApprovedByViewer
 }
+
+/** Where the Chapters server hands out an attachment it loaded from GitHub. The address goes in `?url=`. */
+export const GITHUB_ATTACHMENT_PATH = "/github-attachment"
+
+/** The id of a Loom recording, from the link Loom gives to share it. Null for any other address. */
+export function loomRecordingOf(url: string): string | null {
+    return /^https:\/\/(?:www\.)?loom\.com\/share\/([0-9a-f]{16,})(?:[?#].*)?$/.exec(url)?.[1] ?? null
+}
+
+/** An image or file attached to an issue or a pull request: the address GitHub gives it when it is dropped in. */
+const ATTACHMENT_PATTERN =
+    /^https:\/\/github\.com\/(?:user-attachments\/assets\/[0-9a-f-]{8,}|[\w.-]+\/[\w.-]+\/assets\/\d+\/[0-9a-f-]{8,})$/
+
+/**
+ * Whether an address is an attachment on GitHub. In a private repository GitHub gives these to a signed-in user
+ * only, so the page asks the Chapters server for them.
+ */
+export function isGitHubAttachment(url: string): boolean {
+    return ATTACHMENT_PATTERN.test(url)
+}

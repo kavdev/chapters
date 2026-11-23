@@ -68,6 +68,12 @@ to its page on GitHub.
 
 A link to a pull request's review opens on the overview. A reload returns to wherever you were.
 
+Pictures and videos dropped into the description or a comment show in place. In a private repository GitHub
+gives those only to a signed-in user, so the Chapters server loads them with the GitHub CLI's login. A picture is
+drawn no larger than a player, a long one cut off with a line that says so, and a click shows it large. A Loom
+recording plays large over the page too: by a click on its thumbnail (Ctrl+click goes to Loom), or by the
+"Play here" button after a link written as text.
+
 - GitHub is asked again every minute while the page is on screen. New commits on the pull request are
   fetched then, so the review follows a push by someone else without being reopened. A pull request that was
   renamed gives the review its new title, unless the review was opened with a `--title` of your own.

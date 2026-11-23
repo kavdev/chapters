@@ -3,6 +3,7 @@ import { defineConfig, type ProxyOptions } from "vite"
 
 import { SIGN_IN_PATH } from "./src/server/browserAccess"
 import { serverPort } from "./src/server/paths"
+import { GITHUB_ATTACHMENT_PATH } from "./src/shared/pullRequest"
 
 /** Where Vite serves the page during development. It is fixed, since the proxy below goes by it. */
 const DEVELOPMENT_PORT = 5173
@@ -49,6 +50,6 @@ export default defineConfig({
         strictPort: true,
         // As the server does: no other site may show the page in a frame.
         headers: { "Content-Security-Policy": "frame-ancestors 'none'", "X-Frame-Options": "DENY" },
-        proxy: { "/trpc": toServerSocket, [SIGN_IN_PATH]: toServer },
+        proxy: { "/trpc": toServerSocket, [GITHUB_ATTACHMENT_PATH]: toServer, [SIGN_IN_PATH]: toServer },
     },
 })

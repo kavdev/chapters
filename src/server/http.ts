@@ -7,7 +7,10 @@ import { createHTTPHandler } from "@trpc/server/adapters/standalone"
 import { applyWSSHandler } from "@trpc/server/adapters/ws"
 import { WebSocketServer } from "ws"
 
+import { GITHUB_ATTACHMENT_PATH } from "../shared/pullRequest"
+
 import { hasBrowserCookie, hasToken, isValidSignInCode, SIGN_IN_PATH, signInCookie } from "./browserAccess"
+import { serveGitHubAttachment } from "./githubAttachments"
 import { LINK_HOST, webBuildDirectory } from "./paths"
 import type { AppRouter } from "./router"
 
@@ -238,6 +241,18 @@ export function createAppServer(options: AppServerOptions): Server {
 
         if (path.startsWith("/trpc/")) {
             handleApi(request, response)
+        } else if (path === GITHUB_ATTACHMENT_PATH) {
+            // An attachment is asked for by an <img> or a <video>, which can't set a header: the page's own origin
+            // vouches for it, with the browser's cookie on this machine.
+            const isFromPage =
+                request.headers["sec-fetch-site"] === "same-origin" &&
+                hasBrowserCookie(request, options.token, options.port)
+            if (!isFromPage) {
+                send(response, 403, "text/plain", "Forbidden")
+                return
+            }
+
+            void serveGitHubAttachment(url.searchParams.get("url") ?? "", request, response)
         } else if (path === SIGN_IN_PATH) {
             // A link's code gives the browser its cookie, and the browser goes on to the page, keeping the
             // review named after the `#`. A code that has expired gives nothing, and the page says what to do.

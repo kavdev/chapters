@@ -1,0 +1,192 @@
+/*
+ * A picture in the text, in a frame that keeps it to the size of a player: no wider, and no taller than a good
+ * part of the window. What doesn't fit is hidden, and the frame says there is more.
+ */
+.frame {
+    --media-width: 760px;
+    --media-height: 600px;
+
+    position: relative;
+    display: inline-block;
+    max-width: min(100%, var(--media-width));
+    max-height: var(--media-height);
+    overflow: hidden;
+    border-radius: var(--radius-sm);
+    vertical-align: top;
+    cursor: zoom-in;
+}
+
+.frame img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+}
+
+/* Inside a link the picture is the link's, and a click follows it. */
+a .frame {
+    cursor: pointer;
+}
+
+/* A picture taller than its frame fades out at the bottom, under a line that says how to see the rest. */
+.cut::after {
+    position: absolute;
+    inset: auto 0 0;
+    height: 120px;
+    background: linear-gradient(to bottom, transparent, var(--background) 85%);
+    content: "";
+    pointer-events: none;
+}
+
+.more {
+    position: absolute;
+    bottom: 12px;
+    left: 50%;
+    z-index: 1;
+    padding: 2px 12px;
+    transform: translateX(-50%);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-full);
+    background: var(--raised);
+    color: var(--text);
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+a .more {
+    display: none;
+}
+
+/* A video that was dropped into the text, kept to the same width as a picture. */
+.video {
+    display: block;
+    max-width: min(100%, 760px);
+    max-height: 70vh;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: #000;
+}
+
+/* A recording's thumbnail, which plays the recording when clicked. A mark in its middle says so. */
+.thumbnail {
+    position: relative;
+    display: inline-block;
+    /* The link is as wide as its picture and no wider, so the mark in its middle is in the picture's middle. */
+    max-width: min(100%, 760px);
+    vertical-align: top;
+}
+
+.thumbnail .frame {
+    max-width: 100%;
+}
+
+.playBadge {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    padding-left: 4px;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: rgb(0 0 0 / 60%);
+    color: #fff;
+    font-size: 22px;
+    pointer-events: none;
+    transition: background 100ms ease-out;
+}
+
+.thumbnail:hover .playBadge {
+    background: rgb(0 0 0 / 80%);
+}
+
+/* The button after a link to a recording that is written as text. */
+.play {
+    margin-left: 8px;
+    padding: 0 8px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-full);
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 18px;
+    white-space: nowrap;
+    vertical-align: 1px;
+}
+
+.play:hover {
+    background: var(--hover);
+    color: var(--text);
+}
+
+/*
+ * A picture or a player shown large. The dialog is a clear sheet over the whole window: what it shows sits in its
+ * middle, and a click on the sheet around it closes it. A picture too tall for the window scrolls.
+ */
+.lightbox {
+    width: 100vw;
+    max-width: none;
+    height: 100vh;
+    max-height: none;
+    margin: 0;
+    padding: 48px 32px 32px;
+    overflow: auto;
+    border: 0;
+    background: transparent;
+}
+
+/* What is shown sits in the middle when there is room around it, and scrolls from its top when there isn't. */
+.lightbox[open] {
+    display: flex;
+}
+
+.lightbox > img,
+.lightbox > iframe {
+    flex: none;
+    margin: auto;
+}
+
+.lightbox::backdrop {
+    background: rgb(0 0 0 / 82%);
+}
+
+.lightboxClose {
+    position: fixed;
+    top: 12px;
+    right: 20px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius);
+    background: rgb(0 0 0 / 55%);
+    color: #fff;
+}
+
+.lightboxClose:hover {
+    background: rgb(255 255 255 / 18%);
+}
+
+/* A picture is fitted to the window. A long one is only fitted to its width, and scrolls. */
+.fullImage {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    border-radius: var(--radius-sm);
+    box-shadow: 0 24px 64px rgb(0 0 0 / 50%);
+    cursor: zoom-out;
+}
+
+.fullImage.long {
+    max-height: none;
+}
+
+.fullPlayer {
+    width: min(100%, 1280px, calc((100vh - 96px) * 1.6));
+    aspect-ratio: 16 / 10;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: #000;
+    box-shadow: 0 24px 64px rgb(0 0 0 / 50%);
+}
