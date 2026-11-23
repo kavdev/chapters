@@ -76,7 +76,7 @@ token and the server log. `CHAPTERS_PORT` changes the port.
 ```sh
 npm run dev         # server with restart on change, and the page with hot reload on http://127.0.0.1:5173
 npm run typecheck
-npm test            # the rules a review depends on: diff keys, review states
+npm test            # the rules a review depends on: diff keys, review states, rewritten commits
 npm run format
 npm run db:migrate  # after changing prisma/schema.prisma
 ```

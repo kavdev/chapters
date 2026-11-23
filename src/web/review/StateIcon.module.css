@@ -1,0 +1,31 @@
+.icon {
+    flex: none;
+    align-self: center;
+    width: 12px;
+    height: 12px;
+    vertical-align: -2px;
+}
+
+.check {
+    fill: none;
+    stroke: var(--background);
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.todo {
+    color: var(--faint);
+}
+
+.partial {
+    color: var(--info);
+}
+
+.changed {
+    color: var(--warning);
+}
+
+.done {
+    color: var(--success);
+}
