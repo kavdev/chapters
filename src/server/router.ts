@@ -140,6 +140,16 @@ export function createAppRouter(services: Services) {
                 .mutation(({ input }) => reviews.setViewState(input.reviewId, input.viewState)),
         }),
 
+        pullRequest: router({
+            /** The review's pull request as GitHub has it now, or null for a review of local refs. */
+            overview: protectedProcedure.input(reviewInput).query(({ input }) => reviews.pullRequest(input.reviewId)),
+
+            /** The pull request as it was last read, to show at once while `overview` asks GitHub again. */
+            lastOverview: protectedProcedure
+                .input(reviewInput)
+                .query(({ input }) => reviews.lastPullRequest(input.reviewId)),
+        }),
+
         marks: router({
             /** Every mark on the files this review touches, including marks of older versions of their diffs. */
             list: protectedProcedure.input(reviewInput).query(async ({ input }) => {

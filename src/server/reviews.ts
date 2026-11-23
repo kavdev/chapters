@@ -2,6 +2,8 @@ import { createHash, randomBytes } from "node:crypto"
 
 import { TRPCError } from "@trpc/server"
 
+import type { PullRequestOverview } from "../shared/pullRequest"
+import { pullRequestOverviewSchema } from "../shared/pullRequest.schema"
 import {
     ROOT_BASE,
     type ChangeSelection,
@@ -13,6 +15,7 @@ import { DEFAULT_VIEW_STATE, viewStateSchema } from "../shared/review.schema"
 
 import type { Database } from "./database"
 import { openCommitInEditor } from "./editor"
+import { readPullRequest, type PullRequestReading } from "./github/pullRequest"
 import type { EventBus } from "./events"
 import type { Review } from "./generated/prisma/client"
 import { readChangeSet, readCommits, readFileAtRevision, readFilePatch } from "./git/changes"
@@ -25,14 +28,14 @@ import {
     resolveRevisions,
     type Repository,
 } from "./git/repository"
-import { runGit } from "./git/run"
+import { CommandError, runGit, runGitHubCli } from "./git/run"
 import { searchCommit, type SearchResult } from "./git/search"
 import { watchRepository } from "./git/watch"
 
 export type OpenReviewInput = {
     /** A directory inside the repository's checkout, usually where the command was run. */
     directory: string
-    /** A branch, or `BASE..HEAD`. Empty means the current branch. */
+    /** A pull request number (`6970`, `#6970`), a branch, or `BASE..HEAD`. Empty means the current branch. */
     target?: string
     /** What the head is compared with. Defaults to the remote's default branch. */
     base?: string
@@ -40,9 +43,12 @@ export type OpenReviewInput = {
 }
 
 type ResolvedTarget = {
+    kind: "range" | "pullRequest"
     baseRef: string
     headRef: string
     title: string
+    pullRequestNumber: number | null
+    pullRequestUrl: string | null
 }
 
 /** The head and base a review's snapshot was last read at. */
@@ -56,6 +62,45 @@ export function createReviewService(database: Database, events: EventBus) {
     /** The ref state pages were last told about, so one move is announced once. */
     const announced = new Map<string, RefState>()
     const watchedRepositories = new Set<string>()
+    /** The last reading of each pull request, kept briefly so several tabs don't each ask GitHub. */
+    const pullRequestReadings = new Map<string, { readAt: number; overview: Promise<PullRequestOverview> }>()
+
+    /**
+     * Reads a review's pull request from GitHub and brings the local copy in step with it: when the pull request
+     * has new commits, or its base branch has moved, they are fetched and the pages told.
+     */
+    async function readAndSyncPullRequest(review: Review, url: string): Promise<PullRequestOverview> {
+        const reading = await readPullRequest(url)
+        const hasMoved = await syncWithGitHub(database, review, reading)
+
+        let { overview } = reading
+        // The review is named after the pull request as it was titled when the review was opened. GitHub is the
+        // source of the title, so a pull request renamed since gives the review its new name. A title the reader
+        // chose with `--title` does not start with the number, and is left alone.
+        const title = `#${overview.number} ${overview.title}`
+        const isRenamed = review.title !== title && review.title.startsWith(`#${overview.number} `)
+        if (isRenamed) {
+            await database.review.update({ where: { id: review.id }, data: { title } }).catch(() => undefined)
+        }
+        if (hasMoved || isRenamed) {
+            events.publish({ type: "reviewChanged", reviewId: review.id })
+        }
+
+        if (overview.state === "open") {
+            // GitHub only says a pull request is behind when the repository requires it to be up to date. Git
+            // knows either way: it is behind when the base branch's commit is not part of its history.
+            const baseTipSha = reading.baseTipSha ?? reading.baseSha
+            const isBaseInHead = await isAncestor(review.repositoryKey, baseTipSha, reading.headSha)
+            overview = { ...overview, isBehindBase: isBaseInHead === null ? overview.isBehindBase : !isBaseInHead }
+        }
+
+        // Kept for the next time the review is opened, to be shown while GitHub is asked again.
+        await database.review
+            .update({ where: { id: review.id }, data: { lastOverview: JSON.stringify(overview) } })
+            .catch(() => undefined)
+
+        return overview
+    }
 
     async function requireReview(reviewId: string): Promise<Review> {
         const review = await database.review.findUnique({ where: { id: reviewId } })
@@ -163,7 +208,9 @@ export function createReviewService(database: Database, events: EventBus) {
             const details = {
                 repositoryPath: repository.checkoutPath,
                 title: input.title ?? target.title,
-                kind: "range",
+                kind: target.kind,
+                pullRequestNumber: target.pullRequestNumber,
+                pullRequestUrl: target.pullRequestUrl,
                 openedAt: new Date(),
             }
 
@@ -180,6 +227,10 @@ export function createReviewService(database: Database, events: EventBus) {
                   })
 
             events.publish({ type: "reviewsChanged" })
+            if (existing) {
+                // A pull request's head may just have been fetched.
+                events.publish({ type: "reviewChanged", reviewId: review.id })
+            }
 
             return toReviewInfo(review)
         },
@@ -199,10 +250,19 @@ export function createReviewService(database: Database, events: EventBus) {
 
         /** The review as git has it right now. Rebuilt only when its head or base has moved. */
         async snapshot(reviewId: string): Promise<ReviewSnapshot> {
-            const review = await requireReview(reviewId)
+            let review = await requireReview(reviewId)
             ensureWatching(review.repositoryKey)
 
-            const refs = await readRefStateShared(review)
+            let refs = await readRefStateShared(review)
+            if (!refs.baseSha && review.pullRequestUrl) {
+                // The base branch is gone. For a pull request that usually means it was pointed at another one,
+                // which GitHub knows. Without this the review could not be shown, and so would never ask.
+                const reading = await readPullRequest(review.pullRequestUrl).catch(() => null)
+                if (reading && (await syncWithGitHub(database, review, reading).catch(() => false))) {
+                    review = await requireReview(reviewId)
+                    refs = await readRefState(review)
+                }
+            }
             announced.set(reviewId, refs)
 
             const cached = snapshots.get(reviewId)
@@ -214,6 +274,40 @@ export function createReviewService(database: Database, events: EventBus) {
             snapshots.set(reviewId, { refs, snapshot })
 
             return snapshot
+        },
+
+        /**
+         * A review's pull request as GitHub has it now, or null for a review of local refs. The page asks again
+         * every minute while it is on screen, which is what keeps the review in step with GitHub.
+         */
+        async pullRequest(reviewId: string): Promise<PullRequestOverview | null> {
+            const review = await requireReview(reviewId)
+            if (!review.pullRequestUrl || review.pullRequestNumber === null) {
+                return null
+            }
+
+            const cached = pullRequestReadings.get(reviewId)
+            if (cached && Date.now() - cached.readAt < PULL_REQUEST_FRESH_MILLISECONDS) {
+                return cached.overview
+            }
+
+            const overview = readAndSyncPullRequest(review, review.pullRequestUrl)
+            pullRequestReadings.set(reviewId, { readAt: Date.now(), overview })
+            overview.catch(() => pullRequestReadings.delete(reviewId))
+
+            return overview
+        },
+
+        /**
+         * The review's pull request as GitHub had it the last time it was read, or null when it never was. It is
+         * what the page shows in the seconds a fresh reading takes.
+         */
+        async lastPullRequest(reviewId: string): Promise<PullRequestOverview | null> {
+            const review = await requireReview(reviewId)
+            const parsed = pullRequestOverviewSchema.safeParse(parseJson(review.lastOverview ?? "null"))
+
+            // A reading stored by an older version, in a shape this one doesn't know, counts as none.
+            return parsed.success ? parsed.data : null
         },
 
         /**
@@ -299,6 +393,95 @@ export function createReviewService(database: Database, events: EventBus) {
     }
 }
 
+/**
+ * Whether one commit is part of another's history. Null when git can't say, which is when it has neither commit.
+ */
+async function isAncestor(gitDirectory: string, ancestorSha: string, descendantSha: string): Promise<boolean | null> {
+    try {
+        await runGit(gitDirectory, ["merge-base", "--is-ancestor", ancestorSha, descendantSha])
+
+        return true
+    } catch (error) {
+        // Git answers "no" with exit code 1. Anything else is a failure to answer.
+        return error instanceof CommandError && error.exitCode === 1 ? false : null
+    }
+}
+
+/** How long a reading of a pull request is reused before GitHub is asked again. */
+const PULL_REQUEST_FRESH_MILLISECONDS = 10_000
+
+/**
+ * Brings the local copy of a pull request in step with GitHub and says whether anything changed.
+ *
+ * - New commits on the pull request, or on its base branch, are fetched.
+ * - Once it is merged or closed, the review is compared with the base commit GitHub recorded, not with the base
+ *   branch, which by then contains the pull request's commits and would leave the review empty.
+ */
+async function syncWithGitHub(database: Database, review: Review, reading: PullRequestReading): Promise<boolean> {
+    const { overview, headSha, baseSha } = reading
+    const gitDirectory = review.repositoryKey
+    const baseBranchRef = `refs/remotes/origin/${overview.baseBranch}`
+    let hasChanged = false
+
+    const [localHead, localBase] = await Promise.all([
+        resolveRevision(gitDirectory, review.headRef),
+        resolveRevision(gitDirectory, baseBranchRef),
+    ])
+    // A merged pull request's base branch may be gone, so it is only fetched while the pull request is open.
+    const isOpen = overview.state === "open"
+    // The local base branch is compared with where the branch is on GitHub now. The base commit GitHub records
+    // for the pull request stays where the branch was at the last push: compared with that, a pull request that
+    // is behind its base was fetched, and the pages told to read the review again, every time it was looked at.
+    const baseTipSha = reading.baseTipSha ?? baseSha
+    if (localHead !== headSha || (isOpen && localBase !== baseTipSha)) {
+        const headRefspec = `+refs/pull/${overview.number}/head:${review.headRef}`
+        const refspecs = isOpen ? [headRefspec, overview.baseBranch] : [headRefspec]
+        await runGit(gitDirectory, ["fetch", "--no-tags", "--quiet", "origin", ...refspecs])
+
+        // Only a ref that moved is a change. A fetch that brought nothing must not have the review read again.
+        const [fetchedHead, fetchedBase] = await Promise.all([
+            resolveRevision(gitDirectory, review.headRef),
+            resolveRevision(gitDirectory, baseBranchRef),
+        ])
+        hasChanged = fetchedHead !== localHead || fetchedBase !== localBase
+    }
+
+    // The review is compared with what the pull request is compared with on GitHub. That changes when it is
+    // merged or closed, and when it is pointed at another base branch, as GitHub itself does to a stacked pull
+    // request once the one below it has landed and its branch is deleted.
+    const baseRef = isOpen ? baseBranchRef : await finishedBaseOf(gitDirectory, reading.firstCommitSha, baseSha)
+    // A base this tool chose itself is replaced: a branch, or the base commit GitHub recorded, which is what an
+    // earlier version pinned a finished pull request to. A base the user gave is left alone.
+    const isOwnChoice = review.baseRef.startsWith("refs/remotes/") || review.baseRef === baseSha
+    if (isOwnChoice && review.baseRef !== baseRef) {
+        await database.review
+            .update({ where: { id: review.id }, data: { baseRef } })
+            .then(() => (hasChanged = true))
+            // Another review of the same pull request already has this base. This one is left as it is.
+            .catch(() => undefined)
+    }
+
+    return hasChanged
+}
+
+/**
+ * What a merged or closed pull request is compared with: the commit its oldest commit was made on.
+ *
+ * The base commit GitHub records for a finished pull request is where its base branch was when it finished. When
+ * the pull request was landed by pushing its own commits onto the base branch, that is the pull request's own
+ * head, and a review compared with it has no commits at all. The parent of its oldest commit is the base as it
+ * was while the pull request was open, whichever way it was landed.
+ */
+async function finishedBaseOf(
+    gitDirectory: string,
+    firstCommitSha: string | null,
+    recordedBaseSha: string,
+): Promise<string> {
+    const parent = firstCommitSha ? await resolveRevision(gitDirectory, `${firstCommitSha}^`) : null
+
+    return parent ?? recordedBaseSha
+}
+
 function sameRefs(left: RefState, right: RefState): boolean {
     return left.headSha === right.headSha && left.baseSha === right.baseSha
 }
@@ -315,9 +498,12 @@ function toReviewInfo(review: Review): ReviewInfo {
     return {
         id: review.id,
         title: review.title,
+        kind: review.kind === "pullRequest" ? "pullRequest" : "range",
         repositoryPath: review.repositoryPath,
         baseRef: review.baseRef,
         headRef: review.headRef,
+        pullRequestNumber: review.pullRequestNumber,
+        pullRequestUrl: review.pullRequestUrl,
         openedAt: review.openedAt.toISOString(),
     }
 }
@@ -383,11 +569,16 @@ function shortRefName(ref: string): string {
 async function resolveTarget(repository: Repository, input: OpenReviewInput): Promise<ResolvedTarget> {
     const target = input.target?.trim() ?? ""
 
+    const pullRequestMatch = /^#?(\d+)$/.exec(target)
+    if (pullRequestMatch) {
+        return resolvePullRequest(repository, Number(pullRequestMatch[1]))
+    }
+
     const rangeMatch = /^(.+?)\.\.(?!\.)(.+)$/.exec(target)
     if (rangeMatch) {
         const [, baseRef = "", headRef = ""] = rangeMatch
 
-        return { baseRef, headRef, title: `${baseRef}..${headRef}` }
+        return { ...localRange(baseRef, headRef), title: `${baseRef}..${headRef}` }
     }
 
     const headRef = target ? await fullBranchRef(repository, target) : await checkedOutHead(repository)
@@ -398,7 +589,11 @@ async function resolveTarget(repository: Repository, input: OpenReviewInput): Pr
         )
     }
 
-    return { baseRef, headRef, title: shortRefName(headRef) }
+    return { ...localRange(baseRef, headRef), title: shortRefName(headRef) }
+}
+
+function localRange(baseRef: string, headRef: string): Omit<ResolvedTarget, "title"> {
+    return { kind: "range", baseRef, headRef, pullRequestNumber: null, pullRequestUrl: null }
 }
 
 /** A branch name as a full ref when such a branch exists, so a tag or SHA of the same name can't shadow it. */
@@ -427,4 +622,53 @@ async function checkedOutHead(repository: Repository): Promise<string> {
     const headSha = await runGit(repository.gitDirectory, ["rev-parse", "HEAD"])
 
     return headSha.trim()
+}
+
+/**
+ * Looks a pull request up on GitHub and fetches its head into `refs/chapters/pull/<number>`, a ref of this tool's
+ * own, so no branch of the user's is touched and no checkout is needed.
+ *
+ * An open pull request is compared with its base branch as it is now. A merged or closed one is compared with the
+ * base commit GitHub recorded, because its commits are already part of the base branch.
+ */
+async function resolvePullRequest(repository: Repository, number: number): Promise<ResolvedTarget> {
+    const fields = "number,title,url,state,baseRefName,baseRefOid,headRefName,commits"
+    const output = await runGitHubCli(repository.checkoutPath, ["pr", "view", String(number), "--json", fields])
+    const pullRequest = JSON.parse(output) as {
+        number: number
+        title: string
+        url: string
+        state: string
+        baseRefName: string
+        baseRefOid: string
+        headRefName: string
+        commits: { oid: string }[]
+    }
+
+    const headRef = `refs/chapters/pull/${number}`
+    await runGit(repository.gitDirectory, [
+        "fetch",
+        "--no-tags",
+        "--quiet",
+        "origin",
+        `+refs/pull/${number}/head:${headRef}`,
+        pullRequest.baseRefName,
+    ])
+
+    const isOpen = pullRequest.state === "OPEN"
+
+    return {
+        kind: "pullRequest",
+        baseRef: isOpen
+            ? `refs/remotes/origin/${pullRequest.baseRefName}`
+            : await finishedBaseOf(
+                  repository.gitDirectory,
+                  pullRequest.commits[0]?.oid ?? null,
+                  pullRequest.baseRefOid,
+              ),
+        headRef,
+        title: `#${pullRequest.number} ${pullRequest.title}`,
+        pullRequestNumber: pullRequest.number,
+        pullRequestUrl: pullRequest.url,
+    }
 }

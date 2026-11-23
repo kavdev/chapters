@@ -36,9 +36,12 @@ function snapshot(commits: CommitSummary[]): ReadyReviewSnapshot {
         review: {
             id: "review",
             title: "A review",
+            kind: "range",
             repositoryPath: "/repo",
             baseRef: "main",
             headRef: "feature",
+            pullRequestNumber: null,
+            pullRequestUrl: null,
             openedAt: "2026-11-22T00:00:00Z",
         },
         baseSha: "base",

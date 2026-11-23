@@ -22,6 +22,9 @@ model Review {
     headRef           String
     pullRequestNumber Int?
     pullRequestUrl    String?
+    /// JSON: the pull request as GitHub last had it, shown at once the next time the review is opened while
+    /// GitHub is asked again. See `pullRequestOverviewSchema`.
+    lastOverview      String?
     /// JSON: the selected commit and the files folded or unfolded by hand. See `viewStateSchema`.
     viewState         String   @default("{}")
     createdAt         DateTime @default(now())

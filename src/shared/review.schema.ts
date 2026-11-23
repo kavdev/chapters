@@ -48,9 +48,12 @@ export type CommitSummary = z.infer<typeof commitSummarySchema>
 const reviewInfoSchema = z.object({
     id: z.string(),
     title: z.string(),
+    kind: z.enum(["range", "pullRequest"]),
     repositoryPath: z.string(),
     baseRef: z.string(),
     headRef: z.string(),
+    pullRequestNumber: z.number().nullable(),
+    pullRequestUrl: z.string().nullable(),
     openedAt: z.string(),
 })
 export type ReviewInfo = z.infer<typeof reviewInfoSchema>

@@ -92,3 +92,8 @@ export const WITHOUT_SIGNATURE_CHECKS = [
 export function runGitInCheckout(directory: string, args: readonly string[]): Promise<string> {
     return run("git", args, { workingDirectory: directory })
 }
+
+/** Runs the GitHub CLI inside a checkout, with the user's own login. */
+export function runGitHubCli(directory: string, args: readonly string[]): Promise<string> {
+    return run("gh", args, { workingDirectory: directory })
+}

@@ -8,7 +8,7 @@ export type MarkService = ReturnType<typeof createMarkService>
 
 /**
  * Reviewed marks. A mark belongs to a repository, a path and the content of a diff, so the same change is marked
- * wherever it shows up: on a local branch and after a rebase.
+ * wherever it shows up: on a local branch, in the pull request opened from it, and after a rebase.
  */
 export function createMarkService(database: Database, events: EventBus) {
     return {

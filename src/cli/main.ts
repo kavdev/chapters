@@ -27,7 +27,7 @@ import {
 const USAGE = `Usage:
   chapters open [target] [--base <ref> | --root] [--title <text>]
       Open a review and print the link to it.
-      target: a branch, or BASE..HEAD. Default: the current branch.
+      target: a pull request (6970 or #6970), a branch, or BASE..HEAD. Default: the current branch.
       --base: what to compare with. Default: the remote's default branch.
       --root: start at the repository's first commit, to review a default branch itself.
   chapters start     Start the server in the background if it isn't running.
