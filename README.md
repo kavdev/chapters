@@ -17,8 +17,27 @@ the branch changes.
 ```sh
 npm install
 npm run build
-npm start  # runs the server in the terminal
+npm link  # puts the `chapters` command on your PATH
 ```
+
+## Use
+
+Run these inside a repository:
+
+```sh
+chapters open              # the current branch against the remote's default branch
+chapters open feature/x --base origin/epic
+chapters open main..feature/x
+chapters open main --root  # a default branch itself, from its first commit
+```
+
+`chapters open` starts the server if it isn't running, then prints:
+
+- **Open**: the link to the review, for a browser on this machine. Opened within a day, it lets that browser in for
+  good.
+
+`chapters start`, `restart`, `stop` and `status` manage the server, and `chapters serve` runs it in the terminal
+instead.
 
 ## How it works
 
@@ -40,13 +59,16 @@ Three decisions shape the rest:
   are saved on the server, so a reload or another tab comes back to the same place.
 
 Any website open in your browser, and any program on your machine, can reach a server on localhost, so the server
-only answers its own page. The page is known by its origin, which a browser states on every request and a website
-cannot fake, and by a cookie that a sign-in link gives the browser.
+only answers its own page and the `chapters` command. The page is known by its origin, which a browser states on
+every request and a website cannot fake, and by a cookie that the link from `chapters open` gives the browser. The
+`chapters` command is known by an access token, created on first start and kept where only you can read it. It
+sends the token only to a server that shows it holds the token too, so a program that takes the port while Chapters
+is down is sent nothing.
 
 ## Where things are kept
 
-`~/.local/share/chapters/` (or `$XDG_DATA_HOME/chapters`, or `$CHAPTERS_DATA_DIR`) holds the database and the access
-token. `CHAPTERS_PORT` changes the port.
+`~/.local/share/chapters/` (or `$XDG_DATA_HOME/chapters`, or `$CHAPTERS_DATA_DIR`) holds the database, the access
+token and the server log. `CHAPTERS_PORT` changes the port.
 
 ## Develop
 
@@ -57,3 +79,6 @@ npm test            # the rules a review depends on: diff keys, review states
 npm run format
 npm run db:migrate  # after changing prisma/schema.prisma
 ```
+
+To open a review on the page `npm run dev` serves, take a link that `chapters open` prints and change its start to
+`http://127.0.0.1:5173`.
