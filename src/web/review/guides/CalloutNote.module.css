@@ -1,0 +1,50 @@
+.callout {
+    margin: 8px 0;
+    padding: 7px 10px;
+    /* The bar at the left says what it is. The rest of the outline only closes the box. */
+    border: 1px solid color-mix(in srgb, var(--callout-color) 30%, transparent);
+    border-left: 3px solid var(--callout-color);
+    border-radius: var(--radius);
+    background: color-mix(in srgb, var(--callout-color) 8%, transparent);
+    color: var(--text);
+    font-size: 12px;
+}
+
+.info {
+    --callout-color: var(--info);
+}
+
+.warning {
+    --callout-color: var(--warning);
+}
+
+.danger {
+    --callout-color: var(--danger);
+}
+
+/* The first line. A press collapses the callout to it, and opens it again. */
+.title {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+    width: 100%;
+    font-weight: 600;
+    text-align: left;
+}
+
+.words {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.level {
+    flex: none;
+    margin-right: 3px;
+    color: var(--callout-color);
+    font-weight: var(--weight-semibold);
+}
+
+.body {
+    margin-top: 2px;
+    line-height: 1.5;
+}

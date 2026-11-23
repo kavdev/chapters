@@ -2,12 +2,14 @@ import type { FileDiffMetadata } from "@pierre/diffs"
 import { FileDiff, type FileDiffOptions } from "@pierre/diffs/react"
 import { useRef, type CSSProperties } from "react"
 
-import type { FileChange } from "../../shared/review"
+import type { Callout, FileChange } from "../../shared/review"
 import type { FileReviewState } from "../../shared/reviewState"
 
 import { Chevron } from "../Chevron"
 import { PathText } from "../PathText"
 
+import { CalloutChip } from "./guides/CalloutChip"
+import { CalloutNote } from "./guides/CalloutNote"
 import { splitPath } from "./fileRules"
 import styles from "./FileSection.module.css"
 
@@ -40,6 +42,8 @@ type FileSectionProps = {
     diff: FileDiffMetadata | undefined
     diffOptions: FileDiffOptions<undefined, undefined>
     state: FileReviewState
+    /** The guide's callouts about this file. */
+    callouts: Callout[]
     /** Whether this is the file the keyboard acts on. It is marked by a bar at its left. */
     isCurrent: boolean
     onMakeCurrent: () => void
@@ -61,6 +65,8 @@ export function FileSection(props: FileSectionProps) {
     const { file, state } = props
     const { directory, name } = splitPath(file.path)
     const estimatedHeight = estimatedHeightOf(file, props.diffOptions.diffStyle !== "unified")
+    // Every callout is a chip in the header. A warning or a danger is also written out above the diff.
+    const seriousCallouts = props.callouts.filter((callout) => callout.level !== "info")
 
     return (
         <section
@@ -101,6 +107,9 @@ export function FileSection(props: FileSectionProps) {
                     ) : (
                         <span className={styles.changed}>Changed since you reviewed it</span>
                     ))}
+                {props.callouts.map((callout, position) => (
+                    <CalloutChip key={position} callout={callout} opensToLeft />
+                ))}
                 {props.storyChapters > 1 && (
                     <button
                         type="button"
@@ -123,6 +132,13 @@ export function FileSection(props: FileSectionProps) {
                 </label>
             </header>
 
+            {!props.isFolded && seriousCallouts.length > 0 && (
+                <div className={styles.callouts}>
+                    {seriousCallouts.map((callout, position) => (
+                        <CalloutNote key={position} callout={callout} />
+                    ))}
+                </div>
+            )}
             {!props.isFolded && (
                 <div
                     className={styles.body}

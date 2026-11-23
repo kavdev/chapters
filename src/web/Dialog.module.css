@@ -12,7 +12,7 @@
     box-shadow: var(--shadow-high);
 }
 
-/* Header, then what is under it: that part is the one that grows and, in most dialogs, scrolls. */
+/* Header, what is between, footer: the part between is the one that grows and, in most dialogs, scrolls. */
 .dialog[open] {
     display: flex;
     flex-direction: column;
@@ -27,7 +27,8 @@
     outline: none;
 }
 
-.header {
+.header,
+.footer {
     flex: none;
 }
 
@@ -59,4 +60,12 @@
 .close:hover {
     background: var(--hover);
     color: var(--text);
+}
+
+.footer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px 14px;
+    border-top: 1px solid var(--border);
 }

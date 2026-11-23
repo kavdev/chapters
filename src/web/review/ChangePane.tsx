@@ -2,19 +2,29 @@ import { parsePatchFiles, type FileDiffMetadata } from "@pierre/diffs"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { useEffect, useMemo, useRef, useState } from "react"
 
-import type { FileChange, ReadyReviewSnapshot, Settings, SettingsPatch } from "../../shared/review"
+import type {
+    Callout,
+    FileChange,
+    GuideState,
+    ReadyReviewSnapshot,
+    Settings,
+    SettingsPatch,
+} from "../../shared/review"
 import type { FileReviewState } from "../../shared/reviewState"
 import { trpc } from "../api"
 import { ChevronDownIcon, ChevronUpIcon, EditorIcon, SearchIcon, SidebarIcon } from "../icons"
+import { Markdown } from "../Markdown"
 import { useShortcuts } from "../useShortcuts"
 
 import styles from "./ChangePane.module.css"
 import { ChangesSinceDialog } from "./story/ChangesSinceDialog"
 import { CommitMessage } from "./CommitMessage"
+import type { FileGroup } from "./guides/fileGroups"
 import { isGeneratedFile, isLargeDiff, isStoryFile, isTestFile } from "./fileRules"
 import { FileSection } from "./FileSection"
 import { FileStoryDialog } from "./story/FileStoryDialog"
 import { GoToChapterDialog } from "./GoToChapterDialog"
+import { GuidePanel } from "./guides/GuidePanel"
 import { foldKey, toSelection, type PinnedCommit } from "./pinnedCommit"
 import { SearchDialog } from "./SearchDialog"
 import { SettingsMenu } from "./SettingsMenu"
@@ -29,12 +39,17 @@ type ChangePaneProps = {
     foldOverrides: Record<string, boolean>
     /** A file the rail asked to bring into view. The counter makes a repeated request for one file count. */
     shownFile: { path: string; request: number } | null
+    /** The pinned commit's files, arranged for display. */
+    groups: FileGroup[]
+    /** The pinned commit's guide, when it has one. */
+    guideState: GuideState | undefined
     stateOfFile: (file: FileChange) => FileReviewState
     /** The commit a changed file was in when it was last marked as reviewed, or null. */
     reviewedShaOf: (file: FileChange) => string | null
     /** The path of the file the keyboard acts on, or null for the first file. */
     currentPath: string | null
     onSetCurrentPath: (path: string | null) => void
+    onAskForGuide: () => void
     onUpdate: () => void
     onPinCommit: (sha: string) => void
     /** Opens the nearest chapter after (1) or before (-1) the open one that still has a file to review. */
@@ -78,7 +93,7 @@ function neighborsOf(snapshot: ReadyReviewSnapshot, pinned: PinnedCommit) {
 }
 
 /**
- * The right column: the open commit's message, then each of its files with its diff.
+ * The right column: the open commit's message and guide, then each of its files with its diff.
  *
  * One file is the current one, marked by a bar at its left. The keyboard acts on it: the up and down arrows move
  * it, the space bar folds it, `r` marks it reviewed and `s` opens its story. `j` and `k` go to the next and
@@ -88,7 +103,7 @@ export function ChangePane(props: ChangePaneProps) {
     const { snapshot, pinned, settings } = props
     const reviewId = snapshot.review.id
     const selection = useMemo(() => toSelection(pinned), [pinned])
-    const files = pinned.commit.files
+    const files = props.groups.flatMap((group) => group.files)
     const scroller = useRef<HTMLDivElement>(null)
     const { previous, next } = neighborsOf(snapshot, pinned)
 
@@ -127,6 +142,9 @@ export function ChangePane(props: ChangePaneProps) {
     const [storyPath, setStoryPath] = useState<string | null>(null)
     const [isSearchOpen, setIsSearchOpen] = useState(false)
     const openInEditor = useMutation(trpc.reviews.openInEditor.mutationOptions())
+
+    const callouts: Callout[] = props.guideState?.status === "ready" ? props.guideState.guide.callouts : []
+    const fileCallouts = callouts.filter((callout) => callout.path !== null)
 
     const visibleFiles = files.filter((file) => !(settings.hideReviewed && props.stateOfFile(file) === "reviewed"))
     const isFolded = (file: FileChange): boolean =>
@@ -230,6 +248,7 @@ export function ChangePane(props: ChangePaneProps) {
         C: props.onToggleAllRailFiles,
         "[": () => props.onChangeSettings({ showRail: !settings.showRail }),
         "/": () => setIsSearchOpen(true),
+        g: props.onAskForGuide,
         n: () => setIsGoToOpen(true),
         ...chapterKeys,
     })
@@ -325,11 +344,12 @@ export function ChangePane(props: ChangePaneProps) {
 
             <div className={styles.scroller} ref={scroller}>
                 {/*
-                 * The commit's own header: its message. It spans the pane under the
+                 * The commit's own header: its message, and its guide as the foot. It spans the pane under the
                  * toolbar, so it reads as the top of the pane and the files as what the pane holds.
                  */}
                 <div className={styles.commitHeader}>
                     <CommitMessage commit={pinned.commit} />
+                    <GuidePanel guideState={props.guideState} onAskForGuide={props.onAskForGuide} />
                 </div>
 
                 {patchQuery.isError && (
@@ -340,25 +360,62 @@ export function ChangePane(props: ChangePaneProps) {
                     <p className={styles.empty}>Every file here is reviewed, and reviewed files are hidden.</p>
                 )}
 
-                {visibleFiles.map((file) => (
-                    <FileSection
-                        key={foldKey(file)}
-                        file={file}
-                        diff={diffsByPath.get(file.path)}
-                        diffOptions={diffOptions}
-                        state={props.stateOfFile(file)}
-                        isCurrent={file === currentFile}
-                        isFolded={isFolded(file)}
-                        foldReason={defaultFoldReason(file, settings)}
-                        isPatchLoading={patchQuery.isPending}
-                        storyChapters={commitCountByPath.get(file.path) ?? 1}
-                        onMakeCurrent={() => setCurrentPath(file.path)}
-                        onShowStory={() => setStoryPath(file.path)}
-                        onShowChanges={props.reviewedShaOf(file) ? () => showChangesSince(file) : undefined}
-                        onToggleFold={() => props.onSetFold(file, !isFolded(file))}
-                        onToggleReviewed={() => props.onToggleReviewed(file)}
-                    />
-                ))}
+                {props.groups.map((group) => {
+                    const shown = group.files.filter((file) => visibleFiles.includes(file))
+                    if (shown.length === 0) {
+                        return null
+                    }
+
+                    // A guide's groups are numbered in the order it wants them read.
+                    const number = props.groups.filter((each) => each.title).indexOf(group) + 1
+
+                    const reviewed = group.files.filter((file) => props.stateOfFile(file) === "reviewed").length
+
+                    return (
+                        <section key={group.title ?? ""} className={styles.group}>
+                            {group.title && (
+                                <header className={styles.groupHeader}>
+                                    <h3 className={styles.groupTitle}>
+                                        <span className={styles.groupNumber}>{number}</span>
+                                        {group.title}
+                                        {group.attention === "close" && (
+                                            <span className={styles.lookClosely}>Look closely</span>
+                                        )}
+                                        {group.attention === "skim" && <span className={styles.skim}>Skim</span>}
+                                        <span className={styles.groupCount}>
+                                            {reviewed}/{group.files.length} reviewed
+                                        </span>
+                                    </h3>
+                                    {group.description && (
+                                        <Markdown text={group.description} className={styles.groupDescription} />
+                                    )}
+                                </header>
+                            )}
+                            {shown.map((file) => (
+                                <FileSection
+                                    key={foldKey(file)}
+                                    file={file}
+                                    diff={diffsByPath.get(file.path)}
+                                    diffOptions={diffOptions}
+                                    state={props.stateOfFile(file)}
+                                    callouts={fileCallouts.filter((callout) => callout.path === file.path)}
+                                    isCurrent={file === currentFile}
+                                    isFolded={isFolded(file)}
+                                    foldReason={defaultFoldReason(file, settings)}
+                                    isPatchLoading={patchQuery.isPending}
+                                    storyChapters={commitCountByPath.get(file.path) ?? 1}
+                                    onMakeCurrent={() => setCurrentPath(file.path)}
+                                    onShowStory={() => setStoryPath(file.path)}
+                                    onShowChanges={
+                                        props.reviewedShaOf(file) ? () => showChangesSince(file) : undefined
+                                    }
+                                    onToggleFold={() => props.onSetFold(file, !isFolded(file))}
+                                    onToggleReviewed={() => props.onToggleReviewed(file)}
+                                />
+                            ))}
+                        </section>
+                    )
+                })}
 
                 <footer className={styles.neighbors}>
                     {previous ? (

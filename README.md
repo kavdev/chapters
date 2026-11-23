@@ -11,6 +11,7 @@ the branch changes.
 
 - Node 24.11 or newer
 - git
+- Claude Code (`claude`) for guides
 
 ## Set up
 
@@ -77,15 +78,35 @@ them.
 | `[`                   | Show or hide the rail                               |
 | `/`                   | Search the code at this commit                      |
 | `Shift+E`             | Open the commit in VS Code                          |
+| `Ctrl+Enter`          | In Write guides: start                              |
+| `G`                   | Write guides                                        |
 | `?`                   | The display settings, with this list of keys        |
 
 A key is told from its capital by `Shift` alone, so the keys work the same with Caps Lock on.
 
+## Guides
+
+A guide arranges a chapter's files into groups that are read together and points out what needs a close look,
+with callouts (info, warning, danger) and the evidence for them. It is written by Claude Code, run headless under
+your own login: the writer works in a temporary export of the repository with read-only tools and hands code
+searches to a Sonnet subagent.
+
+A commit's header spans the pane under the toolbar: the message, its trailers, the byline, and the guide as the
+header's foot, with its summary, its callouts and who wrote it. The files follow below it in the guide's groups,
+numbered in the order the guide wants them read. That order is the groups themselves, so a guide's summary no
+longer spells it out; a guide written earlier keeps its list until it is rewritten.
+
+Writing a guide spends usage, so every "Write guide" button opens a dialog first, where the chapters, the model
+and the effort are picked. A guide is stored against what the commit changes, so it survives a rebase.
+
+The first line of a guide's warning above a file collapses it to that line, and opens it again. What you collapse
+stays so until the page is reloaded.
+
 ## How it works
 
 - **Server** (`src/server`): a local Node process on `127.0.0.1:4517` and `[::1]:4517`, linked to as
-  `chapters.localhost:4517`. It runs git against the repository's git directory, keeps reviewed marks and settings
-  in SQLite through Prisma, and watches the repository's refs.
+  `chapters.localhost:4517`. It runs git against the repository's git directory, keeps reviewed marks, guides and
+  settings in SQLite through Prisma, and watches the repository's refs.
 - **Page** (`src/web`): a React app that talks to the server over tRPC. It holds one event stream open, over a
   WebSocket; when the server says something changed, the page refetches that part. A stream held as a request
   would take one of the six connections a browser gives an address, for all of its tabs together.
@@ -120,7 +141,7 @@ reviewed a file in, so what changed since can still be shown after the branch is
 ```sh
 npm run dev         # server with restart on change, and the page with hot reload on http://127.0.0.1:5173
 npm run typecheck
-npm test            # the rules a review depends on: diff keys, review states, rewritten commits
+npm test            # the rules a review depends on: diff keys, review states, rewritten commits, guides
 npm run format
 npm run db:migrate  # after changing prisma/schema.prisma
 ```

@@ -1,0 +1,176 @@
+.dialog {
+    width: min(560px, calc(100vw - 48px));
+    max-height: calc(100vh - 64px);
+    /* The dialog itself never scrolls: its list of chapters does. */
+    overflow: hidden;
+}
+
+/* These keep their size whatever the number of chapters, so the heading and the buttons are always in view. */
+.about,
+.listHeader,
+.cost {
+    flex: none;
+}
+
+.about {
+    padding: 6px 16px 0;
+    color: var(--muted);
+    line-height: 1.5;
+}
+
+.legend {
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.listHeader {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 14px 16px 6px;
+}
+
+.listHeader .legend {
+    flex: 1;
+}
+
+.listHeader button {
+    padding: 0 8px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-full);
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 18px;
+}
+
+.listHeader button:hover {
+    background: var(--hover);
+    color: var(--text);
+}
+
+/* The only part that scrolls. */
+.chapters {
+    display: grid;
+    align-content: start;
+    gap: 5px;
+    flex: 1 1 auto;
+    min-height: 72px;
+    overflow-y: auto;
+    padding: 0 16px 2px;
+}
+
+.chapter {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 7px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    cursor: pointer;
+}
+
+.chapter:hover {
+    background: var(--hover);
+}
+
+.chapter.selected {
+    border-color: var(--faint);
+    background: var(--selected);
+}
+
+.chapter input {
+    margin: 3px 0 0;
+    accent-color: var(--accent);
+}
+
+.chapterNumber {
+    flex: none;
+    min-width: 16px;
+    color: var(--faint);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 19px;
+    text-align: right;
+}
+
+.chapterText {
+    min-width: 0;
+}
+
+.chapterSubject {
+    display: block;
+    overflow-wrap: anywhere;
+}
+
+.chapterGuide {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.chapterGuide svg {
+    width: 11px;
+    height: 11px;
+}
+
+.cost {
+    min-height: 16px;
+    padding: 8px 16px 10px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.spacer {
+    flex: 1;
+}
+
+.cancel,
+.confirm {
+    flex: none;
+    padding: 5px 12px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--control);
+    font-weight: var(--weight-medium);
+}
+
+.cancel:hover {
+    background: var(--hover);
+}
+
+.confirm {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--accent-text);
+}
+
+.confirm:focus-visible {
+    outline-offset: 2px;
+}
+
+.confirm:hover:not(:disabled) {
+    border-color: var(--accent-hover);
+    background: var(--accent-hover);
+}
+
+.confirm:disabled {
+    border-color: var(--border);
+    background: var(--control);
+    color: var(--faint);
+    cursor: default;
+}
+
+/* The key on the button, in the button's own colors. */
+.confirm kbd {
+    margin-left: 4px;
+    border: 0;
+    background: none;
+    color: inherit;
+    opacity: 0.7;
+}

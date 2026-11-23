@@ -77,3 +77,8 @@ export function DialogHeader(props: { className?: string; closeLabel?: string; c
 export function DialogTitle(props: { className?: string; children: ReactNode }) {
     return <h2 className={`${styles.title} ${props.className ?? ""}`}>{props.children}</h2>
 }
+
+/** The bottom line of a dialog, where its buttons are. */
+export function DialogFooter(props: { className?: string; children: ReactNode }) {
+    return <footer className={`${styles.footer} ${props.className ?? ""}`}>{props.children}</footer>
+}

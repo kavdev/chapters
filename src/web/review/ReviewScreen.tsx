@@ -8,6 +8,7 @@ import {
     type CommitSummary,
     type FileChange,
     type FileMark,
+    type GuideState,
     type ReadyReviewSnapshot,
     type Settings,
     type SettingsPatch,
@@ -21,6 +22,8 @@ import { LoadingArea } from "../Skeleton"
 
 import { ChangePane } from "./ChangePane"
 import { CommitRail } from "./CommitRail"
+import { groupFiles } from "./guides/fileGroups"
+import { GuideDialog } from "./guides/GuideDialog"
 import {
     foldKey,
     initialPinnedCommit,
@@ -41,6 +44,7 @@ export function ReviewScreen(props: { reviewId: string }) {
     const snapshotQuery = useQuery(trpc.reviews.snapshot.queryOptions({ reviewId }))
     const marksQuery = useQuery(trpc.marks.list.queryOptions({ reviewId }))
     const settingsQuery = useQuery(trpc.settings.read.queryOptions())
+    const guidesQuery = useQuery(trpc.guides.list.queryOptions({ reviewId }))
     // Read once: after that the page itself is the source of the selection and folds, and only writes them.
     const viewStateQuery = useQuery(trpc.reviews.viewState.queryOptions({ reviewId }, { staleTime: Infinity }))
 
@@ -79,6 +83,7 @@ export function ReviewScreen(props: { reviewId: string }) {
             snapshot={snapshot}
             marks={marksQuery.data}
             settings={settingsQuery.data ?? DEFAULT_SETTINGS}
+            guideStates={guidesQuery.data ?? {}}
             initialPinned={initialPinned}
             initialViewState={viewStateQuery.data}
         />
@@ -89,6 +94,8 @@ type ReviewWorkspaceProps = {
     snapshot: ReadyReviewSnapshot
     marks: FileMark[]
     settings: Settings
+    /** The guide state of each commit that has one, by the commit's change key. */
+    guideStates: Record<string, GuideState>
     /** The commit to open on. Read once, when the review is first shown. */
     initialPinned: PinnedCommit
     initialViewState: ViewState
@@ -96,7 +103,7 @@ type ReviewWorkspaceProps = {
 
 /** The review itself: the rail, the open change, and the state that connects them. */
 function ReviewWorkspace(props: ReviewWorkspaceProps) {
-    const { snapshot, marks, settings } = props
+    const { snapshot, marks, settings, guideStates } = props
     const reviewId = snapshot.review.id
     const markIndex = useMemo(() => buildMarkIndex(marks), [marks])
 
@@ -219,12 +226,25 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
         return Math.max(MIN_RAIL_WIDTH, Math.min(widest, Math.round(clientX - (bounds?.left ?? 0))))
     }
 
+    const { mutate: writeGuides } = useMutation(trpc.guides.generate.mutationOptions())
+    const pinnedGuide = guideStates[pinned.commit.changeKey]
+    const groups = useMemo(
+        () => groupFiles(pinned.commit.files, pinnedGuide, settings.groupByGuide),
+        [pinned, pinnedGuide, settings.groupByGuide],
+    )
+    /**
+     * The guide dialog, when it is open, with the chapters it opens ticked (by change key). Every "write guide"
+     * button opens it, so a guide is never started without the model being shown first.
+     */
+    const [guideRequest, setGuideRequest] = useState<{ selection: string[] } | null>(null)
+
     /** Whether a chapter lists its files in the rail: as set by hand, or else only while it is the open one. */
     const isRailExpanded = (commit: CommitSummary): boolean =>
         railExpansion[commit.changeKey] ?? (isPinnedCurrent && pinned.commit.sha === commit.sha)
 
     const allChangeKeys = snapshot.commits.map((commit) => commit.changeKey)
     const toggleAllRailFiles = (): void => setRailExpanded(allChangeKeys, !snapshot.commits.every(isRailExpanded))
+    const askForAllGuides = (): void => setGuideRequest({ selection: allChangeKeys })
 
     function setRailExpanded(changeKeys: string[], isExpanded: boolean): void {
         setRailExpansion((current) => ({
@@ -284,7 +304,10 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
                     markIndex={markIndex}
                     pinned={pinned}
                     isPinnedCurrent={isPinnedCurrent}
+                    guideStates={guideStates}
+                    groupByGuide={settings.groupByGuide}
                     expansion={railExpansion}
+                    onAskForGuides={askForAllGuides}
                     onSetExpanded={setRailExpanded}
                     onPinCommit={openCommit}
                     onShowFile={(sha, path) => {
@@ -330,8 +353,11 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
                 settings={settings}
                 foldOverrides={foldOverrides}
                 shownFile={shownFile}
+                groups={groups}
+                guideState={pinnedGuide}
                 currentPath={currentPath}
                 onSetCurrentPath={setCurrentPath}
+                onAskForGuide={() => setGuideRequest({ selection: [pinned.commit.changeKey] })}
                 onToggleRailFiles={() => setRailExpanded([pinned.commit.changeKey], !isRailExpanded(pinned.commit))}
                 onToggleAllRailFiles={toggleAllRailFiles}
                 stateOfFile={stateOfFile}
@@ -351,6 +377,17 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
                 onToggleReviewed={toggleReviewed}
                 onChangeSettings={saveSettings}
             />
+
+            {guideRequest && (
+                <GuideDialog
+                    snapshot={snapshot}
+                    guideStates={guideStates}
+                    initialSelection={guideRequest.selection}
+                    settings={settings}
+                    onWrite={(changeKeys, model, effort) => writeGuides({ reviewId, changeKeys, model, effort })}
+                    onClose={() => setGuideRequest(null)}
+                />
+            )}
         </div>
     )
 }

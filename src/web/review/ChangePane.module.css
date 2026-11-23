@@ -128,7 +128,7 @@
 }
 
 /*
- * The commit's header: its message. It spans the pane and sits flush under the
+ * The commit's header: its message, with its guide as the foot. It spans the pane and sits flush under the
  * toolbar, on the color of a card, with a line under it. What follows is the page of files.
  */
 .commitHeader {
@@ -146,6 +146,63 @@
 
 .error {
     color: var(--danger);
+}
+
+.group + .group {
+    margin-top: 26px;
+}
+
+.groupHeader {
+    max-width: 900px;
+    padding: 0 2px 10px;
+}
+
+.groupTitle {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+/* Where the group comes in the order the guide wants the files read. */
+.groupNumber {
+    color: var(--faint);
+    font-weight: var(--weight-medium);
+    font-variant-numeric: tabular-nums;
+}
+
+.groupCount {
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: var(--weight-normal);
+}
+
+.groupDescription {
+    margin-top: 3px;
+    color: var(--muted);
+    line-height: 1.5;
+}
+
+.lookClosely,
+.skim {
+    padding: 0 7px;
+    border-radius: var(--radius-full);
+    font-size: 12px;
+    font-weight: var(--weight-medium);
+    line-height: 18px;
+}
+
+.lookClosely {
+    color: var(--warning);
+    background: var(--warning-surface);
+}
+
+.skim {
+    color: var(--muted);
+    background: var(--tint);
 }
 
 .neighbors {

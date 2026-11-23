@@ -99,3 +99,28 @@ export function CloseIcon() {
         </Icon>
     )
 }
+
+/**
+ * A many-pointed spark in Claude's orange, shown beside a Claude model's name and on a commit that has a guide.
+ * `isMuted` draws it in the current text color instead, for a guide still being written.
+ */
+export function SparkIcon(props: { isMuted?: boolean }) {
+    const rays = [0, 30, 60, 90, 120, 150]
+
+    return (
+        <svg
+            viewBox="0 0 16 16"
+            width="16"
+            height="16"
+            fill="none"
+            stroke={props.isMuted ? "currentColor" : "#d97757"}
+            strokeWidth="1.7"
+            strokeLinecap="round"
+            aria-hidden="true"
+        >
+            {rays.map((angle) => (
+                <path key={angle} d="M8 1.75v12.5" transform={`rotate(${angle} 8 8)`} />
+            ))}
+        </svg>
+    )
+}

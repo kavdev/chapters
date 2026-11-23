@@ -158,6 +158,36 @@
     padding: 2px 0 8px;
 }
 
+.groupTitle {
+    padding: 7px 8px 2px 44px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.closeMark {
+    margin-left: 8px;
+    color: var(--warning);
+    font-weight: var(--weight-normal);
+}
+
+.calloutDot {
+    flex: none;
+    align-self: center;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--info);
+}
+
+.calloutDot.warning {
+    background: var(--warning);
+}
+
+.calloutDot.danger {
+    background: var(--danger);
+}
+
 .file {
     display: flex;
     align-items: baseline;
@@ -225,12 +255,45 @@
     text-box: trim-both cap alphabetic;
 }
 
+.headerActions button svg {
+    margin-right: 5px;
+    vertical-align: -3px;
+}
+
 .headerActions button:hover {
     background: var(--hover);
     color: var(--text);
 }
 
+.headerActions svg,
+.guideMark svg {
+    width: 12px;
+    height: 12px;
+}
+
+/* A spark on a commit that has a guide. It pulses while the guide is being written. */
+.guideMark {
+    display: inline-flex;
+    vertical-align: -2px;
+    margin-right: 5px;
+}
+
+.guideMark.writing {
+    color: var(--muted);
+    animation: pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+    50% {
+        opacity: 0.3;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
+    .guideMark.writing {
+        animation: none;
+    }
+
     .progressFill {
         transition: none;
     }

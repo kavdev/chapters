@@ -28,6 +28,12 @@
     font-size: 12px;
 }
 
+/* A callout's text opens under its chip. Lift this header over the ones below it while that text is showing. */
+.header:has(:hover),
+.header:focus-within {
+    z-index: 3;
+}
+
 .section:has(.body) .header {
     border-bottom: 1px solid var(--border-faint);
     border-radius: var(--radius-md) var(--radius-md) 0 0;
@@ -226,4 +232,9 @@
     from {
         opacity: 0.45;
     }
+}
+
+.callouts {
+    padding: 2px 12px;
+    border-bottom: 1px solid var(--border-faint);
 }

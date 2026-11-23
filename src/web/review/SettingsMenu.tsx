@@ -13,9 +13,10 @@ type SettingsMenuProps = {
     onChange: (changes: SettingsPatch) => void
 }
 
-type ToggleKey = "wrapLines" | "hideReviewed" | "foldTests" | "foldStories" | "foldGenerated"
+type ToggleKey = "groupByGuide" | "wrapLines" | "hideReviewed" | "foldTests" | "foldStories" | "foldGenerated"
 
 const TOGGLES: { key: ToggleKey; label: string }[] = [
+    { key: "groupByGuide", label: "Group files by guide" },
     { key: "wrapLines", label: "Wrap lines" },
     { key: "hideReviewed", label: "Hide reviewed files" },
     { key: "foldTests", label: "Fold tests" },
@@ -41,6 +42,8 @@ const SHORTCUTS: [keys: string, action: string][] = [
     ["[", "Show or hide the chapter list"],
     ["/", "Search the code at this commit"],
     ["Shift E", "Open the commit in VS Code"],
+    ["Ctrl ↵", "In Write guides: start"],
+    ["G", "Write guides"],
     ["?", "This list"],
 ]
 

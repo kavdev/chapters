@@ -1,0 +1,107 @@
+.chip {
+    position: relative;
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    flex: none;
+    max-width: 100%;
+    padding: 0 8px;
+    border-radius: var(--radius-full);
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--text);
+    background: color-mix(in srgb, var(--callout-color) 14%, transparent);
+    cursor: default;
+}
+
+.info {
+    --callout-color: var(--info);
+}
+
+.warning {
+    --callout-color: var(--warning);
+}
+
+.danger {
+    --callout-color: var(--danger);
+}
+
+.level {
+    color: var(--callout-color);
+    font-weight: 600;
+}
+
+.title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* The callout in full, under the chip. Shown while the chip is pointed at or has the keyboard's focus. */
+.popover {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    z-index: 30;
+    /* Shown at once and faded out, as every hover here is. Hidden, it takes no pointer and no place in the tab order. */
+    visibility: hidden;
+    opacity: 0;
+    transition:
+        opacity var(--duration) var(--ease-out),
+        visibility 0s var(--duration);
+    width: max-content;
+    max-width: min(480px, 70vw);
+    padding: 9px 12px;
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--callout-color);
+    border-radius: var(--radius-md);
+    background: var(--overlay);
+    box-shadow: var(--shadow-high);
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: var(--weight-normal);
+    line-height: 1.5;
+    white-space: normal;
+    text-align: left;
+    cursor: auto;
+}
+
+.opensToLeft .popover {
+    left: auto;
+    right: 0;
+}
+
+.chip:hover .popover,
+.chip:focus .popover,
+.chip:focus-within .popover {
+    visibility: visible;
+    opacity: 1;
+    transition: none;
+}
+
+/* The chip takes the keyboard to show its text, so it shows the ring every other control has. */
+.chip:focus-visible {
+    outline: 1px solid var(--accent);
+    outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .popover {
+        transition: none;
+    }
+}
+
+.popoverTitle {
+    display: block;
+    margin-bottom: 3px;
+    color: var(--text);
+    font-weight: 600;
+}
+
+.path {
+    display: block;
+    margin-top: 5px;
+    color: var(--faint);
+    font-family: var(--font-mono);
+    font-size: 11px;
+}

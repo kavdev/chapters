@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent } from "react"
+import { Fragment, useEffect, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent } from "react"
 
-import type { CommitSummary, FileChange, ReadyReviewSnapshot } from "../../shared/review"
+import type { CalloutLevel, CommitSummary, FileChange, GuideState, ReadyReviewSnapshot } from "../../shared/review"
 import {
     commitProgress,
     fileReviewState,
@@ -11,10 +11,12 @@ import {
 } from "../../shared/reviewState"
 import { shortRef } from "../format"
 import { Chevron } from "../Chevron"
+import { SparkIcon } from "../icons"
 import { Keys } from "../Keys"
 import { PathText } from "../PathText"
 
 import styles from "./CommitRail.module.css"
+import { groupFiles } from "./guides/fileGroups"
 import { splitPath } from "./fileRules"
 import type { PinnedCommit } from "./pinnedCommit"
 import { StateIcon } from "./StateIcon"
@@ -25,10 +27,15 @@ type CommitRailProps = {
     pinned: PinnedCommit
     /** False when the pinned change is no longer in the snapshot, so no row here stands for it. */
     isPinnedCurrent: boolean
+    /** The guide state of each commit that has one, by change key. */
+    guideStates: Record<string, GuideState>
+    groupByGuide: boolean
     /** Rows whose file list was opened or closed by hand. A row not listed shows its files while it is open. */
     expansion: Record<string, boolean>
     onSetExpanded: (keys: string[], isExpanded: boolean) => void
     onPinCommit: (sha: string) => void
+    /** Opens the dialog that writes guides for the review's commits. */
+    onAskForGuides: () => void
     /** Opens the commit and brings the file into view. */
     onShowFile: (sha: string, path: string) => void
 }
@@ -113,6 +120,7 @@ export function CommitRail(props: CommitRailProps) {
 
     const commitKeys = snapshot.commits.map((commit) => commit.changeKey)
     const areAllExpanded = snapshot.commits.length > 0 && snapshot.commits.every(isCommitExpanded)
+    const hasEveryGuide = snapshot.commits.every((commit) => props.guideStates[commit.changeKey]?.status === "ready")
 
     return (
         <nav className={styles.rail} aria-label="Chapters">
@@ -127,6 +135,10 @@ export function CommitRail(props: CommitRailProps) {
                 <div className={styles.headerActions}>
                     <button type="button" onClick={() => props.onSetExpanded(commitKeys, !areAllExpanded)}>
                         {areAllExpanded ? "Hide all files" : "Show all files"} <Keys>⇧C</Keys>
+                    </button>
+                    <button type="button" onClick={props.onAskForGuides}>
+                        <SparkIcon />
+                        {hasEveryGuide ? "Rewrite guides" : "Write guides"} <kbd>G</kbd>
                     </button>
                 </div>
             </header>
@@ -151,6 +163,7 @@ export function CommitRail(props: CommitRailProps) {
                             isTabStop={commit.sha === tabStopSha}
                             subject={commit.subject}
                             progress={commitProgress(markIndex, commit)}
+                            guideStatus={props.guideStates[commit.changeKey]?.status}
                             isOpen={isCommitOpen(commit)}
                             isExpanded={isCommitExpanded(commit)}
                             onOpen={() => props.onPinCommit(commit.sha)}
@@ -159,6 +172,8 @@ export function CommitRail(props: CommitRailProps) {
                         {isCommitExpanded(commit) && (
                             <FileList
                                 files={commit.files}
+                                guideState={props.guideStates[commit.changeKey]}
+                                groupByGuide={props.groupByGuide}
                                 stateOf={(file) => fileReviewState(markIndex, file, commit.subject)}
                                 onShow={(path) => props.onShowFile(commit.sha, path)}
                             />
@@ -175,6 +190,8 @@ function CommitRow(props: {
     number: number
     subject: string
     progress: Progress
+    /** Where the commit's guide stands, or undefined when it has none. */
+    guideStatus: GuideState["status"] | undefined
     isOpen: boolean
     isExpanded: boolean
     /** True for the one row of the list that Tab lands on. The others are reached from it with the arrows. */
@@ -215,6 +232,16 @@ function CommitRow(props: {
                     )}
                 </span>
                 <span className={styles.count}>
+                    {props.guideStatus === "ready" && (
+                        <span className={styles.guideMark} title="This chapter has a guide">
+                            <SparkIcon />
+                        </span>
+                    )}
+                    {props.guideStatus === "running" && (
+                        <span className={`${styles.guideMark} ${styles.writing}`} title="Its guide is being written">
+                            <SparkIcon isMuted />
+                        </span>
+                    )}
                     <StateIcon progress={progress} /> {progress.reviewed}/{progress.total}
                 </span>
             </button>
@@ -222,35 +249,79 @@ function CommitRow(props: {
     )
 }
 
-/** A row's files. */
+/** A row's files, under their guide's group titles when the commit has a guide and grouping is on. */
 function FileList(props: {
     files: FileChange[]
+    guideState: GuideState | undefined
+    groupByGuide: boolean
     stateOf: (file: FileChange) => FileReviewState
     onShow: (path: string) => void
 }) {
+    const groups = groupFiles(props.files, props.guideState, props.groupByGuide)
+    const calloutLevels = worstCalloutByPath(props.guideState)
+
     return (
         <ul className={styles.files}>
-            {props.files.map((file) => {
-                const { directory, name } = splitPath(file.path)
+            {groups.map((group) => (
+                <Fragment key={group.title ?? ""}>
+                    {group.title && (
+                        <li className={styles.groupTitle}>
+                            {group.title}
+                            {group.attention === "close" && <span className={styles.closeMark}>look closely</span>}
+                        </li>
+                    )}
+                    {group.files.map((file) => {
+                        const { directory, name } = splitPath(file.path)
 
-                return (
-                    <li key={file.path}>
-                        <button
-                            type="button"
-                            className={styles.file}
-                            tabIndex={-1}
-                            title={file.path}
-                            onClick={() => props.onShow(file.path)}
-                        >
-                            <StateIcon file={props.stateOf(file)} />
-                            <span className={styles.fileName}>{name}</span>
-                            <PathText path={directory} className={styles.fileDirectory} />
-                        </button>
-                    </li>
-                )
-            })}
+                        return (
+                            <li key={file.path}>
+                                <button
+                                    type="button"
+                                    className={styles.file}
+                                    tabIndex={-1}
+                                    title={file.path}
+                                    onClick={() => props.onShow(file.path)}
+                                >
+                                    <StateIcon file={props.stateOf(file)} />
+                                    <span className={styles.fileName}>{name}</span>
+                                    {calloutLevels.get(file.path) && (
+                                        <span
+                                            className={`${styles.calloutDot} ${styles[calloutLevels.get(file.path) ?? "info"]}`}
+                                            title={`The guide has a ${calloutLevels.get(file.path)} callout on this file`}
+                                        />
+                                    )}
+                                    <PathText path={directory} className={styles.fileDirectory} />
+                                </button>
+                            </li>
+                        )
+                    })}
+                </Fragment>
+            ))}
         </ul>
     )
+}
+
+const CALLOUT_ORDER: CalloutLevel[] = ["info", "warning", "danger"]
+
+/** The most serious callout level the guide gives each file, for the dot beside its name. */
+function worstCalloutByPath(guideState: GuideState | undefined): Map<string, CalloutLevel> {
+    const levels = new Map<string, CalloutLevel>()
+    if (guideState?.status !== "ready") {
+        return levels
+    }
+
+    for (const callout of guideState.guide.callouts) {
+        if (callout.path === null) {
+            continue
+        }
+
+        const known = levels.get(callout.path)
+        if (known === undefined || CALLOUT_ORDER.indexOf(callout.level) > CALLOUT_ORDER.indexOf(known)) {
+            levels.set(callout.path, callout.level)
+        }
+    }
+
+    return levels
 }
 
 function ProgressBar(props: { progress: Progress }) {

@@ -27,6 +27,9 @@ function refetchWhatChanged(event: ServerEvent): void {
         case "marksChanged":
             void queryClient.invalidateQueries(trpc.marks.pathFilter())
             break
+        case "guidesChanged":
+            void queryClient.invalidateQueries(trpc.guides.pathFilter())
+            break
         case "settingsChanged":
             void queryClient.invalidateQueries(trpc.settings.pathFilter())
             break
