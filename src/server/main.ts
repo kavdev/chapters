@@ -10,6 +10,7 @@ import { EventBus } from "./events"
 import { createGuideService } from "./guides"
 import { createAppServer, readWebBuild } from "./http"
 import { createMarkService } from "./marks"
+import { createNoteService } from "./notes"
 import { dataDirectory, serverPort, tokenFile } from "./paths"
 import { createProjectService } from "./projects"
 import { createReviewService } from "./reviews"
@@ -67,6 +68,7 @@ async function main(): Promise<void> {
         reviews,
         tickets,
         projects: createProjectService(database, reviews, tickets, marks),
+        notes: createNoteService(database, reviews, events),
         marks,
         guides,
         settings: createSettingsService(database, events),

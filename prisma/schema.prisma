@@ -78,3 +78,41 @@ model CommitGuide {
 
     @@unique([repositoryKey, changeKey])
 }
+
+/// A private note of the reader's, on lines of a commit's diff, on a whole file of it, or on the commit itself.
+/// It belongs to the commit by what the commit changes and by its subject, so it follows the commit through a
+/// rebase or an amend, and shows in every review that contains the commit.
+model Note {
+    id                  String    @id
+    repositoryKey       String
+    changeKey           String
+    commitSubject       String
+    /// The commit as it was when the note was written.
+    commitSha           String
+    /// The file the note is on, or null for a note on the commit itself.
+    path                String?
+    /// "additions" or "deletions": the side of the diff the lines are on. Null for a note on a file or commit.
+    side                String?
+    startLine           Int?
+    endLine             Int?
+    /// True for lines of the old side that the commit leaves as they are: the left column of an unchanged line.
+    linesUnchanged      Boolean   @default(false)
+    /// The text of the lines when the note was written, which is how they are found again after a rewrite.
+    lineText            String?
+    /// "note" for the reader's own words, "ask" for a question to Claude with its answers.
+    kind                String
+    body                String
+    /// JSON: what was replied under the note, oldest first. See `noteReplySchema`.
+    replies             String    @default("[]")
+    /// JSON: the questions asked and their answers, oldest first. See `askExchangeSchema`.
+    exchanges           String    @default("[]")
+    /// The Claude Code session that answered, kept so a follow-up question continues it.
+    sessionId           String?
+    /// When the note was last copied for an agent.
+    sentAt              DateTime?
+    createdAt           DateTime  @default(now())
+    updatedAt           DateTime  @updatedAt
+
+    @@index([repositoryKey, changeKey])
+    @@index([repositoryKey, commitSubject])
+}

@@ -3,6 +3,7 @@ import { z } from "zod"
 
 import { actionKeySchema, registeredActionSchema } from "../shared/action.schema"
 import type { ServerEvent } from "../shared/events"
+import { noteDraftSchema } from "../shared/note.schema"
 import {
     changeSelectionSchema,
     fileMarkSchema,
@@ -17,6 +18,7 @@ import type { ActionService } from "./actions"
 import type { EventBus } from "./events"
 import type { GuideService } from "./guides"
 import type { MarkService } from "./marks"
+import type { NoteService } from "./notes"
 import type { ProjectService } from "./projects"
 import type { ReviewService } from "./reviews"
 import type { SettingsService } from "./settings"
@@ -30,6 +32,7 @@ export type Services = {
     guides: GuideService
     settings: SettingsService
     tickets: TicketService
+    notes: NoteService
     projects: ProjectService
     actions: ActionService
     /** Identifies the built page bundle, so a page can tell that it is older than the one on disk. */
@@ -39,11 +42,12 @@ export type Services = {
 }
 
 const reviewInput = z.object({ reviewId: z.string() })
+const noteInput = z.object({ noteId: z.string() })
 /** A commit named by its SHA. Nothing else is accepted, so a page can't pass git an option in its place. */
 const commitInput = reviewInput.extend({ sha: z.string().regex(/^[0-9a-f]{7,64}$/) })
 
 export function createAppRouter(services: Services) {
-    const { events, reviews, marks, guides, settings, tickets, projects, actions } = services
+    const { events, reviews, marks, guides, settings, tickets, notes, projects, actions } = services
 
     return router({
         /**
@@ -173,6 +177,21 @@ export function createAppRouter(services: Services) {
             approve: protectedProcedure
                 .input(reviewInput)
                 .mutation(({ input }) => reviews.approvePullRequest(input.reviewId)),
+        }),
+
+        notes: router({
+            /** The reader's notes on the commits of a review. */
+            list: protectedProcedure.input(reviewInput).query(({ input }) => notes.list(input.reviewId)),
+
+            create: protectedProcedure
+                .input(reviewInput.extend({ draft: noteDraftSchema }))
+                .mutation(({ input }) => notes.create(input.reviewId, input.draft)),
+
+            update: protectedProcedure
+                .input(noteInput.extend({ body: z.string().trim().min(1) }))
+                .mutation(({ input }) => notes.update(input.noteId, input.body)),
+
+            remove: protectedProcedure.input(noteInput).mutation(({ input }) => notes.remove(input.noteId)),
         }),
 
         projects: router({
