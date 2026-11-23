@@ -19,7 +19,8 @@ npx prisma generate
 
 ## How it works
 
-- **Server** (`src/server`): runs git against the repository's git directory and watches the repository's refs.
+- **Server** (`src/server`): runs git against the repository's git directory, keeps reviewed marks and settings in
+  SQLite through Prisma, and watches the repository's refs.
 - **Shared** (`src/shared`): the types and the review-state rules both sides use.
 
 One decision shapes the rest:
