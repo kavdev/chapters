@@ -1,0 +1,7 @@
+/* A drawn sign in a key: as tall as the capitals beside it, and sitting on their line. */
+.sign {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    vertical-align: -0.12em;
+}

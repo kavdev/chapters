@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+    <title>Chapters</title>
+    <defs>
+        <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#b8394b" />
+            <stop offset="1" stop-color="#86212f" />
+        </linearGradient>
+    </defs>
+    <rect width="32" height="32" rx="7.5" fill="url(#tile)" />
+    <!-- A bookmark ribbon, for a chapter, with a commit on the line that runs down it. -->
+    <path
+        d="M10.5 5.5h11A2 2 0 0 1 23.5 7.5v18.6a.6.6 0 0 1-.95.5L16 22l-6.55 4.6a.6.6 0 0 1-.95-.5V7.5a2 2 0 0 1 2-2z"
+        fill="#f6efe0"
+    />
+    <path d="M16 5.5v16" stroke="#9c2b3b" stroke-width="2" />
+    <circle cx="16" cy="13" r="4" fill="#9c2b3b" />
+    <circle cx="16" cy="13" r="1.9" fill="#f6efe0" />
+</svg>

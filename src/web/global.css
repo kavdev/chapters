@@ -1,0 +1,271 @@
+/*
+ * The colors are Linear's: its app's default light and dark themes, read from its stylesheet and theme generator.
+ * The window is the darkest (or, in light, the grayest) layer. The rail sits on it, and the pane floats over it.
+ */
+:root {
+    color-scheme: light dark;
+
+    /* The window, which the rail sits on. */
+    --chrome: #efeff0;
+    /* The pane, and dialogs. */
+    --background: #fafafb;
+    /* A quieter surface set inside the pane: bars, headings, code blocks. */
+    --panel: #f4f4f5;
+    /* Cards: a file's section, a chip. */
+    --raised: #ffffff;
+    /* Menus and popovers. */
+    --overlay: #ffffff;
+    /* The face of a button and of a text field. */
+    --control: #ffffff;
+    --input: #ffffff;
+    --hover: #e9e9eb;
+    --selected: #e3e3e5;
+    /*
+     * A quiet tint behind a pill or a quoted block that sits on a card. It is mixed from the text's color, so it
+     * shows as much on a dark card as on a light one, where the hover gray is nearly the card's own.
+     */
+    --tint: color-mix(in srgb, var(--text) 10%, transparent);
+    /* Hover inside a menu, which sits on a lighter surface than the page. */
+    --menu-hover: #f0f0f1;
+    /* Lines inside a card, lines between surfaces, and the edges of controls. */
+    --border-faint: #ededef;
+    --border: #e0e0e2;
+    --border-strong: #d4d4d6;
+    --text-strong: #1b1b1b;
+    --text: #2f2f31;
+    --muted: #5b5c5e;
+    --faint: #9c9c9e;
+    /*
+     * What is selected, current or the main action is marked in near-black here and near-white in the dark
+     * theme. Color is kept for meaning: reviewed, changed, a warning.
+     */
+    --accent: #1f1f21;
+    --accent-hover: #3a3a3d;
+    --accent-text: #fafafb;
+    --info: #3f60d9;
+    --success: #1d8a3d;
+    /* An amber, not a yellow: mixed into a dark surface a yellow turns olive, and an amber stays warm. */
+    --warning: #a35f00;
+    --danger: #d63b40;
+    /* Tints behind chips. Mixed in OKLab: a mix in LCH would carry the gray's own hue into the color. */
+    --success-surface: color-mix(in oklab, #ffffff 90%, #43bc58);
+    --warning-surface: color-mix(in oklab, #ffffff 86%, #f2a33c);
+    --danger-surface: color-mix(in oklab, #ffffff 91%, #f34e52);
+    --info-surface: color-mix(in oklab, #ffffff 90%, #5e6ad2);
+    /* What a diff adds and removes, as the bars and tints of its lines. */
+    --diff-added: #43bc58;
+    --diff-removed: #f34e52;
+    --scrollbar: #d4d4d6;
+
+    --shadow-low: 0 3px 6px -2px rgb(0 0 0 / 2%), 0 1px 1px rgb(0 0 0 / 4%);
+    --shadow-high: 0 9px 48px rgb(0 0 0 / 8%), 0 6px 24px rgb(0 0 0 / 10%), 0 1px 1px rgb(0 0 0 / 4%);
+    --backdrop: rgb(0 0 0 / 20%);
+
+    --font-sans:
+        "Inter Variable", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    --font-mono: "Geist Mono Variable", "Berkeley Mono", "SF Mono", Consolas, "Liberation Mono", monospace;
+    /* Inter is variable: Linear sets its text a touch heavier than regular, and its controls at medium. */
+    --weight-normal: 450;
+    --weight-medium: 500;
+    --weight-semibold: 600;
+    /* A large title in Inter's display cut, drawn a little tighter, as Linear's headings are. */
+    --display-variation: "opsz" 32;
+    --display-tracking: -0.012em;
+
+    --radius-sm: 4px;
+    --radius: 6px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --radius-full: 9999px;
+    --control-height: 28px;
+    /* How far the pane floats in from the window's edges. */
+    --pane-inset: 8px;
+
+    /* A hover shows at once and fades out over this, as Linear's do. */
+    --duration: 150ms;
+    --ease-out: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --chrome: #09090a;
+        --background: #111212;
+        --panel: #151617;
+        --raised: #151617;
+        --overlay: #1b1b1d;
+        --control: #1b1b1c;
+        --input: #0d0d0e;
+        --hover: #1a1b1d;
+        --selected: #232426;
+        --menu-hover: #262729;
+        --border-faint: #1a1b1d;
+        --border: #232325;
+        --border-strong: #2c2d30;
+        --text-strong: #fefffe;
+        --text: #e2e3e5;
+        --muted: #949597;
+        --faint: #5d5e61;
+        --accent: #e2e3e5;
+        --accent-hover: #fefffe;
+        --accent-text: #111212;
+        --info: #6f7ffe;
+        --success: #26a544;
+        --warning: #f2a33c;
+        --danger: #f34e52;
+        --success-surface: color-mix(in oklab, #111212 82%, #26a544);
+        --warning-surface: color-mix(in oklab, #111212 84%, #f2a33c);
+        --danger-surface: color-mix(in oklab, #111212 82%, #f34e52);
+        --info-surface: color-mix(in oklab, #111212 80%, #6f7ffe);
+        --diff-added: #26a544;
+        --diff-removed: #f34e52;
+        --scrollbar: #2c2d30;
+
+        --shadow-low: 0 0.5px 1px 1px rgb(0 0 0 / 30%);
+        --shadow-high:
+            0 4px 40px rgb(0 0 0 / 10%), 0 3px 20px rgb(0 0 0 / 12.5%), 0 3px 12px rgb(0 0 0 / 12.5%),
+            0 2px 8px rgb(0 0 0 / 12.5%), 0 1px 1px rgb(0 0 0 / 12.5%);
+        /* Darker than in the light theme: a quarter of black changes little on a page that is nearly black. */
+        --backdrop: rgb(0 0 0 / 55%);
+    }
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+    height: 100%;
+}
+
+body {
+    margin: 0;
+    background: var(--chrome);
+    color: var(--text);
+    font: var(--weight-normal) 13px/1.5 var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+}
+
+/* Thin scrollbars in the lines' color. The color is inherited, so it reaches into the diffs' own shadow roots. */
+:root {
+    scrollbar-color: var(--scrollbar) transparent;
+}
+
+* {
+    scrollbar-width: thin;
+}
+
+button {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    text-align: inherit;
+}
+
+/* Linear's motion: what is pointed at lights up at once, and fades back when the pointer leaves. */
+button,
+a,
+summary {
+    transition:
+        background-color var(--duration) var(--ease-out),
+        border-color var(--duration) var(--ease-out),
+        color var(--duration) var(--ease-out);
+}
+
+button:hover,
+a:hover,
+summary:hover {
+    transition-duration: 0s;
+}
+
+button:focus-visible,
+input:focus-visible,
+a:focus-visible,
+summary:focus-visible {
+    outline: 1px solid var(--accent);
+    outline-offset: 1px;
+}
+
+h1,
+h2,
+p,
+ul,
+ol {
+    margin: 0;
+    padding: 0;
+}
+
+ul,
+ol {
+    list-style: none;
+}
+
+code {
+    font-family: var(--font-mono);
+    font-size: 0.95em;
+}
+
+/* A key to press, drawn as a small key. */
+kbd {
+    padding: 0 4px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--control);
+    color: var(--muted);
+    /* In the text's own face: in the monospaced one a capital O could not be told from a zero. */
+    font-family: var(--font-sans);
+    font-size: 10px;
+    font-weight: var(--weight-medium);
+}
+
+/*
+ * What opens over the page comes in over a moment instead of all at once: a dialog comes up a few pixels while
+ * the page behind it dims, and a menu or a notice slides in from where it hangs. Closing is at once, as it is in
+ * Linear. None of it moves for a reader who has asked for less motion.
+ */
+@keyframes dialog-opens {
+    from {
+        opacity: 0;
+        transform: translateY(6px) scale(0.985);
+    }
+}
+
+@keyframes fades-in {
+    from {
+        opacity: 0;
+    }
+}
+
+@keyframes drops-in {
+    from {
+        opacity: 0;
+        transform: translateY(-4px);
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    dialog[open] {
+        animation: dialog-opens var(--duration) var(--ease-out);
+    }
+
+    dialog[open]::backdrop {
+        animation: fades-in var(--duration) var(--ease-out);
+    }
+
+    /* A menu or a list that opens under its button. */
+    [data-appears="below"] {
+        animation: drops-in var(--duration) var(--ease-out);
+    }
+
+    /* What takes the place of a placeholder, such as a diff that was waited for. */
+    [data-appears="inPlace"] {
+        animation: fades-in var(--duration) var(--ease-out);
+    }
+}

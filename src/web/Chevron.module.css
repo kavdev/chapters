@@ -1,0 +1,29 @@
+/* A box one line of text tall, with the mark in its middle. */
+.chevron {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 12px;
+    height: 1lh;
+    color: var(--muted);
+}
+
+.inherits {
+    color: inherit;
+}
+
+.chevron svg {
+    flex: none;
+    transition: transform var(--duration) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .chevron svg {
+        transition: none;
+    }
+}
+
+.chevron .open {
+    transform: rotate(90deg);
+}

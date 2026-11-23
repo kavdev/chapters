@@ -1,0 +1,76 @@
+import { useEffect, useState } from "react"
+
+import type { ServerEvent } from "../shared/events"
+
+import { client, queryClient, trpc } from "./api"
+import { runtime } from "./runtime"
+
+type ConnectionState = {
+    /** False while the event stream is down. Data on screen may be out of date until it returns. */
+    isConnected: boolean
+    /** True when the server has a newer build of the page than the one running. */
+    isOutdated: boolean
+}
+
+function refetchWhatChanged(event: ServerEvent): void {
+    switch (event.type) {
+        case "resync":
+            void queryClient.invalidateQueries()
+            break
+        case "reviewChanged":
+            void queryClient.invalidateQueries(trpc.reviews.snapshot.queryFilter({ reviewId: event.reviewId }))
+            void queryClient.invalidateQueries(trpc.marks.list.queryFilter({ reviewId: event.reviewId }))
+            break
+        case "reviewsChanged":
+            void queryClient.invalidateQueries(trpc.reviews.list.queryFilter())
+            break
+        case "marksChanged":
+            void queryClient.invalidateQueries(trpc.marks.pathFilter())
+            break
+        case "settingsChanged":
+            void queryClient.invalidateQueries(trpc.settings.pathFilter())
+            break
+        case "hello":
+            break
+    }
+}
+
+/**
+ * Keeps the page in step with the server. It holds one event stream open for as long as the page is mounted and
+ * refetches the queries each event names. The stream reconnects by itself and resumes from the last event seen.
+ */
+export function useServerEvents(): ConnectionState {
+    const [isConnected, setIsConnected] = useState(false)
+    const [isOutdated, setIsOutdated] = useState(false)
+
+    useEffect(() => {
+        let hasConnectedBefore = false
+
+        const subscription = client.events.subscribe(
+            { lastEventId: null },
+            {
+                onData: ({ data: event }) => {
+                    if (event.type === "hello") {
+                        setIsOutdated(runtime.buildId !== "development" && event.buildId !== runtime.buildId)
+                    }
+                    refetchWhatChanged(event)
+                },
+                onConnectionStateChange: (state) => {
+                    setIsConnected(state.state === "pending")
+                    if (state.state === "pending" && hasConnectedBefore) {
+                        // Missed events are replayed, but a refetch is cheap insurance after a gap.
+                        void queryClient.invalidateQueries()
+                    }
+                    if (state.state === "pending") {
+                        hasConnectedBefore = true
+                    }
+                },
+                onError: () => setIsConnected(false),
+            },
+        )
+
+        return () => subscription.unsubscribe()
+    }, [])
+
+    return { isConnected, isOutdated }
+}
