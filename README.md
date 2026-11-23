@@ -163,6 +163,11 @@ and the effort are picked. A guide is stored against what the commit changes, so
 The first line of a guide's warning above a file collapses it to that line, and opens it again. What you collapse
 stays so until the page is reloaded.
 
+## Linear tickets
+
+`chapters linear login` connects Linear with a personal API key, read from `--key-file <path>` or standard input.
+The key needs the Read permission, and "Create and update issues" for moving a ticket from the page.
+
 ## How it works
 
 - **Server** (`src/server`): a local Node process on `127.0.0.1:4517` and `[::1]:4517`, linked to as
@@ -192,7 +197,7 @@ is down is sent nothing.
 ## Where things are kept
 
 `~/.local/share/chapters/` (or `$XDG_DATA_HOME/chapters`, or `$CHAPTERS_DATA_DIR`) holds the database, the access
-token, the editor checkouts and the server log. `CHAPTERS_PORT` changes the port.
+token, the Linear key, the editor checkouts and the server log. `CHAPTERS_PORT` changes the port.
 
 In a repository, Chapters only adds refs of its own: `refs/chapters/pull/<number>` for a pull request's head, and
 `refs/chapters/reviewed/<sha>` to keep a commit you reviewed a file in, so what changed since can still be shown

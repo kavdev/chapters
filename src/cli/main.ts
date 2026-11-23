@@ -1,9 +1,11 @@
 import { existsSync } from "node:fs"
+import { mkdir, readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { parseArgs } from "node:util"
 
 import { signInLink } from "../server/browserAccess"
-import { serverLogFile, webBuildDirectory } from "../server/paths"
+import { linearAccountName, readLinearKey, removeLinearKey, saveLinearKey } from "../server/linear/api"
+import { dataDirectory, serverLogFile, webBuildDirectory } from "../server/paths"
 import { ROOT_BASE } from "../shared/review"
 
 import { action } from "./actions"
@@ -44,6 +46,8 @@ const USAGE = `Usage:
       repository. The same name again replaces it.
   chapters action list | remove <name> [--repo owner/name]
       List the registered actions, or remove one.
+  chapters linear login [--key-file <path>] | status | logout
+      Connect Linear with a personal API key, read from the file or from standard input.
   chapters service install | uninstall
       Keep the server running as a systemd user service, so it outlives the terminal or agent thread that
       started it and comes back after a crash or a reboot.
@@ -123,6 +127,29 @@ async function service(action: string | undefined): Promise<void> {
     }
 }
 
+async function linear(action: string | undefined, args: string[]): Promise<void> {
+    if (action === "login") {
+        const { values } = parseArgs({ args, options: { "key-file": { type: "string" } } })
+        const keySource = values["key-file"] ?? "/dev/stdin"
+        const key = (await readFile(keySource, "utf8")).trim()
+        if (!key) {
+            throw new Error("No key was given. Pass --key-file <path> or pipe the key in.")
+        }
+
+        // Asking Linear who the key belongs to proves it works before it is stored.
+        const accountName = await linearAccountName(key)
+        await mkdir(dataDirectory(), { recursive: true, mode: 0o700 })
+        await saveLinearKey(key)
+        console.log(`Connected Linear as ${accountName}.`)
+    } else if (action === "logout") {
+        await removeLinearKey()
+        console.log("Removed the Linear key.")
+    } else {
+        const key = await readLinearKey()
+        console.log(key ? `Linear is connected as ${await linearAccountName(key)}.` : "Linear is not connected.")
+    }
+}
+
 async function stop(): Promise<void> {
     if (isServiceInstalled()) {
         await stopService()
@@ -162,6 +189,8 @@ async function main(): Promise<void> {
             return stop()
         case "service":
             return service(args[0])
+        case "linear":
+            return linear(args[0], args.slice(1))
         case "action":
             return action(args[0], args.slice(1))
         default:
