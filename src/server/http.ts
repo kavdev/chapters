@@ -1,0 +1,282 @@
+import { createReadStream } from "node:fs"
+import { readFile, stat } from "node:fs/promises"
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http"
+import { extname, join, normalize, sep } from "node:path"
+
+import { createHTTPHandler } from "@trpc/server/adapters/standalone"
+import { applyWSSHandler } from "@trpc/server/adapters/ws"
+import { WebSocketServer } from "ws"
+
+import { hasBrowserCookie, hasToken, isValidSignInCode, SIGN_IN_PATH, signInCookie } from "./browserAccess"
+import { LINK_HOST, webBuildDirectory } from "./paths"
+import type { AppRouter } from "./router"
+
+/** The most one message on the event stream's socket may hold. A page only sends what it subscribes to. */
+const MAX_SOCKET_MESSAGE_BYTES = 64 * 1024
+
+const CONTENT_TYPES: Record<string, string> = {
+    ".css": "text/css; charset=utf-8",
+    ".html": "text/html; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
+    ".json": "application/json; charset=utf-8",
+    ".map": "application/json; charset=utf-8",
+    ".png": "image/png",
+    ".svg": "image/svg+xml",
+    ".wasm": "application/wasm",
+    ".woff2": "font/woff2",
+}
+
+type ManifestEntry = { file: string; css?: string[]; isEntry?: boolean }
+
+/** The built page's entry script and stylesheets, read from Vite's manifest. Null before the first build. */
+export async function readWebBuild(): Promise<{ script: string; styles: string[] } | null> {
+    try {
+        const manifestText = await readFile(join(webBuildDirectory, ".vite", "manifest.json"), "utf8")
+        const manifest = JSON.parse(manifestText) as Record<string, ManifestEntry>
+        const entry = Object.values(manifest).find((candidate) => candidate.isEntry)
+
+        return entry ? { script: entry.file, styles: entry.css ?? [] } : null
+    } catch {
+        return null
+    }
+}
+
+/**
+ * The script a page loads to start the app. It works out the server's address from its own URL, then adds the
+ * built stylesheets and the entry module to the page.
+ */
+function bootScript(build: { script: string; styles: string[] }): string {
+    return `(() => {
+    const serverUrl = new URL(document.currentScript.src).origin
+    window.__CHAPTERS__ = { ...(window.__CHAPTERS__ ?? {}), serverUrl, buildId: ${JSON.stringify(build.script)} }
+
+    for (const style of ${JSON.stringify(build.styles)}) {
+        const link = document.createElement("link")
+        link.rel = "stylesheet"
+        link.href = serverUrl + "/" + style
+        document.head.append(link)
+    }
+
+    const script = document.createElement("script")
+    script.type = "module"
+    script.crossOrigin = "anonymous"
+    script.src = serverUrl + "/" + ${JSON.stringify(build.script)}
+    document.head.append(script)
+})()
+`
+}
+
+/** The page served to a browser tab. */
+const BROWSER_PAGE = `<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Chapters</title>
+        <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png" />
+        <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+    </head>
+    <body>
+        <div id="root"></div>
+        <script src="/boot.js"></script>
+    </body>
+</html>
+`
+
+const NOT_BUILT_SCRIPT = `document.getElementById("root").textContent =
+    "Chapters has not been built yet. Run \\"npm run build\\" in its checkout, then reload."
+`
+
+/**
+ * What the page may load: its own files, pictures and videos from anywhere, and Loom's player. Its scripts are
+ * only its own, and it connects only to its own server.
+ */
+function pagePolicy(socketOrigin: string): string {
+    return [
+        "default-src 'self'",
+        "script-src 'self' 'wasm-unsafe-eval'",
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data: blob: https:",
+        "media-src 'self' blob: https:",
+        "font-src 'self' data:",
+        `connect-src 'self' ${socketOrigin}`,
+        "worker-src 'self' blob:",
+        "frame-src https://www.loom.com",
+        "object-src 'none'",
+        "base-uri 'none'",
+        "form-action 'none'",
+        "frame-ancestors 'none'",
+    ].join("; ")
+}
+
+function send(response: ServerResponse, status: number, contentType: string, body: string): void {
+    response.writeHead(status, { "Content-Type": contentType, "Cache-Control": "no-store" })
+    response.end(body)
+}
+
+async function serveBuiltFile(requestPath: string, response: ServerResponse): Promise<void> {
+    const filePath = normalize(join(webBuildDirectory, requestPath))
+    // The page is the one browserPage writes. Vite's own index.html is only for development.
+    if (!filePath.startsWith(webBuildDirectory + sep) || extname(filePath) === ".html") {
+        send(response, 403, "text/plain", "Forbidden")
+        return
+    }
+
+    try {
+        const details = await stat(filePath)
+        if (!details.isFile()) {
+            throw new Error("not a file")
+        }
+
+        response.writeHead(200, {
+            "Content-Type": CONTENT_TYPES[extname(filePath)] ?? "application/octet-stream",
+            "Content-Length": details.size,
+            // Built files have a content hash in their name, so a given URL never changes.
+            "Cache-Control": "public, max-age=31536000, immutable",
+        })
+        createReadStream(filePath).pipe(response)
+    } catch {
+        send(response, 404, "text/plain", "Not found")
+    }
+}
+
+export type AppServerOptions = {
+    router: AppRouter
+    token: string
+    port: number
+}
+
+export function createAppServer(options: AppServerOptions): Server {
+    const allowedHosts = new Set(
+        ["127.0.0.1", "localhost", LINK_HOST].map((hostName) => `${hostName}:${options.port}`),
+    )
+
+    /**
+     * Whether a request comes from the page's own scripts. A browser marks a request a page makes to its own
+     * origin, and a page can't set or fake these headers, so another site's page can't pass for this one. Only
+     * a script's fetch is let in: an <img> in a pull request's text is marked as an image, not as a fetch. A
+     * program that isn't a browser can send any header, which is why the page also needs the browser's cookie.
+     */
+    function isFromOwnPage(request: IncomingMessage): boolean {
+        const isPageFetch =
+            request.headers["sec-fetch-site"] === "same-origin" && request.headers["sec-fetch-dest"] === "empty"
+
+        return isPageFetch && hasBrowserCookie(request, options.token, options.port)
+    }
+
+    /**
+     * Whether a socket comes from the page. A browser states the origin of the page that opens a socket, and a
+     * page can't fake it.
+     */
+    function isSocketFromOwnPage(request: IncomingMessage): boolean {
+        return (
+            request.headers.origin === `http://${request.headers.host ?? ""}` &&
+            hasBrowserCookie(request, options.token, options.port)
+        )
+    }
+
+    const handleApi = createHTTPHandler({
+        router: options.router,
+        basePath: "/trpc/",
+        createContext: ({ req }) => ({
+            // The command line is no page, and presents the access token instead.
+            isAuthorized: isFromOwnPage(req) || hasToken(req, options.token),
+        }),
+        onError: ({ error, path }) => {
+            if (error.code === "INTERNAL_SERVER_ERROR") {
+                console.error(`Error in ${path ?? "request"}:`, error)
+            }
+        },
+    })
+
+    /**
+     * The event stream of each open page. It travels over a socket and not as a long request, because a browser
+     * gives an address six connections for requests, shared by all of its tabs: six tabs that each held one for
+     * their stream left none for anything else, and no page could load. A browser counts sockets apart from
+     * those six.
+     */
+    const sockets = new WebSocketServer({ noServer: true, maxPayload: MAX_SOCKET_MESSAGE_BYTES })
+    applyWSSHandler({
+        wss: sockets,
+        router: options.router,
+        // Only a socket from the page is opened (see the upgrade below).
+        createContext: ({ req }) => ({ isAuthorized: isSocketFromOwnPage(req) }),
+        // A ping keeps an idle socket open, and a socket that does not answer one is closed.
+        keepAlive: { enabled: true, pingMs: 15_000, pongWaitMs: 10_000 },
+        onError: ({ error, path }) => {
+            if (error.code === "INTERNAL_SERVER_ERROR") {
+                console.error(`Error in ${path ?? "socket"}:`, error)
+            }
+        },
+    })
+
+    const server = createServer((request: IncomingMessage, response: ServerResponse) => {
+        // Nothing the server answers may be shown inside another site's frame, where that site could lead the
+        // user into clicking things in it. Nor does a page tell another site where it was.
+        response.setHeader("Content-Security-Policy", "frame-ancestors 'none'")
+        response.setHeader("X-Frame-Options", "DENY")
+        response.setHeader("Referrer-Policy", "no-referrer")
+        // Nor may another site load anything from it, such as boot.js as a script of its own.
+        response.setHeader("Cross-Origin-Resource-Policy", "same-origin")
+
+        // The server only listens on the loopback address. Checking the Host header as well stops a website from
+        // reaching it through a domain name it has pointed at 127.0.0.1.
+        if (!allowedHosts.has(request.headers.host ?? "")) {
+            send(response, 403, "text/plain", "Forbidden")
+            return
+        }
+
+        // No header lets another origin read an answer: the only pages are the server's own, at its origin.
+        const url = new URL(request.url ?? "/", "http://localhost")
+        let path: string
+        try {
+            path = decodeURIComponent(url.pathname)
+        } catch {
+            send(response, 400, "text/plain", "Bad request")
+            return
+        }
+
+        if (path.startsWith("/trpc/")) {
+            handleApi(request, response)
+        } else if (path === SIGN_IN_PATH) {
+            // A link's code gives the browser its cookie, and the browser goes on to the page, keeping the
+            // review named after the `#`. A code that has expired gives nothing, and the page says what to do.
+            if (isValidSignInCode(options.token, url.searchParams.get("code") ?? "")) {
+                response.setHeader("Set-Cookie", signInCookie(options.token, options.port))
+            }
+            response.writeHead(303, { Location: "./", "Cache-Control": "no-store" })
+            response.end()
+        } else if (path === "/boot.js") {
+            void readWebBuild().then((build) => {
+                send(response, 200, CONTENT_TYPES[".js"] as string, build ? bootScript(build) : NOT_BUILT_SCRIPT)
+            })
+        } else if (path === "/" || path === "/index.html") {
+            response.setHeader("Content-Security-Policy", pagePolicy(`ws://${request.headers.host ?? ""}`))
+            send(response, 200, CONTENT_TYPES[".html"] as string, BROWSER_PAGE)
+        } else if (path === "/favicon.ico") {
+            // Browsers ask for this path by themselves. The icon is a PNG, which they accept under this name.
+            void serveBuiltFile("/favicon.png", response)
+        } else {
+            void serveBuiltFile(path, response)
+        }
+    })
+
+    server.on("upgrade", (request, socket, head) => {
+        const path = new URL(request.url ?? "/", "http://localhost").pathname
+        // The same check of the Host header as for a request, and only the API is reached by socket.
+        if (!allowedHosts.has(request.headers.host ?? "") || path !== "/trpc") {
+            socket.destroy()
+            return
+        }
+
+        // A socket that isn't the page's is turned away before it is opened.
+        if (!isSocketFromOwnPage(request)) {
+            socket.end("HTTP/1.1 403 Forbidden\r\n\r\n")
+            return
+        }
+
+        sockets.handleUpgrade(request, socket, head, (webSocket) => sockets.emit("connection", webSocket, request))
+    })
+
+    return server
+}

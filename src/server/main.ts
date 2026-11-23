@@ -1,0 +1,97 @@
+import { randomBytes } from "node:crypto"
+import { chmod, mkdir, readFile, rm, writeFile } from "node:fs/promises"
+import { join } from "node:path"
+
+import { challengeAnswer } from "./browserAccess"
+import { applyMigrations, openDatabase } from "./database"
+import { EventBus } from "./events"
+import { createAppServer, readWebBuild } from "./http"
+import { createMarkService } from "./marks"
+import { dataDirectory, serverPort, tokenFile } from "./paths"
+import { createReviewService } from "./reviews"
+import { createAppRouter } from "./router"
+import { createSettingsService } from "./settings"
+
+/** The token pages must present. Created on first start and kept, so pages opened earlier keep working. */
+async function loadOrCreateToken(): Promise<string> {
+    try {
+        const existing = (await readFile(tokenFile(), "utf8")).trim()
+        if (existing) {
+            return existing
+        }
+    } catch {
+        // No token yet.
+    }
+
+    const token = randomBytes(24).toString("hex")
+    await writeFile(tokenFile(), `${token}\n`, { mode: 0o600 })
+
+    return token
+}
+
+/**
+ * The server holds every open review at once, so a failure in one request must not end it for all of them. What
+ * nothing caught is written to the log, and the server carries on.
+ */
+process.on("uncaughtException", (error) => console.error("An error that nothing caught:", error))
+process.on("unhandledRejection", (reason) => console.error("A failure that nothing caught:", reason))
+
+async function main(): Promise<void> {
+    // The folder holds the token, the keys, the notes and copies of private code: for this user's eyes only. A
+    // folder made before it was kept that way is closed up too.
+    await mkdir(dataDirectory(), { recursive: true, mode: 0o700 })
+    await chmod(dataDirectory(), 0o700)
+    await applyMigrations()
+
+    const token = await loadOrCreateToken()
+    const database = openDatabase()
+    const events = new EventBus()
+
+    const reviews = createReviewService(database, events)
+
+    const router = createAppRouter({
+        events,
+        reviews,
+        marks: createMarkService(database, events),
+        settings: createSettingsService(database, events),
+        buildId: async () => (await readWebBuild())?.script ?? "unbuilt",
+        answerChallenge: (challenge) => challengeAnswer(token, challenge),
+    })
+
+    const port = serverPort()
+    const server = createAppServer({ router, token, port })
+    const pidFile = join(dataDirectory(), "server.pid")
+
+    // A port that another program holds may be one waiting for what is sent to Chapters. The server stops rather
+    // than run without it, which shows the failure, and systemd tries again.
+    const stopOnError = (address: string) => (error: Error) => {
+        console.error(`Chapters could not listen on ${address}:`, error)
+        process.exit(1)
+    }
+    server.on("error", stopOnError(`127.0.0.1:${port}`))
+    server.listen(port, "127.0.0.1", () => {
+        void writeFile(pidFile, `${process.pid}\n`)
+        console.log(`Chapters is listening on http://127.0.0.1:${port}`)
+    })
+
+    // A browser tries the IPv6 loopback first for a name like chapters.localhost, so the server holds the port
+    // there too: another user who took it would be sent the sign-in links. Without IPv6 there is nothing to take.
+    const ipv6Server = createAppServer({ router, token, port })
+    ipv6Server.on("error", (error: NodeJS.ErrnoException) => {
+        if (error.code !== "EADDRNOTAVAIL" && error.code !== "EAFNOSUPPORT") {
+            stopOnError(`[::1]:${port}`)(error)
+        }
+    })
+    ipv6Server.listen(port, "::1")
+
+    const shutDown = (): void => {
+        void rm(pidFile, { force: true }).finally(() => process.exit(0))
+    }
+    process.on("SIGINT", shutDown)
+    process.on("SIGTERM", shutDown)
+}
+
+main().catch((error) => {
+    console.error(error)
+    process.exit(1)
+})

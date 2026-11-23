@@ -1,0 +1,143 @@
+import { tracked } from "@trpc/server"
+import { z } from "zod"
+
+import type { ServerEvent } from "../shared/events"
+import { changeSelectionSchema, fileMarkSchema, settingsPatchSchema, viewStateSchema } from "../shared/review.schema"
+
+import type { EventBus } from "./events"
+import type { MarkService } from "./marks"
+import type { ReviewService } from "./reviews"
+import type { SettingsService } from "./settings"
+import { protectedProcedure, publicProcedure, router } from "./trpc"
+
+export type Services = {
+    events: EventBus
+    reviews: ReviewService
+    marks: MarkService
+    settings: SettingsService
+    /** Identifies the built page bundle, so a page can tell that it is older than the one on disk. */
+    buildId: () => Promise<string>
+    /** Answers the command line's challenge with the token (see `challengeAnswer`). */
+    answerChallenge: (challenge: string) => string
+}
+
+const reviewInput = z.object({ reviewId: z.string() })
+
+export function createAppRouter(services: Services) {
+    const { events, reviews, marks, settings } = services
+
+    return router({
+        /**
+         * Unprotected, so the command line can tell whether the server is up before it sends the token. Given a
+         * challenge, the server shows it holds the token by its answer.
+         */
+        health: publicProcedure
+            .input(z.object({ challenge: z.string().max(100) }).optional())
+            .query(async ({ input }) => ({
+                bootId: events.bootId,
+                buildId: await services.buildId(),
+                answer: input ? services.answerChallenge(input.challenge) : null,
+            })),
+
+        /**
+         * The event stream. A page keeps one open for as long as it is on screen and refetches whatever an event
+         * names. On reconnect it sends the last id it saw and is caught up, or told to refetch everything.
+         */
+        events: protectedProcedure
+            .input(z.object({ lastEventId: z.string().nullish() }).optional())
+            .subscription(async function* (options) {
+                // Listen first, so nothing published while the missed events are replayed is lost.
+                const live = events.listen(options.signal)
+                const lastEventId = options.input?.lastEventId
+
+                const buildId = await services.buildId()
+                const hello: ServerEvent = { type: "hello", bootId: events.bootId, buildId }
+                yield tracked(lastEventId ?? events.currentId(), hello)
+
+                if (lastEventId) {
+                    const missed = events.eventsSince(lastEventId)
+                    if (missed === null) {
+                        yield tracked(events.currentId(), { type: "resync" } satisfies ServerEvent)
+                    } else {
+                        for (const published of missed) {
+                            yield tracked(published.id, published.event)
+                        }
+                    }
+                }
+
+                for await (const published of live) {
+                    yield tracked(published.id, published.event)
+                }
+            }),
+
+        reviews: router({
+            list: protectedProcedure.query(() => reviews.list()),
+
+            open: protectedProcedure
+                .input(
+                    z.object({
+                        directory: z.string(),
+                        target: z.string().optional(),
+                        base: z.string().optional(),
+                        title: z.string().optional(),
+                    }),
+                )
+                .mutation(({ input }) => reviews.open(input)),
+
+            remove: protectedProcedure.input(reviewInput).mutation(({ input }) => reviews.remove(input.reviewId)),
+
+            snapshot: protectedProcedure.input(reviewInput).query(({ input }) => reviews.snapshot(input.reviewId)),
+
+            patch: protectedProcedure
+                .input(reviewInput.extend({ selection: changeSelectionSchema }))
+                .query(async ({ input }) => ({ patch: await reviews.patch(input.reviewId, input.selection) })),
+
+            fileContents: protectedProcedure
+                .input(
+                    reviewInput.extend({
+                        selection: changeSelectionSchema,
+                        path: z.string(),
+                        previousPath: z.string().nullable(),
+                    }),
+                )
+                .query(({ input }) =>
+                    reviews.fileContents(input.reviewId, input.selection, input.path, input.previousPath),
+                ),
+
+            viewState: protectedProcedure.input(reviewInput).query(({ input }) => reviews.viewState(input.reviewId)),
+
+            setViewState: protectedProcedure
+                .input(reviewInput.extend({ viewState: viewStateSchema }))
+                .mutation(({ input }) => reviews.setViewState(input.reviewId, input.viewState)),
+        }),
+
+        marks: router({
+            /** Every mark on the files this review touches, including marks of older versions of their diffs. */
+            list: protectedProcedure.input(reviewInput).query(async ({ input }) => {
+                const snapshot = await reviews.snapshot(input.reviewId)
+                if (snapshot.status !== "ready") {
+                    return []
+                }
+
+                const files = snapshot.commits.flatMap((commit) => commit.files)
+                const paths = new Set(files.map((file) => file.path))
+
+                return marks.list(await reviews.repositoryKey(input.reviewId), [...paths])
+            }),
+
+            set: protectedProcedure
+                .input(reviewInput.extend({ marks: z.array(fileMarkSchema), reviewed: z.boolean() }))
+                .mutation(async ({ input }) => {
+                    await marks.set(await reviews.repositoryKey(input.reviewId), input.marks, input.reviewed)
+                }),
+        }),
+
+        settings: router({
+            read: protectedProcedure.query(() => settings.read()),
+
+            update: protectedProcedure.input(settingsPatchSchema).mutation(({ input }) => settings.update(input)),
+        }),
+    })
+}
+
+export type AppRouter = ReturnType<typeof createAppRouter>
