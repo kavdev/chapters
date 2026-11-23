@@ -1,0 +1,81 @@
+import { execFile } from "node:child_process"
+
+/** Large enough for the patch of a commit that touches generated files. */
+const MAX_OUTPUT_BYTES = 256 * 1024 * 1024
+
+/** How long a command may run before it is stopped. The longest is a fetch of a large repository. */
+const TIMEOUT_MILLISECONDS = 10 * 60_000
+
+class CommandError extends Error {
+    constructor(
+        readonly command: string,
+        readonly args: readonly string[],
+        readonly exitCode: number | null,
+        readonly stderr: string,
+    ) {
+        super(`${command} ${args.join(" ")} failed (${exitCode ?? "no exit code"}): ${stderr.trim()}`)
+        this.name = "CommandError"
+    }
+}
+
+type RunOptions = {
+    workingDirectory: string
+    /** What the command reads on its standard input. Without it, the command finds its input empty. */
+    input?: string
+    timeoutMilliseconds?: number
+}
+
+function run(command: string, args: readonly string[], options: RunOptions): Promise<string> {
+    const timeoutMilliseconds = options.timeoutMilliseconds ?? TIMEOUT_MILLISECONDS
+
+    return new Promise((resolve, reject) => {
+        const child = execFile(
+            command,
+            [...args],
+            {
+                cwd: options.workingDirectory,
+                maxBuffer: MAX_OUTPUT_BYTES,
+                encoding: "utf8",
+                timeout: timeoutMilliseconds,
+            },
+            (error, stdout, stderr) => {
+                if (error) {
+                    const exitCode = typeof error.code === "number" ? error.code : null
+                    const reason = error.killed
+                        ? `It was stopped after ${timeoutMilliseconds / 1000} seconds.`
+                        : stderr || error.message
+                    reject(new CommandError(command, args, exitCode, reason))
+                    return
+                }
+
+                resolve(stdout)
+            },
+        )
+        // A command that reads its standard input would otherwise wait on it for good.
+        child.stdin?.end(options.input)
+    })
+}
+
+/**
+ * Runs git against a repository's shared git directory, with no checkout involved. Reviews read commits, diffs and
+ * refs this way, so they keep working after the worktree they were opened from is removed. Paths come back
+ * unquoted, whatever the user's config says.
+ */
+export function runGit(gitDirectory: string, args: readonly string[]): Promise<string> {
+    return run("git", ["--git-dir", gitDirectory, "-c", "core.quotepath=off", ...args], {
+        workingDirectory: gitDirectory,
+    })
+}
+
+/** Runs git against a repository's git directory with text on its standard input, for commands that read a list. */
+export function runGitWithInput(gitDirectory: string, args: readonly string[], input: string): Promise<string> {
+    return run("git", ["--git-dir", gitDirectory, "-c", "core.quotepath=off", ...args], {
+        workingDirectory: gitDirectory,
+        input,
+    })
+}
+
+/** Runs git inside a checkout, for the few questions that depend on one, such as which branch it is on. */
+export function runGitInCheckout(directory: string, args: readonly string[]): Promise<string> {
+    return run("git", args, { workingDirectory: directory })
+}

@@ -19,6 +19,7 @@ npx prisma generate
 
 ## How it works
 
+- **Server** (`src/server`): runs git against the repository's git directory and watches the repository's refs.
 - **Shared** (`src/shared`): the types and the review-state rules both sides use.
 
 One decision shapes the rest:
@@ -34,7 +35,7 @@ One decision shapes the rest:
 
 ```sh
 npm run typecheck
-npm test            # the rules a review depends on: review states
+npm test            # the rules a review depends on: diff keys, review states
 npm run format
 npm run db:migrate  # after changing prisma/schema.prisma
 ```
