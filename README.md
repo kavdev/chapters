@@ -17,6 +17,15 @@ npm install
 npx prisma generate
 ```
 
+## How it works
+
+- **Shared** (`src/shared`): the types and the review-state rules both sides use.
+
+One decision shapes the rest:
+
+- **Reviewed marks follow the diff, not the commit.** A mark is stored against a hash of the lines a file's diff
+  adds and removes.
+
 ## Where things are kept
 
 `~/.local/share/chapters/` (or `$XDG_DATA_HOME/chapters`, or `$CHAPTERS_DATA_DIR`) holds the database.
@@ -25,6 +34,7 @@ npx prisma generate
 
 ```sh
 npm run typecheck
+npm test            # the rules a review depends on: review states
 npm run format
 npm run db:migrate  # after changing prisma/schema.prisma
 ```

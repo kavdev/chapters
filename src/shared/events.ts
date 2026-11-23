@@ -1,0 +1,16 @@
+/**
+ * What the server tells open pages. An event names what changed; the page then refetches that slice. Events carry
+ * no data of their own, so a missed or repeated event can never leave the page with wrong content.
+ */
+export type ServerEvent =
+    /** First event on every connection. A page built from an older bundle than `buildId` reloads itself. */
+    | { type: "hello"; bootId: string; buildId: string }
+    /** The page fell too far behind to replay what it missed, so it refetches everything. */
+    | { type: "resync" }
+    /** A review's commits changed: a commit, an amend, a rebase, a fetch. */
+    | { type: "reviewChanged"; reviewId: string }
+    /** The list of reviews changed. */
+    | { type: "reviewsChanged" }
+    /** Reviewed marks changed in a repository, from this page or another window. */
+    | { type: "marksChanged"; repositoryKey: string }
+    | { type: "settingsChanged" }
