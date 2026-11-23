@@ -93,7 +93,7 @@ export function numbersByTeam(identifiers: readonly string[]): Map<string, numbe
  * ticket. `fields` must include `identifier`. An id Linear gives no ticket for is left out: the key can't see
  * it, there is none, or the ticket has moved to another team and answers to this id only when asked for alone.
  */
-async function readTicketsOfIds<Node extends { identifier: string }>(
+export async function readTicketsOfIds<Node extends { identifier: string }>(
     key: string,
     identifiers: readonly string[],
     fields: string,

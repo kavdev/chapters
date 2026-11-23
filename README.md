@@ -184,6 +184,14 @@ the page is open.
 - Moving a ticket to "Ready to Merge" is offered twice: when the last file of the chapters that name it is marked
   as reviewed, and in the Approve dialog, where each ticket of the pull request is ticked to begin with.
 
+### The project
+
+`L`, the "Project" button in the rail, or the Project line in a pull request's overview opens the Linear project
+the review's tickets are in, as a reviewer follows one: milestone by milestone, with the tickets that wait on a
+review in front and those past it folded away. Each ticket shows its pull request and how far your review of it
+is. A ticket opens in Linear. Its pull request opens in Chapters, which opens the review if there was none yet
+(Ctrl+click goes to GitHub), so a project's pull requests can be walked from here one by one.
+
 The two states are found by those names in the ticket's own team. A team without them shows its tickets' status
 and offers no moves.
 

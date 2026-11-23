@@ -1,4 +1,6 @@
 import { createHash, randomBytes } from "node:crypto"
+import { existsSync } from "node:fs"
+import { dirname } from "node:path"
 
 import { TRPCError } from "@trpc/server"
 
@@ -399,8 +401,30 @@ export function createReviewService(database: Database, events: EventBus) {
             await database.review.update({ where: { id: reviewId }, data: { viewState: JSON.stringify(viewState) } })
         },
 
+        /**
+         * A directory inside the review's repository to run commands in: the checkout it was opened from, or the
+         * repository's main checkout when that one is gone, as a worktree is once its branch has landed.
+         */
+        async directoryOf(reviewId: string): Promise<string> {
+            const review = await requireReview(reviewId)
+
+            return existsSync(review.repositoryPath) ? review.repositoryPath : dirname(review.repositoryKey)
+        },
+
         async repositoryKey(reviewId: string): Promise<string> {
             return (await requireReview(reviewId)).repositoryKey
+        },
+
+        /**
+         * The repository on GitHub as `owner/name`, from the address of its `origin` remote. Null when it has no
+         * such remote or the remote is not on GitHub.
+         */
+        async githubRepository(reviewId: string): Promise<string | null> {
+            const review = await requireReview(reviewId)
+            const address = await runGit(review.repositoryKey, ["remote", "get-url", "origin"]).catch(() => "")
+            const match = /github\.com[:/]([^/\s]+)\/([^/\s]+?)(?:\.git)?\s*$/.exec(address)
+
+            return match ? `${match[1]}/${match[2]}` : null
         },
     }
 }

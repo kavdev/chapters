@@ -392,6 +392,39 @@
     color: var(--muted);
 }
 
+.projects {
+    display: grid;
+    gap: 4px;
+}
+
+/* A project of the pull request's tickets, with their milestone. The whole line opens the project's view. */
+.project {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 8px;
+    margin: -2px -7px;
+    padding: 2px 7px;
+    border-radius: var(--radius);
+}
+
+.project:hover {
+    background: var(--hover);
+}
+
+.projectName {
+    font-weight: 600;
+}
+
+.projectMilestone,
+.projectCounts {
+    color: var(--muted);
+}
+
+.projectCounts {
+    font-size: 12px;
+}
+
 .checkList {
     position: relative;
     display: inline-block;

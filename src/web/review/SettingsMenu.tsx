@@ -45,6 +45,7 @@ const SHORTCUTS: [keys: string, action: string][] = [
     ["/", "Search the code at this commit"],
     ["Shift E", "Open the commit in VS Code"],
     ["Ctrl ↵", "In Write guides: start"],
+    ["L", "The tickets' Linear project"],
     ["G", "Write guides"],
     ["O", "Pull request overview, and back (A in it: approve)"],
     ["?", "This list"],

@@ -5,12 +5,14 @@ import {
     type PullRequestOverview,
     type PullRequestReview,
 } from "../../../shared/pullRequest"
+import type { ReviewProjects } from "../../../shared/project"
 import type { Progress } from "../../../shared/reviewState"
 import type { ReviewTicket } from "../../../shared/ticket"
 import { StateIcon } from "../StateIcon"
 
 import { CheckList } from "./CheckList"
 import { CheckStateIcon } from "./CheckStateIcon"
+import { ProjectRow } from "./ProjectRow"
 import styles from "./PullRequestPage.module.css"
 import { describeReviewDecision } from "./pullRequestText"
 import { ReadinessRow } from "./ReadinessRow"
@@ -56,6 +58,8 @@ export function Readiness(props: {
     overview: PullRequestOverview
     progress: Progress
     tickets: readonly ReviewTicket[]
+    projects: ReviewProjects | undefined
+    onShowProject: (() => void) | undefined
     isCheckListOpen: boolean
     onSetCheckListOpen: (isOpen: boolean) => void
 }) {
@@ -86,6 +90,9 @@ export function Readiness(props: {
             </ReadinessRow>
             {overview.state === "open" && <BaseRow overview={overview} />}
             {props.tickets.length > 0 && <TicketsRow tickets={props.tickets} />}
+            {props.projects && props.onShowProject && props.projects.projects.length > 0 && (
+                <ProjectRow projects={props.projects} onShowProject={props.onShowProject} />
+            )}
         </dl>
     )
 }

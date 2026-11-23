@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query"
+import { useMutation, useQuery } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
 
 import { trpc } from "./api"
@@ -9,8 +9,39 @@ import { ReviewPicker } from "./ReviewPicker"
 import { runtime } from "./runtime"
 import { useServerEvents } from "./useServerEvents"
 
+/** A link that asks for a pull request's review to be opened: `#open=<number>&from=<a review of the repository>`. */
+function readOpenRequest(): { number: number; fromReviewId: string } | null {
+    const fragment = new URLSearchParams(window.location.hash.slice(1))
+    const number = Number(fragment.get("open"))
+    const fromReviewId = fragment.get("from")
+
+    return Number.isInteger(number) && number > 0 && fromReviewId ? { number, fromReviewId } : null
+}
+
+/**
+ * Opens the review of a pull request that is named only by its number, then shows it. The project view links to
+ * pull requests this way, since most of them have no review yet and opening one takes a fetch from GitHub.
+ */
+function PullRequestOpener(props: { number: number; fromReviewId: string }) {
+    const { mutate, error } = useMutation(
+        trpc.reviews.openPullRequest.mutationOptions({
+            // The address becomes the review's own, so a reload or a copied link leads to the review itself.
+            onSuccess: (review) => window.location.replace(`#review=${review.id}`),
+        }),
+    )
+    const { fromReviewId, number } = props
+    useEffect(() => mutate({ reviewId: fromReviewId, number }), [mutate, fromReviewId, number])
+
+    return (
+        <MessagePage title={`Opening pull request #${props.number}`}>
+            <p>{error ? `It could not be opened. ${error.message}` : "Fetching it from GitHub…"}</p>
+        </MessagePage>
+    )
+}
+
 export function App() {
     const [reviewId, setReviewId] = useState(runtime.reviewId)
+    const [openRequest, setOpenRequest] = useState(readOpenRequest)
     // True once a link inside the page has led from one review to another.
     const [hasFollowedLink, setHasFollowedLink] = useState(false)
 
@@ -28,6 +59,7 @@ export function App() {
     useEffect(() => {
         function followUrl(): void {
             const linked = new URLSearchParams(window.location.hash.slice(1)).get("review")
+            setOpenRequest(readOpenRequest())
             if (linked) {
                 setReviewId(linked)
                 setHasFollowedLink(true)
@@ -71,7 +103,9 @@ export function App() {
                 </div>
             )}
 
-            {reviewId ? (
+            {openRequest ? (
+                <PullRequestOpener {...openRequest} />
+            ) : reviewId ? (
                 <ReviewScreen key={reviewId} reviewId={reviewId} wasLinkedTo={hasFollowedLink} />
             ) : (
                 <ReviewPicker />

@@ -11,6 +11,7 @@ import { createGuideService } from "./guides"
 import { createAppServer, readWebBuild } from "./http"
 import { createMarkService } from "./marks"
 import { dataDirectory, serverPort, tokenFile } from "./paths"
+import { createProjectService } from "./projects"
 import { createReviewService } from "./reviews"
 import { createAppRouter } from "./router"
 import { createSettingsService } from "./settings"
@@ -58,11 +59,15 @@ async function main(): Promise<void> {
 
     const reviews = createReviewService(database, events)
 
+    const tickets = createTicketService(reviews, events)
+    const marks = createMarkService(database, events)
+
     const router = createAppRouter({
         events,
         reviews,
-        tickets: createTicketService(reviews, events),
-        marks: createMarkService(database, events),
+        tickets,
+        projects: createProjectService(database, reviews, tickets, marks),
+        marks,
         guides,
         settings: createSettingsService(database, events),
         actions: createActionService(database, events),

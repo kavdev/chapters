@@ -17,6 +17,7 @@ import type { ActionService } from "./actions"
 import type { EventBus } from "./events"
 import type { GuideService } from "./guides"
 import type { MarkService } from "./marks"
+import type { ProjectService } from "./projects"
 import type { ReviewService } from "./reviews"
 import type { SettingsService } from "./settings"
 import type { TicketService } from "./tickets"
@@ -29,6 +30,7 @@ export type Services = {
     guides: GuideService
     settings: SettingsService
     tickets: TicketService
+    projects: ProjectService
     actions: ActionService
     /** Identifies the built page bundle, so a page can tell that it is older than the one on disk. */
     buildId: () => Promise<string>
@@ -41,7 +43,7 @@ const reviewInput = z.object({ reviewId: z.string() })
 const commitInput = reviewInput.extend({ sha: z.string().regex(/^[0-9a-f]{7,64}$/) })
 
 export function createAppRouter(services: Services) {
-    const { events, reviews, marks, guides, settings, tickets, actions } = services
+    const { events, reviews, marks, guides, settings, tickets, projects, actions } = services
 
     return router({
         /**
@@ -100,6 +102,19 @@ export function createAppRouter(services: Services) {
                     }),
                 )
                 .mutation(({ input }) => reviews.open(input)),
+
+            /**
+             * Opens the review of another pull request of the same repository, as the project view does for a
+             * ticket's pull request. It is the same as `chapters open <number>` run in the repository.
+             */
+            openPullRequest: protectedProcedure
+                .input(reviewInput.extend({ number: z.number().int().positive() }))
+                .mutation(async ({ input }) =>
+                    reviews.open({
+                        directory: await reviews.directoryOf(input.reviewId),
+                        target: String(input.number),
+                    }),
+                ),
 
             remove: protectedProcedure.input(reviewInput).mutation(({ input }) => reviews.remove(input.reviewId)),
 
@@ -160,6 +175,11 @@ export function createAppRouter(services: Services) {
                 .mutation(({ input }) => reviews.approvePullRequest(input.reviewId)),
         }),
 
+        projects: router({
+            /** The Linear projects the review's tickets belong to, with every ticket of each. */
+            forReview: protectedProcedure.input(reviewInput).query(({ input }) => projects.forReview(input.reviewId)),
+        }),
+
         tickets: router({
             /** The Linear tickets the review's commits and its pull request name, with where each stands. */
             list: protectedProcedure.input(reviewInput).query(({ input }) => tickets.list(input.reviewId)),
@@ -169,7 +189,13 @@ export function createAppRouter(services: Services) {
                 .input(
                     z.object({ identifier: z.string().regex(/^[A-Z][A-Z0-9]{1,9}-\d{1,6}$/), move: ticketMoveSchema }),
                 )
-                .mutation(({ input }) => tickets.move(input.identifier, input.move)),
+                .mutation(async ({ input }) => {
+                    const ticket = await tickets.move(input.identifier, input.move)
+                    // The project's list holds this ticket too, in the state it had.
+                    projects.forget()
+
+                    return ticket
+                }),
         }),
 
         marks: router({

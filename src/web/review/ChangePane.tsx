@@ -46,6 +46,8 @@ type ChangePaneProps = {
     guideState: GuideState | undefined
     /** The Linear tickets the pinned commit's message names. */
     tickets: readonly Ticket[]
+    /** Opens the view of the tickets' Linear project. Missing when the review's tickets are in no project. */
+    onShowProject: (() => void) | undefined
     stateOfFile: (file: FileChange) => FileReviewState
     /** The commit a changed file was in when it was last marked as reviewed, or null. */
     reviewedShaOf: (file: FileChange) => string | null
@@ -255,6 +257,7 @@ export function ChangePane(props: ChangePaneProps) {
         "/": () => setIsSearchOpen(true),
         g: props.onAskForGuide,
         o: () => props.onOpenOverview?.(),
+        l: () => props.onShowProject?.(),
         n: () => setIsGoToOpen(true),
         ...chapterKeys,
     })

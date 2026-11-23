@@ -116,6 +116,16 @@ export type WorkflowState = { id: string; name: string; type: string; position: 
 /** The kinds of state in the order a ticket passes through them. A cancelled ticket is in none of them. */
 const STATE_TYPES_IN_ORDER = ["triage", "backlog", "unstarted", "started", "completed"]
 
+/**
+ * Where a state stands in a workflow, as two numbers to sort by: its kind, then its place among that kind. A
+ * cancelled state comes after all others.
+ */
+export function rankOfState(state: Pick<WorkflowState, "type" | "position">): [number, number] {
+    const kind = STATE_TYPES_IN_ORDER.indexOf(state.type)
+
+    return [kind === -1 ? STATE_TYPES_IN_ORDER.length : kind, state.position]
+}
+
 /** Where a ticket in `state` is, seen from the review. See `ticketStageSchema`. */
 export function stageOf(state: WorkflowState, teamStates: readonly WorkflowState[]): TicketStage {
     const typeRank = STATE_TYPES_IN_ORDER.indexOf(state.type)

@@ -16,7 +16,7 @@ export type TicketMove = z.infer<typeof ticketMoveSchema>
  * - `closed`: cancelled or a duplicate.
  * - `unknown`: the team has no "In Review" state, so there is nothing to compare with.
  */
-const ticketStageSchema = z.enum(["beforeReview", "inReview", "afterReview", "closed", "unknown"])
+export const ticketStageSchema = z.enum(["beforeReview", "inReview", "afterReview", "closed", "unknown"])
 export type TicketStage = z.infer<typeof ticketStageSchema>
 
 const ticketSchema = z.object({

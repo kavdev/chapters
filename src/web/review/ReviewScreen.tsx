@@ -34,6 +34,7 @@ import {
     toRememberedSelection,
     type PinnedCommit,
 } from "./pinnedCommit"
+import { ProjectDialog } from "./project/ProjectDialog"
 import { PullRequestPage } from "./pullRequest/PullRequestPage"
 import { ReadyToMergeDialog } from "./tickets/ReadyToMergeDialog"
 import { ticketsCompletedBy, ticketsOfCommit } from "./tickets/tickets"
@@ -190,6 +191,17 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
     const tickets = ticketsQuery.data?.tickets ?? NO_TICKETS
     const pinnedTickets = useMemo(() => ticketsOfCommit(pinned.commit, tickets), [pinned, tickets])
 
+    // The Linear projects the review's tickets are in. They change slowly; the dialog asks afresh when it opens.
+    const projectsQuery = useQuery(
+        trpc.projects.forReview.queryOptions({ reviewId }, { staleTime: 60_000, refetchInterval: 120_000 }),
+    )
+    const projects = projectsQuery.data
+    const hasProject = (projects?.projects.length ?? 0) > 0
+    const [isProjectOpen, setIsProjectOpen] = useState(false)
+    const openProject = (): void => {
+        setIsProjectOpen(true)
+        void queryClient.invalidateQueries(trpc.projects.forReview.queryFilter({ reviewId }))
+    }
     /**
      * Tickets whose chapters were just reviewed to the last file, waiting to be offered a move to "Ready to
      * Merge". They are offered one at a time.
@@ -407,6 +419,7 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
                     groupByTicket={settings.groupByTicket}
                     expansion={railExpansion}
                     tickets={tickets}
+                    onShowProject={hasProject ? openProject : undefined}
                     pullRequest={isPullRequest ? { overview: pullRequest, error: pullRequestError } : null}
                     isOverviewOpen={isOverviewOpen}
                     onOpenOverview={() => setIsOverviewOpen(true)}
@@ -459,8 +472,10 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
                     title={snapshot.review.title}
                     progress={reviewProgress(markIndex, snapshot)}
                     tickets={tickets}
+                    projects={projects}
                     onToggleAllRailFiles={toggleAllRailFiles}
                     onAskForGuides={askForAllGuides}
+                    onShowProject={hasProject ? openProject : undefined}
                     settings={settings}
                     commitNumber={pinned.position + 1}
                     onClose={() => closeOverview(currentPath)}
@@ -483,6 +498,7 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
                     groups={groups}
                     guideState={pinnedGuide}
                     tickets={pinnedTickets}
+                    onShowProject={hasProject ? openProject : undefined}
                     currentPath={currentPath}
                     onSetCurrentPath={setCurrentPath}
                     onOpenOverview={isPullRequest ? () => setIsOverviewOpen(true) : undefined}
@@ -516,6 +532,15 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
                     key={offeredTicket.identifier}
                     ticket={offeredTicket}
                     onClose={() => setCompletedTickets((current) => current.slice(1))}
+                />
+            )}
+
+            {isProjectOpen && (
+                <ProjectDialog
+                    reviewId={reviewId}
+                    projects={projects}
+                    error={projectsQuery.error?.message ?? null}
+                    onClose={() => setIsProjectOpen(false)}
                 />
             )}
 

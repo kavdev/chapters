@@ -41,6 +41,8 @@ type CommitRailProps = {
     expansion: Record<string, boolean>
     /** The Linear tickets the review's commits name, with where each stands. */
     tickets: readonly Ticket[]
+    /** Opens the view of the tickets' Linear project. Missing when the review's tickets are in no project. */
+    onShowProject: (() => void) | undefined
     /** The review's pull request as GitHub has it, or why it could not be read. Null for a review of local refs. */
     pullRequest: { overview: PullRequestOverview | undefined; error: string | null } | null
     /** Whether the pull request overview is on screen in place of a commit. */
@@ -203,6 +205,11 @@ export function CommitRail(props: CommitRailProps) {
                         <SparkIcon />
                         {hasEveryGuide ? "Rewrite guides" : "Write guides"} <kbd>G</kbd>
                     </button>
+                    {props.onShowProject && (
+                        <button type="button" onClick={props.onShowProject}>
+                            Project <kbd>L</kbd>
+                        </button>
+                    )}
                 </div>
             </header>
 
