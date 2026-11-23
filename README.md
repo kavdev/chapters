@@ -17,7 +17,8 @@ the branch changes.
 ```sh
 npm install
 npm run build
-npm link  # puts the `chapters` command on your PATH
+npm link                  # puts the `chapters` command on your PATH
+chapters service install  # keeps the server running (systemd user service)
 ```
 
 ## Use
@@ -37,7 +38,7 @@ chapters open main --root  # a default branch itself, from its first commit
   good.
 
 `chapters start`, `restart`, `stop` and `status` manage the server, and `chapters serve` runs it in the terminal
-instead.
+instead of as a service.
 
 ## How it works
 

@@ -15,6 +15,14 @@ import {
     readToken,
     serverState,
 } from "./server"
+import {
+    installService,
+    isServiceInstalled,
+    restartService,
+    serviceUnitFile,
+    stopService,
+    uninstallService,
+} from "./service"
 
 const USAGE = `Usage:
   chapters open [target] [--base <ref> | --root] [--title <text>]
@@ -27,6 +35,9 @@ const USAGE = `Usage:
   chapters stop      Stop the background server.
   chapters status    Say whether the server is running.
   chapters serve     Run the server in this terminal instead.
+  chapters service install | uninstall
+      Keep the server running as a systemd user service, so it outlives the terminal or agent thread that
+      started it and comes back after a crash or a reboot.
 `
 
 async function open(args: string[]): Promise<void> {
@@ -63,26 +74,53 @@ async function open(args: string[]): Promise<void> {
 }
 
 async function status(): Promise<void> {
+    const managedBy = isServiceInstalled() ? "as a systemd user service" : "as a background process"
+
     const state = await serverState()
     if (state === "running") {
-        console.log(`Chapters is running at ${linkUrl} (pid ${(await readServerPid()) ?? "unknown"}).`)
+        console.log(`Chapters is running at ${linkUrl} ${managedBy} (pid ${(await readServerPid()) ?? "unknown"}).`)
     } else if (state === "other") {
         console.log(OTHER_PROGRAM_MESSAGE)
+    } else if (isServiceInstalled()) {
+        console.log("Chapters is not running. Start it with: chapters start (logs: journalctl --user -u chapters)")
     } else {
         console.log(`Chapters is not running. Its log is at ${serverLogFile()}.`)
     }
 }
 
 async function restart(): Promise<void> {
-    await stop()
-    // Give the old process a moment to release the port.
-    await new Promise((resolve) => setTimeout(resolve, 500))
+    if (isServiceInstalled()) {
+        await restartService()
+    } else {
+        await stop()
+        // Give the old process a moment to release the port.
+        await new Promise((resolve) => setTimeout(resolve, 500))
+    }
 
     await ensureServerRunning()
     console.log(`Chapters is running at ${linkUrl}.`)
 }
 
+async function service(action: string | undefined): Promise<void> {
+    if (action === "install") {
+        await installService()
+        await ensureServerRunning()
+        console.log(`Installed ${serviceUnitFile} and started the server at ${linkUrl}.`)
+    } else if (action === "uninstall") {
+        await uninstallService()
+        console.log("Removed the service. The server is stopped.")
+    } else {
+        console.log(isServiceInstalled() ? `Installed: ${serviceUnitFile}` : "The service is not installed.")
+    }
+}
+
 async function stop(): Promise<void> {
+    if (isServiceInstalled()) {
+        await stopService()
+        console.log("Stopped the Chapters service.")
+        return
+    }
+
     // The process the server wrote down is stopped while anything answers, since a server from before an update
     // can't answer the challenge.
     const pid = await readServerPid()
@@ -113,6 +151,8 @@ async function main(): Promise<void> {
             return status()
         case "stop":
             return stop()
+        case "service":
+            return service(args[0])
         default:
             console.log(USAGE)
             process.exitCode = command === undefined || command === "help" || command === "--help" ? 0 : 1

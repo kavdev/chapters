@@ -11,6 +11,8 @@ import { challengeAnswer } from "../server/browserAccess"
 import { dataDirectory, LINK_HOST, projectRoot, serverLogFile, serverPort, tokenFile } from "../server/paths"
 import type { AppRouter } from "../server/router"
 
+import { isServiceInstalled, startService } from "./service"
+
 /** Where the command line reaches the server. */
 export const serverUrl = `http://127.0.0.1:${serverPort()}`
 
@@ -51,9 +53,9 @@ export async function isServerRunning(): Promise<boolean> {
 export const OTHER_PROGRAM_MESSAGE = `Another program answers at ${serverUrl}, and it couldn't show it is your Chapters server, so nothing was sent to it. A Chapters server from before an update can't either: restart it with chapters restart.`
 
 /**
- * Starts the server if it isn't running and waits until it answers. It is started as a detached child of this
- * command, which lasts only as long as whatever ran the command lets its children live: an agent thread or a
- * terminal closing can take the server with it.
+ * Starts the server if it isn't running and waits until it answers. With the service installed, systemd starts
+ * it. Without, it is started as a detached child of this command, which lasts only as long as whatever ran the
+ * command lets its children live: an agent thread or a terminal closing can take the server with it.
  */
 export async function ensureServerRunning(): Promise<void> {
     const state = await serverState()
@@ -64,15 +66,19 @@ export async function ensureServerRunning(): Promise<void> {
         throw new Error(OTHER_PROGRAM_MESSAGE)
     }
 
-    await mkdir(dataDirectory(), { recursive: true, mode: 0o700 })
-    const log = openSync(serverLogFile(), "a")
-    const tsxCli = createRequire(import.meta.url).resolve("tsx/cli")
-    const child = spawn(process.execPath, [tsxCli, join(projectRoot, "src", "server", "main.ts")], {
-        cwd: projectRoot,
-        detached: true,
-        stdio: ["ignore", log, log],
-    })
-    child.unref()
+    if (isServiceInstalled()) {
+        await startService()
+    } else {
+        await mkdir(dataDirectory(), { recursive: true, mode: 0o700 })
+        const log = openSync(serverLogFile(), "a")
+        const tsxCli = createRequire(import.meta.url).resolve("tsx/cli")
+        const child = spawn(process.execPath, [tsxCli, join(projectRoot, "src", "server", "main.ts")], {
+            cwd: projectRoot,
+            detached: true,
+            stdio: ["ignore", log, log],
+        })
+        child.unref()
+    }
 
     const deadline = Date.now() + START_TIMEOUT_MILLISECONDS
     while (Date.now() < deadline) {
@@ -82,7 +88,8 @@ export async function ensureServerRunning(): Promise<void> {
         await new Promise((resolve) => setTimeout(resolve, 250))
     }
 
-    throw new Error(`The Chapters server did not start. See ${serverLogFile()}.`)
+    const whereToLook = isServiceInstalled() ? "journalctl --user -u chapters" : serverLogFile()
+    throw new Error(`The Chapters server did not start. See ${whereToLook}.`)
 }
 
 export async function readToken(): Promise<string> {

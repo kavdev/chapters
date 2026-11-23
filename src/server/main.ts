@@ -31,7 +31,8 @@ async function loadOrCreateToken(): Promise<string> {
 
 /**
  * The server holds every open review at once, so a failure in one request must not end it for all of them. What
- * nothing caught is written to the log, and the server carries on.
+ * nothing caught is written to the log, and the server carries on. It runs under systemd, which would start it
+ * again, but every open page loses its connection for the seconds that takes.
  */
 process.on("uncaughtException", (error) => console.error("An error that nothing caught:", error))
 process.on("unhandledRejection", (reason) => console.error("A failure that nothing caught:", reason))
