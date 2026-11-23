@@ -1,0 +1,39 @@
+.workspace {
+    /* The rail's width: a share of the window, until its edge is dragged, which sets this in pixels. */
+    --rail-width: clamp(220px, 26%, 340px);
+
+    position: relative;
+    display: grid;
+    grid-template-columns: var(--rail-width) minmax(0, 1fr);
+    flex: 1;
+    min-height: 0;
+}
+
+.withoutRail {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+/* Without the rail the pane floats in from the window's left edge too. */
+.withoutRail > main {
+    margin-left: var(--pane-inset);
+}
+
+/*
+ * The rail's right edge, which can be dragged. It is a strip a few pixels wide laid over the line between the
+ * rail and the pane, and shows itself when pointed at or dragged.
+ */
+.resizer {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(var(--rail-width) - 3px);
+    z-index: 5;
+    width: 6px;
+    cursor: col-resize;
+    touch-action: none;
+}
+
+.resizer:hover,
+.dragging {
+    background: color-mix(in srgb, var(--accent) 35%, transparent);
+}

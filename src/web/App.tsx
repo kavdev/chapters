@@ -3,11 +3,10 @@ import { useEffect, useState } from "react"
 
 import { trpc } from "./api"
 import styles from "./App.module.css"
-import { shortRef } from "./format"
 import { MessagePage } from "./MessagePage"
+import { ReviewScreen } from "./review/ReviewScreen"
 import { ReviewPicker } from "./ReviewPicker"
 import { runtime } from "./runtime"
-import { LoadingArea } from "./Skeleton"
 import { useServerEvents } from "./useServerEvents"
 
 export function App() {
@@ -69,40 +68,7 @@ export function App() {
                 </div>
             )}
 
-            {reviewId ? <ReviewPage reviewId={reviewId} /> : <ReviewPicker />}
+            {reviewId ? <ReviewScreen key={reviewId} reviewId={reviewId} /> : <ReviewPicker />}
         </div>
-    )
-}
-
-/** What a review's address shows: the review by its title, with what it compares. */
-function ReviewPage(props: { reviewId: string }) {
-    const reviewsQuery = useQuery(trpc.reviews.list.queryOptions())
-
-    if (reviewsQuery.error) {
-        return (
-            <MessagePage title="This review could not be loaded">
-                <p>{reviewsQuery.error.message}</p>
-            </MessagePage>
-        )
-    }
-    if (!reviewsQuery.data) {
-        return <LoadingArea>Loading the review…</LoadingArea>
-    }
-
-    const review = reviewsQuery.data.find((candidate) => candidate.id === props.reviewId)
-    if (!review) {
-        return (
-            <MessagePage title="This review is not here">
-                <p>It may have been removed.</p>
-            </MessagePage>
-        )
-    }
-
-    return (
-        <MessagePage title={review.title}>
-            <p>
-                {shortRef(review.baseRef)} ← {shortRef(review.headRef)} · {review.repositoryPath}
-            </p>
-        </MessagePage>
     )
 }

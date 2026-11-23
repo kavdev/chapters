@@ -40,6 +40,37 @@ chapters open main --root  # a default branch itself, from its first commit
 `chapters start`, `restart`, `stop` and `status` manage the server, and `chapters serve` runs it in the terminal
 instead of as a service.
 
+## Reading a review
+
+- **Reviewed marks** belong to what a file's diff adds and removes, not to the commit's SHA. After a rebase, or a
+  fixup folded into a commit, files whose diff is unchanged are still reviewed. A file whose diff changed is
+  flagged.
+
+In the rail, opening a chapter shows its files, and they stay shown until hidden. The rail's right edge can be dragged
+to make it wider (double-click sets it back). The chapter list is one stop for `Tab`:
+once the keyboard is in it, `↓` and `↑` move over its rows and files, `→` shows a chapter's files and `←` hides
+them.
+
+### Keys
+
+| Key                   | Does                                             |
+| --------------------- | ------------------------------------------------ |
+| `J` / `K`             | Next / previous commit                           |
+| `Shift+J` / `Shift+K` | Next / previous commit with files left to review |
+| `1` to `9`            | Go to that chapter                               |
+| `N`                   | Go to a chapter by number                        |
+| `↓` / `↑`             | Next / previous file                             |
+| `Space`               | Fold or unfold the file                          |
+| `F`                   | Fold or unfold every file                        |
+| `U`                   | Split or unified diff                            |
+| `R`                   | Mark the file reviewed                           |
+| `C`                   | Show or hide this chapter's files in the rail    |
+| `Shift+C`             | Show or hide every chapter's files               |
+| `[`                   | Show or hide the rail                            |
+| `?`                   | The display settings, with this list of keys     |
+
+A key is told from its capital by `Shift` alone, so the keys work the same with Caps Lock on.
+
 ## How it works
 
 - **Server** (`src/server`): a local Node process on `127.0.0.1:4517` and `[::1]:4517`, linked to as

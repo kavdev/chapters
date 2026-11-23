@@ -1,0 +1,110 @@
+.container {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* Two or three choices in one control: the chosen one is a raised tile inside it. */
+.segmented {
+    display: flex;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--control);
+}
+
+.segmented button {
+    height: calc(var(--control-height) - 6px);
+    padding: 0 10px;
+    border-radius: var(--radius-sm);
+    color: var(--muted);
+    font-weight: var(--weight-medium);
+}
+
+.segmented button:hover {
+    color: var(--text);
+}
+
+.segmented .selected,
+.segmented .selected:hover {
+    background: var(--selected);
+    color: var(--text-strong);
+    box-shadow: var(--shadow-low);
+}
+
+.trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--control-height);
+    height: var(--control-height);
+    border-radius: var(--radius);
+    color: var(--muted);
+}
+
+.trigger:hover,
+.trigger[aria-expanded="true"] {
+    background: var(--hover);
+    color: var(--text);
+}
+
+.menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 10;
+    /* Wide enough that most actions in the list of keys take one line. */
+    width: 330px;
+    padding: 6px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--overlay);
+    box-shadow: var(--shadow-high);
+}
+
+.option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 6px 8px;
+    border-radius: var(--radius);
+    cursor: pointer;
+}
+
+.option:hover {
+    background: var(--menu-hover);
+}
+
+.option input {
+    margin: 0;
+    accent-color: var(--accent);
+}
+
+.shortcuts {
+    margin: 6px 0 0;
+    padding: 8px 8px 2px;
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 12px;
+    /* The list is long. It scrolls inside the menu, so the menu never runs out of the window. */
+    max-height: min(52vh, 460px);
+    overflow-y: auto;
+}
+
+.shortcuts div {
+    display: flex;
+    gap: 10px;
+    padding: 2px 0;
+}
+
+.shortcuts dt {
+    flex: none;
+    width: 92px;
+}
+
+.shortcuts dd {
+    margin: 0;
+}

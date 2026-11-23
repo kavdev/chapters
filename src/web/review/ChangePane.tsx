@@ -1,6 +1,6 @@
 import { parsePatchFiles, type FileDiffMetadata } from "@pierre/diffs"
 import { useQuery } from "@tanstack/react-query"
-import { useEffect, useMemo, useRef } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 
 import type { FileChange, ReadyReviewSnapshot, Settings, SettingsPatch } from "../../shared/review"
 import type { FileReviewState } from "../../shared/reviewState"
@@ -12,7 +12,9 @@ import styles from "./ChangePane.module.css"
 import { CommitMessage } from "./CommitMessage"
 import { isGeneratedFile, isLargeDiff, isStoryFile, isTestFile } from "./fileRules"
 import { FileSection } from "./FileSection"
+import { GoToChapterDialog } from "./GoToChapterDialog"
 import { foldKey, toSelection, type PinnedCommit } from "./pinnedCommit"
+import { SettingsMenu } from "./SettingsMenu"
 import { useDiffOptions } from "./useDiffOptions"
 
 type ChangePaneProps = {
@@ -115,6 +117,7 @@ export function ChangePane(props: ChangePaneProps) {
     const setCurrentPath = props.onSetCurrentPath
     /** A file to bring into view again once the diffs above it are drawn and have pushed it down. */
     const pendingScroll = useRef<string | null>(null)
+    const [isGoToOpen, setIsGoToOpen] = useState(false)
 
     function scrollToFile(path: string, block: ScrollLogicalPosition): void {
         const selector = `[data-file-path="${CSS.escape(path)}"]`
@@ -190,6 +193,7 @@ export function ChangePane(props: ChangePaneProps) {
         c: props.onToggleRailFiles,
         C: props.onToggleAllRailFiles,
         "[": () => props.onChangeSettings({ showRail: !settings.showRail }),
+        n: () => setIsGoToOpen(true),
         ...chapterKeys,
     })
 
@@ -241,6 +245,7 @@ export function ChangePane(props: ChangePaneProps) {
                 >
                     {areAllFolded ? "Unfold all" : "Fold all"} <kbd>F</kbd>
                 </button>
+                <SettingsMenu settings={settings} onChange={props.onChangeSettings} />
             </div>
 
             {!props.isPinnedCurrent && (
@@ -307,6 +312,14 @@ export function ChangePane(props: ChangePaneProps) {
                     )}
                 </footer>
             </div>
+
+            {isGoToOpen && (
+                <GoToChapterDialog
+                    chapterCount={snapshot.commits.length}
+                    onGo={goToChapter}
+                    onClose={() => setIsGoToOpen(false)}
+                />
+            )}
         </main>
     )
 }

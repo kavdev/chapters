@@ -1,0 +1,141 @@
+import { useEffect, useRef, useState } from "react"
+
+import type { Settings, SettingsPatch } from "../../shared/review"
+
+import { SettingsIcon } from "../icons"
+import { Keys } from "../Keys"
+import { useShortcuts } from "../useShortcuts"
+
+import styles from "./SettingsMenu.module.css"
+
+type SettingsMenuProps = {
+    settings: Settings
+    onChange: (changes: SettingsPatch) => void
+}
+
+type ToggleKey = "wrapLines" | "hideReviewed" | "foldTests" | "foldStories" | "foldGenerated"
+
+const TOGGLES: { key: ToggleKey; label: string }[] = [
+    { key: "wrapLines", label: "Wrap lines" },
+    { key: "hideReviewed", label: "Hide reviewed files" },
+    { key: "foldTests", label: "Fold tests" },
+    { key: "foldStories", label: "Fold stories" },
+    { key: "foldGenerated", label: "Fold generated files" },
+]
+
+/** The page's keyboard shortcuts, listed at the foot of the menu so they can be looked up. */
+const SHORTCUTS: [keys: string, action: string][] = [
+    ["J / K", "Next / previous commit"],
+    ["Shift J / K", "Next / previous commit with files left to review"],
+    ["1 – 9", "Go to that chapter"],
+    ["N", "Go to a chapter by number"],
+    ["↓ / ↑", "Next / previous file"],
+    ["Space", "Fold or unfold the file"],
+    ["F", "Fold or unfold every file"],
+    ["U", "Split or unified diff"],
+    ["R", "Mark the file reviewed"],
+    ["C", "Show or hide this chapter's files in the list"],
+    ["Shift C", "Show or hide every chapter's files"],
+    ["[", "Show or hide the chapter list"],
+    ["?", "This list"],
+]
+
+/** The diff layout switch and the display options behind the settings button. */
+export function SettingsMenu(props: SettingsMenuProps) {
+    const { settings, onChange } = props
+    const [isOpen, setIsOpen] = useState(false)
+    const container = useRef<HTMLDivElement>(null)
+    const trigger = useRef<HTMLButtonElement>(null)
+
+    // The list of keys is the one place they can be looked up, so it has a key of its own.
+    useShortcuts({
+        "?": () => {
+            setIsOpen(true)
+            // From the button, Tab goes on into the menu.
+            trigger.current?.focus()
+        },
+    })
+
+    useEffect(() => {
+        if (!isOpen) {
+            return
+        }
+
+        function closeOnOutsidePress(event: PointerEvent): void {
+            if (!container.current?.contains(event.target as Node)) {
+                setIsOpen(false)
+            }
+        }
+        // The key that opens the menu closes it too. The page's own keys rest while a menu is open.
+        function closeOnEscape(event: KeyboardEvent): void {
+            if (event.key === "Escape" || event.key === "?") {
+                setIsOpen(false)
+            }
+        }
+
+        document.addEventListener("pointerdown", closeOnOutsidePress)
+        document.addEventListener("keydown", closeOnEscape)
+
+        return () => {
+            document.removeEventListener("pointerdown", closeOnOutsidePress)
+            document.removeEventListener("keydown", closeOnEscape)
+        }
+    }, [isOpen])
+
+    return (
+        <div className={styles.container} ref={container}>
+            <div className={styles.segmented} role="group" aria-label="Diff layout">
+                {(["split", "unified"] as const).map((diffStyle) => (
+                    <button
+                        key={diffStyle}
+                        type="button"
+                        className={settings.diffStyle === diffStyle ? styles.selected : ""}
+                        aria-pressed={settings.diffStyle === diffStyle}
+                        title={`${diffStyle === "split" ? "Old and new side by side" : "Old and new in one column"} (U)`}
+                        onClick={() => onChange({ diffStyle })}
+                    >
+                        {diffStyle === "split" ? "Split" : "Unified"}
+                    </button>
+                ))}
+            </div>
+
+            <button
+                type="button"
+                ref={trigger}
+                className={styles.trigger}
+                aria-haspopup="true"
+                aria-expanded={isOpen}
+                aria-label="Display settings and keys"
+                title="Display settings and keys (?)"
+                onClick={() => setIsOpen(!isOpen)}
+            >
+                <SettingsIcon />
+            </button>
+
+            {isOpen && (
+                <div className={styles.menu} data-appears="below">
+                    {TOGGLES.map((toggle) => (
+                        <label key={toggle.key} className={styles.option}>
+                            <span>{toggle.label}</span>
+                            <input
+                                type="checkbox"
+                                checked={settings[toggle.key]}
+                                onChange={(event) => onChange({ [toggle.key]: event.target.checked })}
+                            />
+                        </label>
+                    ))}
+                    <dl className={styles.shortcuts}>
+                        {SHORTCUTS.map(([keys, action]) => (
+                            <div key={keys}>
+                                <dt>
+                                    <Keys>{keys}</Keys>
+                                </dt>
+                                <dd>{action}</dd>
+                            </div>
+                        ))}
+                    </dl>
+                </div>
+            )}
+        </div>
+    )
+}
