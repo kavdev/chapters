@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client"
 
 import { queryClient } from "./api"
 import { App } from "./App"
+import { DiffWorkers } from "./DiffWorkers"
 import "@fontsource-variable/inter/opsz.css"
 import "@fontsource-variable/geist-mono"
 import "./global.css"
@@ -16,7 +17,9 @@ if (!root) {
 createRoot(root).render(
     <StrictMode>
         <QueryClientProvider client={queryClient}>
-            <App />
+            <DiffWorkers>
+                <App />
+            </DiffWorkers>
         </QueryClientProvider>
     </StrictMode>,
 )

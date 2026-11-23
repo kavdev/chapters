@@ -1,0 +1,175 @@
+/*
+ * The pane floats over the window as a panel with rounded corners, inset from its edges. It doesn't clip what is
+ * in it, so a menu or a popover can reach past its edge; the scroller rounds its own bottom corners instead.
+ */
+.pane {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    margin: var(--pane-inset) var(--pane-inset) var(--pane-inset) 0;
+    border-radius: var(--radius-lg);
+    background: var(--background);
+    box-shadow:
+        0 0 0 1px var(--border),
+        var(--shadow-low);
+}
+
+.toolbar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+}
+
+.position {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    color: var(--muted);
+}
+
+/* In a narrow pane the words give way first, cut short, so the buttons after them stay whole and in view. */
+.positionText {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.steps {
+    display: flex;
+    flex: none;
+}
+
+.iconButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--control-height);
+    height: var(--control-height);
+    border-radius: var(--radius);
+    color: var(--muted);
+}
+
+.iconButton:hover:not(:disabled) {
+    background: var(--hover);
+    color: var(--text);
+}
+
+.iconButton:disabled {
+    color: var(--faint);
+    cursor: default;
+}
+
+.spacer {
+    flex: 1;
+}
+
+.toolbarButton {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    height: var(--control-height);
+    padding: 0 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--control);
+    font-weight: var(--weight-medium);
+    white-space: nowrap;
+}
+
+.toolbarButton:hover {
+    background: var(--hover);
+}
+
+.updateBar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 7px 16px;
+    background: var(--warning-surface);
+    color: var(--warning);
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+}
+
+.updateBar button {
+    padding: 2px 12px;
+    border: 1px solid currentColor;
+    border-radius: var(--radius);
+    font-weight: var(--weight-medium);
+}
+
+.scroller {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0 20px 48px;
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+
+/*
+ * The commit's header: its message. It spans the pane and sits flush under the
+ * toolbar, on the color of a card, with a line under it. What follows is the page of files.
+ */
+.commitHeader {
+    margin: 0 -20px 22px;
+    padding: 0 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--raised);
+}
+
+.empty,
+.error {
+    padding: 24px 2px;
+    color: var(--muted);
+}
+
+.error {
+    color: var(--danger);
+}
+
+.neighbors {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 24px;
+}
+
+.neighbors button {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--raised);
+    box-shadow: var(--shadow-low);
+    min-width: 0;
+}
+
+.neighbors button:hover {
+    background: var(--hover);
+}
+
+.next {
+    grid-column: 2;
+    text-align: right;
+}
+
+.neighborLabel {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.neighborSubject {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}

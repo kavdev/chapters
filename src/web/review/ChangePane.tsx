@@ -1,0 +1,312 @@
+import { parsePatchFiles, type FileDiffMetadata } from "@pierre/diffs"
+import { useQuery } from "@tanstack/react-query"
+import { useEffect, useMemo, useRef } from "react"
+
+import type { FileChange, ReadyReviewSnapshot, Settings, SettingsPatch } from "../../shared/review"
+import type { FileReviewState } from "../../shared/reviewState"
+import { trpc } from "../api"
+import { ChevronDownIcon, ChevronUpIcon, SidebarIcon } from "../icons"
+import { useShortcuts } from "../useShortcuts"
+
+import styles from "./ChangePane.module.css"
+import { CommitMessage } from "./CommitMessage"
+import { isGeneratedFile, isLargeDiff, isStoryFile, isTestFile } from "./fileRules"
+import { FileSection } from "./FileSection"
+import { foldKey, toSelection, type PinnedCommit } from "./pinnedCommit"
+import { useDiffOptions } from "./useDiffOptions"
+
+type ChangePaneProps = {
+    snapshot: ReadyReviewSnapshot
+    pinned: PinnedCommit
+    /** False when the pinned commit was rewritten or removed after it was opened. */
+    isPinnedCurrent: boolean
+    settings: Settings
+    foldOverrides: Record<string, boolean>
+    /** A file the rail asked to bring into view. The counter makes a repeated request for one file count. */
+    shownFile: { path: string; request: number } | null
+    stateOfFile: (file: FileChange) => FileReviewState
+    /** The path of the file the keyboard acts on, or null for the first file. */
+    currentPath: string | null
+    onSetCurrentPath: (path: string | null) => void
+    onUpdate: () => void
+    onPinCommit: (sha: string) => void
+    /** Opens the nearest chapter after (1) or before (-1) the open one that still has a file to review. */
+    onPinUnreviewed: (step: 1 | -1) => void
+    onSetFold: (file: FileChange, isFolded: boolean) => void
+    onSetAllFolds: (files: FileChange[], isFolded: boolean) => void
+    onToggleReviewed: (file: FileChange) => void
+    /** Shows or hides the open commit's files in the rail. */
+    onToggleRailFiles: () => void
+    /** Shows every chapter's files in the rail, or hides them all when they are all shown. */
+    onToggleAllRailFiles: () => void
+    onChangeSettings: (changes: SettingsPatch) => void
+}
+
+/** Why a file starts folded, other than being reviewed. Null when it starts open. */
+function defaultFoldReason(file: FileChange, settings: Settings): string | null {
+    if (settings.foldGenerated && isGeneratedFile(file.path)) {
+        return "Generated"
+    }
+    if (settings.foldStories && isStoryFile(file.path)) {
+        return "Story"
+    }
+    if (settings.foldTests && isTestFile(file.path)) {
+        return "Test"
+    }
+    if (isLargeDiff(file)) {
+        return "Large diff"
+    }
+
+    return null
+}
+
+/** The commits before and after the pinned one in the latest snapshot. Both are missing once it was rewritten. */
+function neighborsOf(snapshot: ReadyReviewSnapshot, pinned: PinnedCommit) {
+    const position = snapshot.commits.findIndex((commit) => commit.sha === pinned.commit.sha)
+
+    return {
+        previous: position > 0 ? snapshot.commits[position - 1] : undefined,
+        next: position >= 0 ? snapshot.commits[position + 1] : undefined,
+    }
+}
+
+/**
+ * The right column: the open commit's message, then each of its files with its diff.
+ *
+ * One file is the current one, marked by a bar at its left. The keyboard acts on it: the up and down arrows move
+ * it, the space bar folds it and `r` marks it reviewed. `j` and `k` go to the next and
+ * previous commit.
+ */
+export function ChangePane(props: ChangePaneProps) {
+    const { snapshot, pinned, settings } = props
+    const reviewId = snapshot.review.id
+    const selection = useMemo(() => toSelection(pinned), [pinned])
+    const files = pinned.commit.files
+    const scroller = useRef<HTMLDivElement>(null)
+    const { previous, next } = neighborsOf(snapshot, pinned)
+
+    // A commit's patch never changes, so it is fetched once and kept.
+    const patchQuery = useQuery(trpc.reviews.patch.queryOptions({ reviewId, selection }, { staleTime: Infinity }))
+
+    const diffsByPath = useMemo(() => {
+        const byPath = new Map<string, FileDiffMetadata>()
+        for (const parsedPatch of parsePatchFiles(patchQuery.data?.patch ?? "")) {
+            for (const fileDiff of parsedPatch.files) {
+                byPath.set(fileDiff.name, fileDiff)
+            }
+        }
+
+        return byPath
+    }, [patchQuery.data])
+
+    const diffOptions = useDiffOptions(reviewId, selection, {
+        diffStyle: settings.diffStyle,
+        wrapLines: settings.wrapLines,
+    })
+
+    const visibleFiles = files.filter((file) => !(settings.hideReviewed && props.stateOfFile(file) === "reviewed"))
+    const isFolded = (file: FileChange): boolean =>
+        props.foldOverrides[foldKey(file)] ??
+        (props.stateOfFile(file) === "reviewed" || defaultFoldReason(file, settings) !== null)
+    const areAllFolded = visibleFiles.length > 0 && visibleFiles.every(isFolded)
+
+    /** The file the keyboard acts on. Until one is picked, that is the first file. */
+    const currentFile = visibleFiles.find((file) => file.path === props.currentPath) ?? visibleFiles[0]
+    const setCurrentPath = props.onSetCurrentPath
+    /** A file to bring into view again once the diffs above it are drawn and have pushed it down. */
+    const pendingScroll = useRef<string | null>(null)
+
+    function scrollToFile(path: string, block: ScrollLogicalPosition): void {
+        const selector = `[data-file-path="${CSS.escape(path)}"]`
+        scroller.current?.querySelector(selector)?.scrollIntoView({ block })
+    }
+
+    function moveCurrentFile(direction: 1 | -1): void {
+        const position = currentFile ? visibleFiles.indexOf(currentFile) : -1
+        const target = visibleFiles[Math.min(visibleFiles.length - 1, Math.max(0, position + direction))]
+        if (target) {
+            setCurrentPath(target.path)
+            scrollToFile(target.path, "start")
+        }
+    }
+
+    // A newly opened commit starts at its top with its first file current. When the same change also asks for a
+    // file, as a click in the rail or a reload does, the effect below runs next and wins.
+    useEffect(() => {
+        setCurrentPath(null)
+        pendingScroll.current = null
+        scroller.current?.scrollTo({ top: 0 })
+    }, [pinned, setCurrentPath])
+
+    useEffect(() => {
+        if (props.shownFile) {
+            setCurrentPath(props.shownFile.path)
+            scrollToFile(props.shownFile.path, "start")
+            pendingScroll.current = props.shownFile.path
+        }
+    }, [props.shownFile, setCurrentPath])
+
+    useEffect(() => {
+        if (patchQuery.data && pendingScroll.current) {
+            scrollToFile(pendingScroll.current, "start")
+            pendingScroll.current = null
+        }
+    }, [patchQuery.data])
+
+    function goToChapter(number: number): void {
+        const commit = snapshot.commits[number - 1]
+        if (commit) {
+            props.onPinCommit(commit.sha)
+        }
+    }
+
+    // The keys 1 to 9 open those chapters.
+    const chapterKeys = Object.fromEntries(
+        Array.from({ length: 9 }, (_unused, index) => [String(index + 1), () => goToChapter(index + 1)]),
+    )
+
+    useShortcuts({
+        j: () => next && props.onPinCommit(next.sha),
+        k: () => previous && props.onPinCommit(previous.sha),
+        J: () => props.onPinUnreviewed(1),
+        K: () => props.onPinUnreviewed(-1),
+        ArrowDown: () => moveCurrentFile(1),
+        ArrowUp: () => moveCurrentFile(-1),
+        " ": () => currentFile && props.onSetFold(currentFile, !isFolded(currentFile)),
+        r: () => {
+            if (!currentFile) {
+                return
+            }
+
+            const wasReviewed = props.stateOfFile(currentFile) === "reviewed"
+            props.onToggleReviewed(currentFile)
+            // Marking a file reviewed folds it, so the next file is the one to read.
+            if (!wasReviewed) {
+                moveCurrentFile(1)
+            }
+        },
+        f: () => props.onSetAllFolds(visibleFiles, !areAllFolded),
+        u: () => props.onChangeSettings({ diffStyle: settings.diffStyle === "split" ? "unified" : "split" }),
+        c: props.onToggleRailFiles,
+        C: props.onToggleAllRailFiles,
+        "[": () => props.onChangeSettings({ showRail: !settings.showRail }),
+        ...chapterKeys,
+    })
+
+    return (
+        <main className={styles.pane}>
+            <div className={styles.toolbar}>
+                <button
+                    type="button"
+                    className={styles.iconButton}
+                    aria-pressed={settings.showRail}
+                    aria-label={settings.showRail ? "Hide the chapter list" : "Show the chapter list"}
+                    title={`${settings.showRail ? "Hide" : "Show"} the chapter list ([)`}
+                    onClick={() => props.onChangeSettings({ showRail: !settings.showRail })}
+                >
+                    <SidebarIcon />
+                </button>
+                <span className={styles.position}>
+                    <span className={styles.positionText}>
+                        Commit {pinned.position + 1} of {snapshot.commits.length}
+                    </span>
+                    <span className={styles.steps}>
+                        <button
+                            type="button"
+                            className={styles.iconButton}
+                            disabled={!previous}
+                            title={previous ? `Previous (K): ${previous.subject}` : "This is the first commit"}
+                            aria-label="Previous commit"
+                            onClick={() => previous && props.onPinCommit(previous.sha)}
+                        >
+                            <ChevronUpIcon />
+                        </button>
+                        <button
+                            type="button"
+                            className={styles.iconButton}
+                            disabled={!next}
+                            title={next ? `Next (J): ${next.subject}` : "This is the last commit"}
+                            aria-label="Next commit"
+                            onClick={() => next && props.onPinCommit(next.sha)}
+                        >
+                            <ChevronDownIcon />
+                        </button>
+                    </span>
+                </span>
+                <span className={styles.spacer} />
+                <button
+                    type="button"
+                    className={styles.toolbarButton}
+                    onClick={() => props.onSetAllFolds(visibleFiles, !areAllFolded)}
+                >
+                    {areAllFolded ? "Unfold all" : "Fold all"} <kbd>F</kbd>
+                </button>
+            </div>
+
+            {!props.isPinnedCurrent && (
+                <div className={styles.updateBar} role="status">
+                    <span>This commit was rewritten after you opened it. You are reading the earlier version.</span>
+                    <button type="button" onClick={props.onUpdate}>
+                        Update
+                    </button>
+                </div>
+            )}
+
+            <div className={styles.scroller} ref={scroller}>
+                {/*
+                 * The commit's own header: its message. It spans the pane under the
+                 * toolbar, so it reads as the top of the pane and the files as what the pane holds.
+                 */}
+                <div className={styles.commitHeader}>
+                    <CommitMessage commit={pinned.commit} />
+                </div>
+
+                {patchQuery.isError && (
+                    <p className={styles.error}>Could not load this diff. {patchQuery.error.message}</p>
+                )}
+                {files.length === 0 && <p className={styles.empty}>This commit touches no files.</p>}
+                {files.length > 0 && visibleFiles.length === 0 && (
+                    <p className={styles.empty}>Every file here is reviewed, and reviewed files are hidden.</p>
+                )}
+
+                {visibleFiles.map((file) => (
+                    <FileSection
+                        key={foldKey(file)}
+                        file={file}
+                        diff={diffsByPath.get(file.path)}
+                        diffOptions={diffOptions}
+                        state={props.stateOfFile(file)}
+                        isCurrent={file === currentFile}
+                        isFolded={isFolded(file)}
+                        foldReason={defaultFoldReason(file, settings)}
+                        isPatchLoading={patchQuery.isPending}
+                        onMakeCurrent={() => setCurrentPath(file.path)}
+                        onToggleFold={() => props.onSetFold(file, !isFolded(file))}
+                        onToggleReviewed={() => props.onToggleReviewed(file)}
+                    />
+                ))}
+
+                <footer className={styles.neighbors}>
+                    {previous ? (
+                        <button type="button" onClick={() => props.onPinCommit(previous.sha)}>
+                            <span className={styles.neighborLabel}>
+                                ← Previous commit <kbd>K</kbd>
+                            </span>
+                            <span className={styles.neighborSubject}>{previous.subject}</span>
+                        </button>
+                    ) : (
+                        <span />
+                    )}
+                    {next && (
+                        <button type="button" className={styles.next} onClick={() => props.onPinCommit(next.sha)}>
+                            <span className={styles.neighborLabel}>
+                                Next commit <kbd>J</kbd> →
+                            </span>
+                            <span className={styles.neighborSubject}>{next.subject}</span>
+                        </button>
+                    )}
+                </footer>
+            </div>
+        </main>
+    )
+}

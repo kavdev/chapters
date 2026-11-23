@@ -1,0 +1,40 @@
+.message {
+    padding: 18px 2px 14px;
+    max-width: 900px;
+}
+
+.subject {
+    color: var(--text-strong);
+    font-size: 18px;
+    font-weight: 600;
+    font-variation-settings: var(--display-variation);
+    letter-spacing: var(--display-tracking);
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.body {
+    margin-top: 8px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    line-height: 1.55;
+}
+
+.byline {
+    margin-top: 6px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.sha {
+    color: var(--text);
+    font-size: 12px;
+}
+
+/* The trailers close the message, above the byline. */
+.trailers {
+    margin-top: 8px;
+    white-space: pre-wrap;
+    color: var(--faint);
+    font-size: 12px;
+}

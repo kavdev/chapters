@@ -269,3 +269,10 @@ kbd {
         animation: fades-in var(--duration) var(--ease-out);
     }
 }
+
+/* The diff library draws inside its own shadow root and reads these from the page. */
+:root {
+    --diffs-font-family: var(--font-mono);
+    --diffs-font-size: 12px;
+    --diffs-line-height: 20px;
+}

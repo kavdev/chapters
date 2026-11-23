@@ -1,0 +1,206 @@
+.section {
+    margin-bottom: 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--raised);
+    box-shadow: var(--shadow-low);
+    /* Leave room for the pane's own top edge when the rail scrolls a file into view. */
+    scroll-margin-top: 8px;
+}
+
+/* The file the keyboard acts on. The bar is drawn outside the border, so nothing shifts when it moves. */
+.current {
+    box-shadow:
+        var(--shadow-low),
+        -3px 0 0 var(--accent);
+}
+
+.header {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 10px 6px 6px;
+    background: var(--raised);
+    border-radius: var(--radius-md);
+    font-size: 12px;
+}
+
+.section:has(.body) .header {
+    border-bottom: 1px solid var(--border-faint);
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
+}
+
+.fold {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    flex: 1;
+    min-width: 0;
+    padding: 2px 4px;
+    border-radius: var(--radius-sm);
+}
+
+.fold:hover {
+    background: var(--hover);
+}
+
+.status {
+    flex: none;
+    width: 16px;
+    border-radius: var(--radius-sm);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 16px;
+    text-align: center;
+    color: var(--muted);
+    background: var(--tint);
+}
+
+.added {
+    color: var(--success);
+}
+
+.deleted {
+    color: var(--danger);
+}
+
+.renamed,
+.copied {
+    color: var(--info);
+}
+
+/* The name comes first and is kept whole; the folder after it gives way when the header runs out of room. */
+.name {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--text-strong);
+    font-family: var(--font-mono);
+    font-weight: 600;
+}
+
+.directory {
+    flex: 1 1 0;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 12px;
+}
+
+.previousPath {
+    flex: none;
+    max-width: 40%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--faint);
+    font-family: var(--font-mono);
+    font-size: 11px;
+}
+
+.foldReason,
+.changed {
+    flex: none;
+    padding: 0 7px;
+    border-radius: var(--radius-full);
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--muted);
+    background: var(--tint);
+}
+
+.changed {
+    color: var(--warning);
+    background: var(--warning-surface);
+}
+
+.counts {
+    display: flex;
+    gap: 6px;
+    flex: none;
+    font-family: var(--font-mono);
+    font-size: 12px;
+}
+
+.additions {
+    color: var(--success);
+}
+
+.deletions {
+    color: var(--danger);
+}
+
+.reviewed {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex: none;
+    color: var(--muted);
+    cursor: pointer;
+    user-select: none;
+}
+
+.reviewed input {
+    margin: 0;
+    accent-color: var(--accent);
+}
+
+.body {
+    overflow: hidden;
+    border-radius: 0 0 var(--radius-md) var(--radius-md);
+    /*
+     * A diff that is off screen is not styled, laid out or painted until it comes near. A commit of a hundred
+     * files otherwise costs every frame the work of all of them. The height is a guess until the diff has been
+     * drawn once, and the browser remembers the real one from then on.
+     */
+    content-visibility: auto;
+    contain-intrinsic-size: auto var(--estimated-height, 320px);
+}
+
+.note {
+    padding: 14px 12px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+/* In place of a diff that is being fetched: gray bars where its lines will be, one to a line of the diff. */
+.loading {
+    display: grid;
+    grid-auto-rows: 20px;
+    align-content: start;
+    align-items: center;
+    overflow: hidden;
+    padding: 8px 12px;
+}
+
+.loadingBar {
+    height: 8px;
+    border-radius: var(--radius-sm);
+    background: var(--tint);
+}
+
+/* Said to a screen reader. The bars say it to the eye. */
+.loadingWords {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .loadingBar {
+        animation: waits 1.4s ease-in-out infinite alternate;
+    }
+}
+
+@keyframes waits {
+    from {
+        opacity: 0.45;
+    }
+}
