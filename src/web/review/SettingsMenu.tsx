@@ -34,6 +34,8 @@ const SHORTCUTS: [keys: string, action: string][] = [
     ["F", "Fold or unfold every file"],
     ["U", "Split or unified diff"],
     ["R", "Mark the file reviewed"],
+    ["S", "Open the file's story"],
+    ["D", "Show what changed since you reviewed the file"],
     ["C", "Show or hide this chapter's files in the list"],
     ["Shift C", "Show or hide every chapter's files"],
     ["[", "Show or hide the chapter list"],

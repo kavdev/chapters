@@ -80,9 +80,13 @@ export type ReviewSnapshot = z.infer<typeof reviewSnapshotSchema>
 /** A commit named by its SHA. Nothing else is accepted, so a caller can't pass git an option in its place. */
 export const shaSchema = z.string().regex(/^[0-9a-f]{7,64}$/)
 
-/** A diff the page can ask for: what one commit changes. */
+/**
+ * A diff the page can ask for: what one commit changes, or everything between two revisions. A file's story uses
+ * the second to show the file as a commit left it, compared with the review's base.
+ */
 export const changeSelectionSchema = z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("commit"), sha: shaSchema }),
+    z.object({ kind: z.literal("range"), fromSha: shaSchema, toSha: shaSchema }),
 ])
 export type ChangeSelection = z.infer<typeof changeSelectionSchema>
 

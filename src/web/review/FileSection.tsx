@@ -47,6 +47,11 @@ type FileSectionProps = {
     /** Why the file starts folded when that isn't because it is reviewed, such as "Tests". */
     foldReason: string | null
     isPatchLoading: boolean
+    /** How many commits of the review change this file. Above one, the header offers the file's story. */
+    storyChapters: number
+    onShowStory: () => void
+    /** Opens what changed in the file since it was reviewed. Missing when the reviewed version isn't known. */
+    onShowChanges: (() => void) | undefined
     onToggleFold: () => void
     onToggleReviewed: () => void
 }
@@ -83,7 +88,29 @@ export function FileSection(props: FileSectionProps) {
                 </button>
 
                 {props.isFolded && props.foldReason && <span className={styles.foldReason}>{props.foldReason}</span>}
-                {state === "changed" && <span className={styles.changed}>Changed since you reviewed it</span>}
+                {state === "changed" &&
+                    (props.onShowChanges ? (
+                        <button
+                            type="button"
+                            className={`${styles.changed} ${styles.changedButton}`}
+                            title="Show what changed in this file since you reviewed it (D)"
+                            onClick={props.onShowChanges}
+                        >
+                            Changed since you reviewed it
+                        </button>
+                    ) : (
+                        <span className={styles.changed}>Changed since you reviewed it</span>
+                    ))}
+                {props.storyChapters > 1 && (
+                    <button
+                        type="button"
+                        className={styles.story}
+                        title="Follow this file through every commit that changes it (S)"
+                        onClick={props.onShowStory}
+                    >
+                        Story · {props.storyChapters} chapters
+                    </button>
+                )}
 
                 <span className={styles.counts}>
                     {file.additions > 0 && <span className={styles.additions}>+{file.additions}</span>}

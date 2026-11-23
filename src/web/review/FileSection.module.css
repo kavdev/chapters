@@ -119,6 +119,29 @@
     background: var(--warning-surface);
 }
 
+.story {
+    flex: none;
+    padding: 0 8px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-full);
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--muted);
+}
+
+.story:hover {
+    background: var(--hover);
+    color: var(--text);
+}
+
+.changedButton {
+    border: 1px solid transparent;
+}
+
+.changedButton:hover {
+    border-color: var(--warning);
+}
+
 .counts {
     display: flex;
     gap: 6px;

@@ -14,7 +14,7 @@ import { DEFAULT_VIEW_STATE, viewStateSchema } from "../shared/review.schema"
 import type { Database } from "./database"
 import type { EventBus } from "./events"
 import type { Review } from "./generated/prisma/client"
-import { readChangeSet, readCommits, readFileAtRevision } from "./git/changes"
+import { readChangeSet, readCommits, readFileAtRevision, readFilePatch } from "./git/changes"
 import {
     currentBranchRef,
     defaultBaseRef,
@@ -214,6 +214,29 @@ export function createReviewService(database: Database, events: EventBus) {
             return snapshot
         },
 
+        /**
+         * Points a ref of the tool's own at each commit, so git keeps it. A commit a file was reviewed in stops
+         * being part of any branch once it is rebased or amended, and git would in time delete it. Keeping it
+         * is what lets the page show what changed in a file since it was reviewed.
+         */
+        async keepCommits(reviewId: string, shas: readonly string[]): Promise<void> {
+            const review = await requireReview(reviewId)
+
+            for (const sha of new Set(shas)) {
+                await runGit(review.repositoryKey, ["update-ref", `refs/chapters/reviewed/${sha}`, sha]).catch(
+                    () => undefined,
+                )
+            }
+        },
+
+        /** The patch of one file for a selection, without reading the rest of the change. */
+        async filePatch(reviewId: string, selection: ChangeSelection, paths: readonly string[]): Promise<string> {
+            const review = await requireReview(reviewId)
+            const [fromRevision, toRevision] = await selectionRevisions(review, selection)
+
+            return readFilePatch(review.repositoryKey, fromRevision, toRevision, paths)
+        },
+
         /** The patch text of a selection. */
         async patch(reviewId: string, selection: ChangeSelection): Promise<string> {
             const review = await requireReview(reviewId)
@@ -280,8 +303,12 @@ function toReviewInfo(review: Review): ReviewInfo {
     }
 }
 
-/** The two revisions a selection compares: a commit and its first parent. */
+/** The two revisions a selection compares: a commit and its first parent, or the two ends of a range. */
 async function selectionRevisions(review: Review, selection: ChangeSelection): Promise<[string, string]> {
+    if (selection.kind === "range") {
+        return [selection.fromSha, selection.toSha]
+    }
+
     const parents = await runGit(review.repositoryKey, ["rev-list", "--parents", "-n", "1", selection.sha])
     const [sha, firstParent] = parents.trim().split(" ")
     if (!sha) {

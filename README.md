@@ -44,7 +44,8 @@ instead of as a service.
 
 - **Reviewed marks** belong to what a file's diff adds and removes, not to the commit's SHA. After a rebase, or a
   fixup folded into a commit, files whose diff is unchanged are still reviewed. A file whose diff changed is
-  flagged.
+  flagged, and the flag opens what changed in it since you reviewed it.
+- **Story** (on a file changed by several chapters): the file as each of those chapters left it.
 
 In the rail, opening a chapter shows its files, and they stay shown until hidden. The rail's right edge can be dragged
 to make it wider (double-click sets it back). The chapter list is one stop for `Tab`:
@@ -53,21 +54,23 @@ them.
 
 ### Keys
 
-| Key                   | Does                                             |
-| --------------------- | ------------------------------------------------ |
-| `J` / `K`             | Next / previous commit                           |
-| `Shift+J` / `Shift+K` | Next / previous commit with files left to review |
-| `1` to `9`            | Go to that chapter                               |
-| `N`                   | Go to a chapter by number                        |
-| `↓` / `↑`             | Next / previous file                             |
-| `Space`               | Fold or unfold the file                          |
-| `F`                   | Fold or unfold every file                        |
-| `U`                   | Split or unified diff                            |
-| `R`                   | Mark the file reviewed                           |
-| `C`                   | Show or hide this chapter's files in the rail    |
-| `Shift+C`             | Show or hide every chapter's files               |
-| `[`                   | Show or hide the rail                            |
-| `?`                   | The display settings, with this list of keys     |
+| Key                   | Does                                                |
+| --------------------- | --------------------------------------------------- |
+| `J` / `K`             | Next / previous commit                              |
+| `Shift+J` / `Shift+K` | Next / previous commit with files left to review    |
+| `1` to `9`            | Go to that chapter                                  |
+| `N`                   | Go to a chapter by number                           |
+| `↓` / `↑`             | Next / previous file                                |
+| `Space`               | Fold or unfold the file                             |
+| `F`                   | Fold or unfold every file                           |
+| `U`                   | Split or unified diff                               |
+| `R`                   | Mark the file reviewed                              |
+| `S`                   | Open the file's story (`W` in it: the whole file)   |
+| `D`                   | Show what changed in the file since you reviewed it |
+| `C`                   | Show or hide this chapter's files in the rail       |
+| `Shift+C`             | Show or hide every chapter's files                  |
+| `[`                   | Show or hide the rail                               |
+| `?`                   | The display settings, with this list of keys        |
 
 A key is told from its capital by `Shift` alone, so the keys work the same with Caps Lock on.
 
@@ -101,6 +104,9 @@ is down is sent nothing.
 
 `~/.local/share/chapters/` (or `$XDG_DATA_HOME/chapters`, or `$CHAPTERS_DATA_DIR`) holds the database, the access
 token and the server log. `CHAPTERS_PORT` changes the port.
+
+In a repository, Chapters only adds refs of its own: `refs/chapters/reviewed/<sha>` to keep a commit you
+reviewed a file in, so what changed since can still be shown after the branch is rewritten.
 
 ## Develop
 

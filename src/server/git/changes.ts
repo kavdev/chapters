@@ -128,3 +128,16 @@ export async function readFileAtRevision(
         return null
     }
 }
+
+/**
+ * The patch of one file between two revisions. The file is named by every path it has had in the range, so a
+ * rename inside the range is still shown as one file.
+ */
+export function readFilePatch(
+    gitDirectory: string,
+    fromRevision: string,
+    toRevision: string,
+    paths: readonly string[],
+): Promise<string> {
+    return runGit(gitDirectory, ["diff", ...DIFF_OPTIONS, "--patch", fromRevision, toRevision, "--", ...paths])
+}

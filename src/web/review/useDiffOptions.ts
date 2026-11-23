@@ -9,6 +9,8 @@ import { DIFF_STYLES, DIFF_THEMES } from "../diffTheme"
 type DiffDisplay = {
     diffStyle: "split" | "unified"
     wrapLines: boolean
+    /** Show the whole file with the changes marked in it, instead of only the changed parts. */
+    showWholeFile?: boolean
 }
 
 /**
@@ -21,7 +23,7 @@ export function useDiffOptions(
     selection: ChangeSelection,
     display: DiffDisplay,
 ): FileDiffOptions<undefined, undefined> {
-    const { diffStyle, wrapLines } = display
+    const { diffStyle, wrapLines, showWholeFile = false } = display
 
     return useMemo(() => {
         const loadDiffFiles: FileDiffContentsLoader = async (fileDiff) => {
@@ -48,7 +50,8 @@ export function useDiffOptions(
             unsafeCSS: DIFF_STYLES,
             lineDiffType: "word-alt",
             disableFileHeader: true,
+            expandUnchanged: showWholeFile,
             loadDiffFiles,
         }
-    }, [reviewId, selection, diffStyle, wrapLines])
+    }, [reviewId, selection, diffStyle, wrapLines, showWholeFile])
 }

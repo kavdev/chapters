@@ -1,0 +1,150 @@
+.dialog {
+    width: min(1400px, calc(100vw - 48px));
+    height: calc(100vh - 64px);
+    max-width: none;
+    max-height: none;
+}
+
+.header {
+    gap: 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+}
+
+.heading {
+    flex: 1;
+    min-width: 0;
+}
+
+.path {
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+.wholeFile {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.wholeFile input {
+    margin: 0;
+    accent-color: var(--accent);
+}
+
+.chip:hover,
+.step:hover:not(:disabled) {
+    background: var(--hover);
+}
+
+/* A row of small chips that wraps, so a file changed by ten commits takes two short lines, not ten long ones. */
+.chapters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    padding: 8px 16px 6px;
+}
+
+.chip {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+    padding: 1px 8px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-full);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 18px;
+}
+
+.chipNumber {
+    font-weight: 700;
+}
+
+.chipSha {
+    color: var(--faint);
+}
+
+.selected .chipSha {
+    color: var(--muted);
+}
+
+.selected,
+.selected:hover {
+    border-color: var(--accent);
+    background: var(--selected);
+}
+
+.additions {
+    color: var(--success);
+}
+
+.deletions {
+    color: var(--danger);
+}
+
+.step {
+    width: 22px;
+    border-radius: var(--radius-sm);
+    font-size: 15px;
+    line-height: 20px;
+    text-align: center;
+}
+
+/* The drawn mark points right. Turned about, it points back. */
+.back {
+    display: inline-block;
+    transform: scaleX(-1);
+}
+
+.step:disabled {
+    color: var(--faint);
+    cursor: default;
+}
+
+/* Right under the header, as in the dialog of what changed since a review, it brings its own room above. */
+.header + .shown {
+    padding-top: 8px;
+}
+
+.shown {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 16px 8px;
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+}
+
+.shownText {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--muted);
+}
+
+.shownText strong {
+    color: var(--text);
+}
+
+/* The diffs are shown on the dialog's own background, not as cards. */
+.body {
+    --diff-surface: var(--background);
+
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.note {
+    padding: 24px 16px;
+    color: var(--muted);
+}

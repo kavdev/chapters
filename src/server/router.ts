@@ -92,6 +92,12 @@ export function createAppRouter(services: Services) {
                 .input(reviewInput.extend({ selection: changeSelectionSchema }))
                 .query(async ({ input }) => ({ patch: await reviews.patch(input.reviewId, input.selection) })),
 
+            filePatch: protectedProcedure
+                .input(reviewInput.extend({ selection: changeSelectionSchema, paths: z.array(z.string()).min(1) }))
+                .query(async ({ input }) => ({
+                    patch: await reviews.filePatch(input.reviewId, input.selection, input.paths),
+                })),
+
             fileContents: protectedProcedure
                 .input(
                     reviewInput.extend({
@@ -129,6 +135,11 @@ export function createAppRouter(services: Services) {
                 .input(reviewInput.extend({ marks: z.array(fileMarkSchema), reviewed: z.boolean() }))
                 .mutation(async ({ input }) => {
                     await marks.set(await reviews.repositoryKey(input.reviewId), input.marks, input.reviewed)
+
+                    if (input.reviewed) {
+                        const shas = input.marks.flatMap((mark) => (mark.commitSha ? [mark.commitSha] : []))
+                        await reviews.keepCommits(input.reviewId, shas)
+                    }
                 }),
         }),
 

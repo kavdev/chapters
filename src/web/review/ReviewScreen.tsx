@@ -238,6 +238,23 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
         [markIndex, pinned],
     )
 
+    /**
+     * The commit a file was in when it was last marked as reviewed in this chapter, when its diff has changed
+     * since. Null when there is no such mark, or it is of the commit on screen.
+     */
+    function reviewedShaOf(file: FileChange): string | null {
+        const earlierMark = marks.findLast(
+            (mark) =>
+                mark.path === file.path &&
+                mark.commitSubject === pinned.commit.subject &&
+                mark.diffKey !== file.diffKey &&
+                mark.commitSha !== null &&
+                mark.commitSha !== pinned.commit.sha,
+        )
+
+        return earlierMark?.commitSha ?? null
+    }
+
     function toggleReviewed(file: FileChange): void {
         const mark: FileMark = {
             path: file.path,
@@ -318,6 +335,7 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
                 onToggleRailFiles={() => setRailExpanded([pinned.commit.changeKey], !isRailExpanded(pinned.commit))}
                 onToggleAllRailFiles={toggleAllRailFiles}
                 stateOfFile={stateOfFile}
+                reviewedShaOf={reviewedShaOf}
                 onUpdate={() => setPinned((current) => successorOf(current, snapshot) ?? current)}
                 onPinCommit={openCommit}
                 onPinUnreviewed={openUnreviewedCommit}

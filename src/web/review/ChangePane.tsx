@@ -9,9 +9,11 @@ import { ChevronDownIcon, ChevronUpIcon, SidebarIcon } from "../icons"
 import { useShortcuts } from "../useShortcuts"
 
 import styles from "./ChangePane.module.css"
+import { ChangesSinceDialog } from "./story/ChangesSinceDialog"
 import { CommitMessage } from "./CommitMessage"
 import { isGeneratedFile, isLargeDiff, isStoryFile, isTestFile } from "./fileRules"
 import { FileSection } from "./FileSection"
+import { FileStoryDialog } from "./story/FileStoryDialog"
 import { GoToChapterDialog } from "./GoToChapterDialog"
 import { foldKey, toSelection, type PinnedCommit } from "./pinnedCommit"
 import { SettingsMenu } from "./SettingsMenu"
@@ -27,6 +29,8 @@ type ChangePaneProps = {
     /** A file the rail asked to bring into view. The counter makes a repeated request for one file count. */
     shownFile: { path: string; request: number } | null
     stateOfFile: (file: FileChange) => FileReviewState
+    /** The commit a changed file was in when it was last marked as reviewed, or null. */
+    reviewedShaOf: (file: FileChange) => string | null
     /** The path of the file the keyboard acts on, or null for the first file. */
     currentPath: string | null
     onSetCurrentPath: (path: string | null) => void
@@ -76,7 +80,7 @@ function neighborsOf(snapshot: ReadyReviewSnapshot, pinned: PinnedCommit) {
  * The right column: the open commit's message, then each of its files with its diff.
  *
  * One file is the current one, marked by a bar at its left. The keyboard acts on it: the up and down arrows move
- * it, the space bar folds it and `r` marks it reviewed. `j` and `k` go to the next and
+ * it, the space bar folds it, `r` marks it reviewed and `s` opens its story. `j` and `k` go to the next and
  * previous commit.
  */
 export function ChangePane(props: ChangePaneProps) {
@@ -106,6 +110,21 @@ export function ChangePane(props: ChangePaneProps) {
         wrapLines: settings.wrapLines,
     })
 
+    // How many commits of the review change each path. A file changed by more than one offers its story.
+    const commitCountByPath = useMemo(() => {
+        const counts = new Map<string, number>()
+        for (const commit of snapshot.commits) {
+            for (const file of commit.files) {
+                counts.set(file.path, (counts.get(file.path) ?? 0) + 1)
+            }
+        }
+
+        return counts
+    }, [snapshot.commits])
+    const hasStory = (file: FileChange): boolean => (commitCountByPath.get(file.path) ?? 1) > 1
+
+    const [storyPath, setStoryPath] = useState<string | null>(null)
+
     const visibleFiles = files.filter((file) => !(settings.hideReviewed && props.stateOfFile(file) === "reviewed"))
     const isFolded = (file: FileChange): boolean =>
         props.foldOverrides[foldKey(file)] ??
@@ -118,6 +137,15 @@ export function ChangePane(props: ChangePaneProps) {
     /** A file to bring into view again once the diffs above it are drawn and have pushed it down. */
     const pendingScroll = useRef<string | null>(null)
     const [isGoToOpen, setIsGoToOpen] = useState(false)
+    /** The file whose changes since it was reviewed are on screen, with the commit it was reviewed in. */
+    const [changesSince, setChangesSince] = useState<{ path: string; reviewedSha: string } | null>(null)
+
+    function showChangesSince(file: FileChange): void {
+        const reviewedSha = props.reviewedShaOf(file)
+        if (reviewedSha && props.stateOfFile(file) === "changed") {
+            setChangesSince({ path: file.path, reviewedSha })
+        }
+    }
 
     function scrollToFile(path: string, block: ScrollLogicalPosition): void {
         const selector = `[data-file-path="${CSS.escape(path)}"]`
@@ -188,6 +216,8 @@ export function ChangePane(props: ChangePaneProps) {
                 moveCurrentFile(1)
             }
         },
+        s: () => currentFile && hasStory(currentFile) && setStoryPath(currentFile.path),
+        d: () => currentFile && showChangesSince(currentFile),
         f: () => props.onSetAllFolds(visibleFiles, !areAllFolded),
         u: () => props.onChangeSettings({ diffStyle: settings.diffStyle === "split" ? "unified" : "split" }),
         c: props.onToggleRailFiles,
@@ -285,7 +315,10 @@ export function ChangePane(props: ChangePaneProps) {
                         isFolded={isFolded(file)}
                         foldReason={defaultFoldReason(file, settings)}
                         isPatchLoading={patchQuery.isPending}
+                        storyChapters={commitCountByPath.get(file.path) ?? 1}
                         onMakeCurrent={() => setCurrentPath(file.path)}
+                        onShowStory={() => setStoryPath(file.path)}
+                        onShowChanges={props.reviewedShaOf(file) ? () => showChangesSince(file) : undefined}
                         onToggleFold={() => props.onSetFold(file, !isFolded(file))}
                         onToggleReviewed={() => props.onToggleReviewed(file)}
                     />
@@ -312,6 +345,29 @@ export function ChangePane(props: ChangePaneProps) {
                     )}
                 </footer>
             </div>
+
+            {storyPath && (
+                <FileStoryDialog
+                    snapshot={snapshot}
+                    path={storyPath}
+                    startAtSha={pinned.commit.sha}
+                    diffStyle={settings.diffStyle}
+                    wrapLines={settings.wrapLines}
+                    onClose={() => setStoryPath(null)}
+                />
+            )}
+
+            {changesSince && (
+                <ChangesSinceDialog
+                    reviewId={reviewId}
+                    path={changesSince.path}
+                    reviewedSha={changesSince.reviewedSha}
+                    currentSha={pinned.commit.sha}
+                    diffStyle={settings.diffStyle}
+                    wrapLines={settings.wrapLines}
+                    onClose={() => setChangesSince(null)}
+                />
+            )}
 
             {isGoToOpen && (
                 <GoToChapterDialog
