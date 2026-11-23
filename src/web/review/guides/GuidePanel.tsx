@@ -19,7 +19,7 @@ export function GuidePanel(props: { guideState: GuideState | undefined; onAskFor
             <aside className={styles.guide}>
                 <span className={styles.writing}>
                     <SparkIcon isMuted />
-                    Writing the guide for this commit. It reads the code, so it can take a few minutes.
+                    Writing the guide for this commit. It reads the code and the ticket, so it can take a few minutes.
                 </span>
             </aside>
         )

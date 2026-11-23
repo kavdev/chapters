@@ -120,8 +120,8 @@ export function GuideDialog(props: GuideDialogProps) {
             </DialogHeader>
 
             <p className={styles.about}>
-                A guide groups a chapter's files and points out what needs a close look. The writer reads the code, so
-                a chapter takes a minute or two.
+                A guide groups a chapter's files and points out what needs a close look. The writer reads the code and
+                the commit's ticket, so a chapter takes a minute or two.
             </p>
 
             <div className={styles.listHeader}>

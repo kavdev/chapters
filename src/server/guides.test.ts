@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import type { CommitGuide, CommitSummary, FileChange } from "../shared/review"
 
-import { placeEveryFileOnce, shortenPatch } from "./guides"
+import { placeEveryFileOnce, shortenPatch, ticketReaderFor } from "./guides"
+import type { LinearTicket } from "./linear/ticketText"
 
 function file(path: string): FileChange {
     return { path, previousPath: null, status: "modified", additions: 1, deletions: 0, isBinary: false, diffKey: path }
@@ -72,5 +73,35 @@ describe("shortenPatch", () => {
         expect(shortened).toContain("diff --git a/long.ts b/long.ts")
         expect(shortened).toContain("left out")
         expect(shortened).toContain(short)
+    })
+})
+
+describe("ticketReaderFor", () => {
+    const ticket = { identifier: "ENG-1" } as LinearTicket
+
+    it("asks Linear for a ticket once, however many chapters name it", async () => {
+        const fetch = vi.fn(async () => ticket)
+        const reader = ticketReaderFor("key", fetch)
+
+        expect(await Promise.all([reader.read("ENG-1"), reader.read("ENG-1")])).toEqual([ticket, ticket])
+        expect(await reader.read("ENG-1")).toBe(ticket)
+        expect(fetch).toHaveBeenCalledTimes(1)
+    })
+
+    it("asks again for a ticket that could not be read", async () => {
+        const fetch = vi.fn<() => Promise<LinearTicket | null>>().mockResolvedValueOnce(null).mockResolvedValue(ticket)
+        const reader = ticketReaderFor("key", fetch)
+
+        expect(await reader.read("ENG-1")).toBeNull()
+        expect(await reader.read("ENG-1")).toBe(ticket)
+    })
+
+    it("reads nothing while Linear is not connected", async () => {
+        const fetch = vi.fn(async () => ticket)
+        const reader = ticketReaderFor(null, fetch)
+
+        expect(reader.isConnected).toBe(false)
+        expect(await reader.read("ENG-1")).toBeNull()
+        expect(fetch).not.toHaveBeenCalled()
     })
 })

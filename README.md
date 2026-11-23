@@ -150,8 +150,8 @@ A key is told from its capital by `Shift` alone, so the keys work the same with 
 
 A guide arranges a chapter's files into groups that are read together and points out what needs a close look,
 with callouts (info, warning, danger) and the evidence for them. It is written by Claude Code, run headless under
-your own login: the writer works in a temporary export of the repository with read-only tools and hands code
-searches to a Sonnet subagent.
+your own login: the writer works in a temporary export of the repository with read-only tools, hands code
+searches to a Sonnet subagent, and reads the commit's Linear ticket and project when Linear is connected.
 
 A commit's header spans the pane under the toolbar: the message, its trailers, the byline, and the guide as the
 header's foot, with its summary, its callouts and who wrote it. The files follow below it in the guide's groups,

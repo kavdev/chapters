@@ -47,7 +47,8 @@ const USAGE = `Usage:
   chapters action list | remove <name> [--repo owner/name]
       List the registered actions, or remove one.
   chapters linear login [--key-file <path>] | status | logout
-      Connect Linear with a personal API key, read from the file or from standard input.
+      Connect Linear with a personal API key, read from the file or from standard input, so guides can read
+      a commit's ticket.
   chapters service install | uninstall
       Keep the server running as a systemd user service, so it outlives the terminal or agent thread that
       started it and comes back after a crash or a reboot.

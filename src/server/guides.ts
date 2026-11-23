@@ -12,6 +12,7 @@ import {
     type GuideState,
 } from "../shared/review"
 import { commitGuideSchema } from "../shared/review.schema"
+import { ticketIdentifiers } from "../shared/ticket"
 
 import { inBatches } from "./batches"
 import { forgetRunsInGoneFolders, runClaude, type ClaudeRun } from "./claude"
@@ -21,15 +22,21 @@ import type { EventBus } from "./events"
 import { readChangeSet } from "./git/changes"
 import { splitPatchByFile } from "./git/patch"
 import { WITHOUT_SIGNATURE_CHECKS } from "./git/run"
+import { readLinearKey } from "./linear/api"
+import { fetchTicket, type LinearTicket } from "./linear/ticketText"
 import { dataDirectory } from "./paths"
 
 /** How much patch text one guide request may carry. A larger patch is shortened file by file. */
 const MAX_PATCH_CHARACTERS = 180_000
 /** A shortened file still shows at least this much, so every file keeps its header and first hunk. */
 const MINIMUM_CHARACTERS_PER_FILE = 1_500
+/** How much of a ticket's or a project's text goes into the request. */
+const MAX_TICKET_CHARACTERS = 6_000
 const GUIDE_TIMEOUT_MILLISECONDS = 12 * 60_000
 /** Guides for several commits are written a few at a time, to stay well inside the account's rate limits. */
 const MAX_PARALLEL_GUIDES = 2
+/** A commit message rarely names more tickets than this; more are almost always something else in capitals. */
+const MAX_TICKETS_PER_COMMIT = 3
 
 export type GuideOptions = { model: GuideModel; effort: GuideEffort }
 
@@ -101,7 +108,7 @@ A commit that touches few files, or a single area, gets one group. Never make on
 
 callouts: the few things the reader must know before reading on. Most commits have none or one. Never add one to be safe.
 - "danger": could lose or corrupt data, money or access; cannot be undone once deployed; or breaks code you found that depends on it.
-- "warning": behaviour changes beyond what the commit message says; something other code depends on changes and it has many users; an existing case is no longer handled.
+- "warning": behaviour changes beyond what the commit message or the ticket says; something other code depends on changes and it has many users; an existing case is no longer handled; the commit does not do what its ticket asks.
 - "info": context that saves the reader time, such as where a pattern is defined or that a file is a pure move.
 Each callout has a title of at most eight words and a body of one to three sentences that gives the evidence: the file and line, the number of callers, the case that breaks. Set path to the file it is about, or null when it is about the commit as a whole. State what you verified. If you could not verify something that worries you, say that it is unverified.
 
@@ -220,9 +227,10 @@ export function createGuideService(database: Database, events: EventBus) {
                     return
                 }
 
+                const tickets = ticketReaderFor(await readLinearKey())
                 await mapWithLimit(pending, MAX_PARALLEL_GUIDES, async (commit) => {
                     try {
-                        const run = await writeGuide(repositoryKey, commit, newest, checkout, options)
+                        const run = await writeGuide(repositoryKey, commit, newest, checkout, tickets, options)
                         await finish(commit, {
                             status: "ready",
                             guide: JSON.stringify(run.guide),
@@ -307,10 +315,16 @@ async function writeGuide(
     commit: CommitSummary,
     checkoutCommit: CommitSummary,
     checkout: string,
+    ticketReader: TicketReader,
     options: GuideOptions,
 ): Promise<GuideRun> {
     const changeSet = await readChangeSet(gitDirectory, commit.parentRevision, commit.sha)
-    const prompt = buildPrompt(commit, changeSet.patch, { checkoutCommit })
+    const tickets = await readTickets(commit, ticketReader)
+    const prompt = buildPrompt(commit, changeSet.patch, {
+        tickets,
+        isLinearConnected: ticketReader.isConnected,
+        checkoutCommit,
+    })
     const answer = await askClaude(prompt, checkout, options)
 
     return {
@@ -320,7 +334,74 @@ async function writeGuide(
     }
 }
 
+/** What reads a ticket from Linear for the guides of one run. */
+type TicketReader = { isConnected: boolean; read: (identifier: string) => Promise<LinearTicket | null> }
+
+/**
+ * Reads tickets for one run of guides, and each ticket only once. The chapters of a pull request mostly name the
+ * same few tickets, so a run over all of them asked Linear for one ticket as often as it had chapters.
+ *
+ * A ticket that could not be read is not remembered: the next chapter that names it asks again.
+ */
+export function ticketReaderFor(linearKey: string | null, fetch: typeof fetchTicket = fetchTicket): TicketReader {
+    const asked = new Map<string, Promise<LinearTicket | null>>()
+
+    return {
+        isConnected: linearKey !== null,
+        read(identifier) {
+            if (!linearKey) {
+                return Promise.resolve(null)
+            }
+
+            const known = asked.get(identifier)
+            if (known) {
+                return known
+            }
+
+            const ticket = fetch(linearKey, identifier)
+            asked.set(identifier, ticket)
+            void ticket.then((found) => {
+                if (found === null) {
+                    asked.delete(identifier)
+                }
+            })
+
+            return ticket
+        },
+    }
+}
+
+async function readTickets(commit: CommitSummary, ticketReader: TicketReader): Promise<LinearTicket[]> {
+    const identifiers = ticketIdentifiers(`${commit.subject}\n${commit.body}`).slice(0, MAX_TICKETS_PER_COMMIT)
+    const tickets = await Promise.all(identifiers.map((identifier) => ticketReader.read(identifier)))
+
+    return tickets.filter((ticket) => ticket !== null)
+}
+
+function shorten(text: string | null, limit: number): string {
+    if (!text) {
+        return "(none)"
+    }
+
+    return text.length <= limit ? text : `${text.slice(0, limit)}\n[... shortened]`
+}
+
+function describeTicket(ticket: LinearTicket): string {
+    const lines = [
+        `${ticket.identifier}: ${ticket.title} (status: ${ticket.stateName})`,
+        `Description:\n${shorten(ticket.description, MAX_TICKET_CHARACTERS)}`,
+    ]
+    if (ticket.project) {
+        const projectText = [ticket.project.description, ticket.project.content].filter(Boolean).join("\n\n")
+        lines.push(`Project: ${ticket.project.name}\n${shorten(projectText, MAX_TICKET_CHARACTERS)}`)
+    }
+
+    return lines.join("\n")
+}
+
 type PromptContext = {
+    tickets: LinearTicket[]
+    isLinearConnected: boolean
     /** The commit the checkout was taken at: this commit, or a later one of the same review. */
     checkoutCommit: CommitSummary
 }
@@ -335,11 +416,21 @@ function buildPrompt(commit: CommitSummary, patch: string, context: PromptContex
             ? "The checkout is the repository as it is right after this commit."
             : `The checkout is the repository at a later commit of the same branch ("${context.checkoutCommit.subject}"), so it also holds changes made after this commit.`
 
+    let ticketSection: string
+    if (context.tickets.length > 0) {
+        ticketSection = context.tickets.map(describeTicket).join("\n\n")
+    } else if (context.isLinearConnected) {
+        ticketSection = "(the commit message names no ticket that could be read)"
+    } else {
+        ticketSection = "(Linear is not connected, so no ticket could be read)"
+    }
+
     return [
         INSTRUCTIONS,
         checkoutNote,
         `Commit subject: ${commit.subject}`,
         `Commit body:\n${commit.body || "(none)"}`,
+        `Linear ticket:\n${ticketSection}`,
         `Files:\n${files}`,
         `Patch:\n${shortenPatch(patch)}`,
     ].join("\n\n")
