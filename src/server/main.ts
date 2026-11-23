@@ -4,6 +4,7 @@ import { join } from "node:path"
 
 import { challengeAnswer } from "./browserAccess"
 import { applyMigrations, openDatabase } from "./database"
+import { keepEditorCheckoutsTidy } from "./editor"
 import { EventBus } from "./events"
 import { createAppServer, readWebBuild } from "./http"
 import { createMarkService } from "./marks"
@@ -47,6 +48,8 @@ async function main(): Promise<void> {
     const token = await loadOrCreateToken()
     const database = openDatabase()
     const events = new EventBus()
+    // Not awaited: tidying old checkouts should not hold up the start.
+    keepEditorCheckoutsTidy()
 
     const reviews = createReviewService(database, events)
 

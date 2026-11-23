@@ -1,11 +1,11 @@
 import { parsePatchFiles, type FileDiffMetadata } from "@pierre/diffs"
-import { useQuery } from "@tanstack/react-query"
+import { useMutation, useQuery } from "@tanstack/react-query"
 import { useEffect, useMemo, useRef, useState } from "react"
 
 import type { FileChange, ReadyReviewSnapshot, Settings, SettingsPatch } from "../../shared/review"
 import type { FileReviewState } from "../../shared/reviewState"
 import { trpc } from "../api"
-import { ChevronDownIcon, ChevronUpIcon, SearchIcon, SidebarIcon } from "../icons"
+import { ChevronDownIcon, ChevronUpIcon, EditorIcon, SearchIcon, SidebarIcon } from "../icons"
 import { useShortcuts } from "../useShortcuts"
 
 import styles from "./ChangePane.module.css"
@@ -126,6 +126,7 @@ export function ChangePane(props: ChangePaneProps) {
 
     const [storyPath, setStoryPath] = useState<string | null>(null)
     const [isSearchOpen, setIsSearchOpen] = useState(false)
+    const openInEditor = useMutation(trpc.reviews.openInEditor.mutationOptions())
 
     const visibleFiles = files.filter((file) => !(settings.hideReviewed && props.stateOfFile(file) === "reviewed"))
     const isFolded = (file: FileChange): boolean =>
@@ -222,6 +223,9 @@ export function ChangePane(props: ChangePaneProps) {
         d: () => currentFile && showChangesSince(currentFile),
         f: () => props.onSetAllFolds(visibleFiles, !areAllFolded),
         u: () => props.onChangeSettings({ diffStyle: settings.diffStyle === "split" ? "unified" : "split" }),
+        // Opening the editor checks the commit out, which is more than a slip of a finger should start: it takes
+        // Shift.
+        E: () => !openInEditor.isPending && openInEditor.mutate({ reviewId, sha: pinned.commit.sha }),
         c: props.onToggleRailFiles,
         C: props.onToggleAllRailFiles,
         "[": () => props.onChangeSettings({ showRail: !settings.showRail }),
@@ -282,6 +286,16 @@ export function ChangePane(props: ChangePaneProps) {
                 </button>
                 <button
                     type="button"
+                    className={styles.iconButton}
+                    disabled={openInEditor.isPending}
+                    aria-label="Open this commit in VS Code"
+                    title="Open the repository at this commit in VS Code (Shift+E)"
+                    onClick={() => openInEditor.mutate({ reviewId, sha: pinned.commit.sha })}
+                >
+                    <EditorIcon />
+                </button>
+                <button
+                    type="button"
                     className={styles.toolbarButton}
                     onClick={() => props.onSetAllFolds(visibleFiles, !areAllFolded)}
                 >
@@ -296,6 +310,16 @@ export function ChangePane(props: ChangePaneProps) {
                     <button type="button" onClick={props.onUpdate}>
                         Update
                     </button>
+                </div>
+            )}
+            {openInEditor.isPending && (
+                <div className={styles.notice} role="status">
+                    Checking this commit out and opening it in VS Code…
+                </div>
+            )}
+            {openInEditor.isError && (
+                <div className={`${styles.notice} ${styles.noticeError}`} role="alert">
+                    Could not open VS Code. {openInEditor.error.message}
                 </div>
             )}
 

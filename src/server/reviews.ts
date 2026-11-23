@@ -12,6 +12,7 @@ import {
 import { DEFAULT_VIEW_STATE, viewStateSchema } from "../shared/review.schema"
 
 import type { Database } from "./database"
+import { openCommitInEditor } from "./editor"
 import type { EventBus } from "./events"
 import type { Review } from "./generated/prisma/client"
 import { readChangeSet, readCommits, readFileAtRevision, readFilePatch } from "./git/changes"
@@ -238,6 +239,13 @@ export function createReviewService(database: Database, events: EventBus) {
         /** A file's text at a commit, or null when the commit has no such file. */
         async fileAt(reviewId: string, sha: string, path: string): Promise<string | null> {
             return readFileAtRevision((await requireReview(reviewId)).repositoryKey, sha, path)
+        },
+
+        /** Opens the repository at a commit in the user's editor and returns the folder it opened. */
+        async openInEditor(reviewId: string, sha: string): Promise<string> {
+            const review = await requireReview(reviewId)
+
+            return openCommitInEditor(review.repositoryKey, review.repositoryPath, sha)
         },
 
         /** The patch of one file for a selection, without reading the rest of the change. */

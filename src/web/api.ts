@@ -13,7 +13,7 @@ const url = `${runtime.serverUrl}/trpc`
  * sent as one batch, and a batch is answered when its slowest member is. So these travel alone: next to them in
  * a batch, a quick request would wait as long as they do.
  */
-const SLOW_REQUESTS = new Set(["reviews.open"])
+const SLOW_REQUESTS = new Set(["reviews.open", "reviews.openInEditor"])
 
 /**
  * The socket the event stream travels over. A browser gives an address six connections for requests, shared by

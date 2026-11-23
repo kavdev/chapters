@@ -102,6 +102,10 @@ export function createAppRouter(services: Services) {
                 contents: await reviews.fileAt(input.reviewId, input.sha, input.path),
             })),
 
+            openInEditor: protectedProcedure
+                .input(commitInput)
+                .mutation(async ({ input }) => ({ directory: await reviews.openInEditor(input.reviewId, input.sha) })),
+
             filePatch: protectedProcedure
                 .input(reviewInput.extend({ selection: changeSelectionSchema, paths: z.array(z.string()).min(1) }))
                 .query(async ({ input }) => ({

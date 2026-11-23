@@ -36,7 +36,8 @@ function unitValue(text: string): string {
 function unitText(): string {
     const tsxCli = createRequire(import.meta.url).resolve("tsx/cli")
     const path = process.env.PATH ?? ""
-    const passedThrough = ["CHAPTERS_PORT", "CHAPTERS_DATA_DIR", "XDG_DATA_HOME"]
+    // WSL_DISTRO_NAME is how VS Code's `code` command knows it runs under WSL. Without it, it hangs.
+    const passedThrough = ["CHAPTERS_PORT", "CHAPTERS_DATA_DIR", "CHAPTERS_EDITOR", "XDG_DATA_HOME", "WSL_DISTRO_NAME"]
         .filter((name) => process.env[name])
         .map((name) => `Environment=${unitValue(`${name}=${process.env[name]}`)}`)
 

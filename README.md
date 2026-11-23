@@ -48,6 +48,9 @@ instead of as a service.
 - **Story** (on a file changed by several chapters): the file as each of those chapters left it.
 - **Search** (the magnifier, or `/`): file names and code across the whole repository as it was at the open
   commit.
+- **Open in VS Code** (the brackets): checks the commit out as a detached worktree under the data directory and
+  opens it in the editor. `CHAPTERS_EDITOR` names a different command than `code`. A checkout not opened for a
+  day is removed, unless something is working in it or it has changes.
 
 In the rail, opening a chapter shows its files, and they stay shown until hidden. The rail's right edge can be dragged
 to make it wider (double-click sets it back). The chapter list is one stop for `Tab`:
@@ -73,6 +76,7 @@ them.
 | `Shift+C`             | Show or hide every chapter's files                  |
 | `[`                   | Show or hide the rail                               |
 | `/`                   | Search the code at this commit                      |
+| `Shift+E`             | Open the commit in VS Code                          |
 | `?`                   | The display settings, with this list of keys        |
 
 A key is told from its capital by `Shift` alone, so the keys work the same with Caps Lock on.
@@ -106,7 +110,7 @@ is down is sent nothing.
 ## Where things are kept
 
 `~/.local/share/chapters/` (or `$XDG_DATA_HOME/chapters`, or `$CHAPTERS_DATA_DIR`) holds the database, the access
-token and the server log. `CHAPTERS_PORT` changes the port.
+token, the editor checkouts and the server log. `CHAPTERS_PORT` changes the port.
 
 In a repository, Chapters only adds refs of its own: `refs/chapters/reviewed/<sha>` to keep a commit you
 reviewed a file in, so what changed since can still be shown after the branch is rewritten.
