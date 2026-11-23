@@ -23,6 +23,16 @@ export function countChecks(checks: readonly PullRequestCheck[]): CheckTotals {
     return totals
 }
 
+/**
+ * Whether the checks stand in the way of approving. A failed or still-running check does. Skipped checks don't,
+ * and neither does having none: a draft's checks are skipped, and some repositories run none.
+ */
+export function areChecksGreen(checks: readonly PullRequestCheck[]): boolean {
+    const totals = countChecks(checks)
+
+    return totals.failed === 0 && totals.pending === 0
+}
+
 /** The state that says the most about a set of checks: the first of failed, running, passed and skipped. */
 export function worstCheckState(checks: readonly PullRequestCheck[]): CheckState | null {
     const totals = countChecks(checks)
@@ -33,6 +43,25 @@ export function worstCheckState(checks: readonly PullRequestCheck[]): CheckState
 /** Whether a pull request has the approval it needs, by GitHub's verdict or by the signed-in user's own. */
 export function isApproved(overview: PullRequestOverview): boolean {
     return overview.reviewDecision === "approved" || overview.isApprovedByViewer
+}
+
+/** What still stands between a pull request and approving it, as sentences for the reader. Empty when ready. */
+export function approvalBlockers(overview: PullRequestOverview, reviewedFiles: number, totalFiles: number): string[] {
+    const totals = countChecks(overview.checks)
+    const blockers: string[] = []
+
+    if (reviewedFiles < totalFiles) {
+        const left = totalFiles - reviewedFiles
+        blockers.push(`${left} ${left === 1 ? "file is" : "files are"} not reviewed yet.`)
+    }
+    if (totals.failed > 0) {
+        blockers.push(`${totals.failed} ${totals.failed === 1 ? "check has" : "checks have"} failed.`)
+    }
+    if (totals.pending > 0) {
+        blockers.push(`${totals.pending} ${totals.pending === 1 ? "check is" : "checks are"} still running.`)
+    }
+
+    return blockers
 }
 
 /** Where the Chapters server hands out an attachment it loaded from GitHub. The address goes in `?url=`. */

@@ -1,6 +1,7 @@
 import { tracked } from "@trpc/server"
 import { z } from "zod"
 
+import { actionKeySchema, registeredActionSchema } from "../shared/action.schema"
 import type { ServerEvent } from "../shared/events"
 import {
     changeSelectionSchema,
@@ -11,6 +12,7 @@ import {
     viewStateSchema,
 } from "../shared/review.schema"
 
+import type { ActionService } from "./actions"
 import type { EventBus } from "./events"
 import type { GuideService } from "./guides"
 import type { MarkService } from "./marks"
@@ -24,6 +26,7 @@ export type Services = {
     marks: MarkService
     guides: GuideService
     settings: SettingsService
+    actions: ActionService
     /** Identifies the built page bundle, so a page can tell that it is older than the one on disk. */
     buildId: () => Promise<string>
     /** Answers the command line's challenge with the token (see `challengeAnswer`). */
@@ -35,7 +38,7 @@ const reviewInput = z.object({ reviewId: z.string() })
 const commitInput = reviewInput.extend({ sha: z.string().regex(/^[0-9a-f]{7,64}$/) })
 
 export function createAppRouter(services: Services) {
-    const { events, reviews, marks, guides, settings } = services
+    const { events, reviews, marks, guides, settings, actions } = services
 
     return router({
         /**
@@ -148,6 +151,10 @@ export function createAppRouter(services: Services) {
             lastOverview: protectedProcedure
                 .input(reviewInput)
                 .query(({ input }) => reviews.lastPullRequest(input.reviewId)),
+
+            approve: protectedProcedure
+                .input(reviewInput)
+                .mutation(({ input }) => reviews.approvePullRequest(input.reviewId)),
         }),
 
         marks: router({
@@ -220,6 +227,15 @@ export function createAppRouter(services: Services) {
             read: protectedProcedure.query(() => settings.read()),
 
             update: protectedProcedure.input(settingsPatchSchema).mutation(({ input }) => settings.update(input)),
+        }),
+
+        /** The actions registered for pull requests with `chapters action`, in the order they were registered. */
+        actions: router({
+            list: protectedProcedure.query(() => actions.list()),
+
+            add: protectedProcedure.input(registeredActionSchema).mutation(({ input }) => actions.add(input)),
+
+            remove: protectedProcedure.input(actionKeySchema).mutation(({ input }) => actions.remove(input)),
         }),
     })
 }

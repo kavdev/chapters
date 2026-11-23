@@ -418,6 +418,7 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
             )}
             {isOverviewOpen ? (
                 <PullRequestPage
+                    reviewId={reviewId}
                     overview={pullRequest}
                     error={pullRequestError}
                     isStale={isPullRequestStale}

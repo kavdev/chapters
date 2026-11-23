@@ -74,6 +74,16 @@ export function CheckIcon() {
     )
 }
 
+/** A check in a circle, for giving an approval. The bare check is for one that is given. */
+export function ApproveIcon() {
+    return (
+        <Icon>
+            <circle cx="8" cy="8" r="6.25" />
+            <path d="M5.25 8.25l2 2 3.5-4.25" />
+        </Icon>
+    )
+}
+
 export function SearchIcon() {
     return (
         <Icon>

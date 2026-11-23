@@ -1,6 +1,6 @@
 /**
  * Reading a pull request from GitHub for its overview: where it stands, its checks and the conversation under
- * it.
+ * it. Approving one is here too.
  */
 
 import type {
@@ -147,11 +147,16 @@ export function latestChecks(checks: readonly RawCheck[]): RawCheck[] {
  * - Each check run's own page. The list `gh pr view` prints links an app's check to the repository instead.
  * - Which authors are bots. `gh pr view` gives a login and nothing more.
  * - Where the base branch is now. The base commit `gh pr view` gives is where it was at the last push.
+ * - Whether GitHub takes an approval from the signed-in user: their access to the repository, whether it is
+ *   archived, and whether the pull request's conversation is locked.
  */
 const DETAILS_QUERY = `
     query ($owner: String!, $name: String!, $number: Int!) {
         repository(owner: $owner, name: $name) {
+            viewerPermission
+            isArchived
             pullRequest(number: $number) {
+                locked
                 baseRef { target { oid } }
                 comments(last: 100) { nodes { author { __typename login } } }
                 reviews(last: 100) { nodes { author { __typename login } } }
@@ -188,10 +193,19 @@ const DETAILS_QUERY = `
 
 type RawAuthored = { author: { __typename: string; login: string } | null }
 
+/** The signed-in user's access to a repository. Null when GitHub's command line is signed in as an app. */
+type ViewerPermission = "ADMIN" | "MAINTAIN" | "WRITE" | "TRIAGE" | "READ" | null
+
+/** The access that may still comment on a locked conversation. */
+const WRITE_PERMISSIONS = new Set<ViewerPermission>(["ADMIN", "MAINTAIN", "WRITE"])
+
 type RawDetailsAnswer = {
     data: {
         repository: {
+            viewerPermission: ViewerPermission
+            isArchived: boolean
             pullRequest: {
+                locked: boolean
                 baseRef: { target: { oid: string } | null } | null
                 comments: { nodes: RawAuthored[] }
                 reviews: { nodes: RawAuthored[] }
@@ -203,7 +217,7 @@ type RawDetailsAnswer = {
 
 async function readDetails(
     url: string,
-): Promise<{ checks: PullRequestCheck[]; botLogins: Set<string>; baseTipSha: string | null }> {
+): Promise<{ checks: PullRequestCheck[]; botLogins: Set<string>; baseTipSha: string | null; canApprove: boolean }> {
     const [, owner = "", name = "", , number = ""] = new URL(url).pathname.split("/")
     const output = await gh([
         "api",
@@ -217,7 +231,8 @@ async function readDetails(
         "-F",
         `number=${number}`,
     ])
-    const { pullRequest } = (JSON.parse(output) as RawDetailsAnswer).data.repository
+    const { repository } = (JSON.parse(output) as RawDetailsAnswer).data
+    const { pullRequest } = repository
     const rollup = pullRequest.commits.nodes[0]?.commit.statusCheckRollup
 
     const checks = latestChecks(rollup?.contexts.nodes ?? []).map((check) => ({
@@ -229,7 +244,14 @@ async function readDetails(
     const authors = [...pullRequest.comments.nodes, ...pullRequest.reviews.nodes].map((entry) => entry.author)
     const botLogins = new Set(authors.flatMap((author) => (author?.__typename === "Bot" ? [author.login] : [])))
 
-    return { checks, botLogins, baseTipSha: pullRequest.baseRef?.target?.oid ?? null }
+    // GitHub takes an approving review from anyone who can read the repository, though only one from someone
+    // with write access counts toward the reviews it requires. An archived repository takes none, and a locked
+    // conversation takes reviews and comments only from people with write access.
+    const permission = repository.viewerPermission
+    const canApprove =
+        permission !== null && !repository.isArchived && (!pullRequest.locked || WRITE_PERMISSIONS.has(permission))
+
+    return { checks, botLogins, baseTipSha: pullRequest.baseRef?.target?.oid ?? null, canApprove }
 }
 
 const VERDICTS: Record<string, ConversationEntry["verdict"]> = {
@@ -304,7 +326,7 @@ export type PullRequestReading = {
 
 /** Reads a pull request from GitHub. */
 export async function readPullRequest(url: string): Promise<PullRequestReading> {
-    const [output, { checks, botLogins, baseTipSha }, viewer] = await Promise.all([
+    const [output, { checks, botLogins, baseTipSha, canApprove }, viewer] = await Promise.all([
         gh(["pr", "view", url, "--json", PULL_REQUEST_FIELDS]),
         readDetails(url),
         readViewerLogin(),
@@ -319,9 +341,11 @@ export async function readPullRequest(url: string): Promise<PullRequestReading> 
         repository: repositoryOf(raw.url),
         body: raw.body,
         author: raw.author.login,
+        isOwn,
         isApprovedByViewer: raw.latestReviews.some(
             (review) => review.state === "APPROVED" && (isOwn || review.author?.login === viewer),
         ),
+        canApprove,
         state: raw.state === "MERGED" ? "merged" : raw.state === "CLOSED" ? "closed" : "open",
         isDraft: raw.isDraft,
         baseBranch: raw.baseRefName,
@@ -346,5 +370,21 @@ export async function readPullRequest(url: string): Promise<PullRequestReading> 
         baseSha: raw.baseRefOid,
         baseTipSha,
         firstCommitSha: raw.commits[0]?.oid ?? null,
+    }
+}
+
+/**
+ * Approves a pull request as the signed-in user. GitHub does not let an author approve their own pull request,
+ * so for one of the user's own this posts the `/approve` comment that the repository's bot acts on.
+ */
+export async function approvePullRequest(overview: PullRequestOverview): Promise<void> {
+    if (!overview.canApprove) {
+        throw new Error("GitHub doesn't take an approval of this pull request from you.")
+    }
+
+    if (overview.isOwn) {
+        await gh(["pr", "comment", overview.url, "--body", "/approve"])
+    } else {
+        await gh(["pr", "review", overview.url, "--approve"])
     }
 }

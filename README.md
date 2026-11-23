@@ -77,31 +77,71 @@ recording plays large over the page too: by a click on its thumbnail (Ctrl+click
 - GitHub is asked again every minute while the page is on screen. New commits on the pull request are
   fetched then, so the review follows a push by someone else without being reopened. A pull request that was
   renamed gives the review its new title, unless the review was opened with a `--title` of your own.
+- One button sits beside the title, for what comes next. Its arrow drops every action down, each with what it
+  does or why it can't be used right now: Approve, and the [actions](#actions) you registered.
+- **Approve** asks first, and its dialog lists what is not ready: files not reviewed, checks failed or still
+  running. A draft cannot be approved. It is offered when GitHub takes an approval from you: you can read the
+  repository, it isn't archived, and the conversation isn't locked, or you have write access. GitHub does not let
+  an author approve their own pull request, so on one of your own it posts the comment `/approve` for a bot of
+  the repository to act on.
+- What comes next is decided in this order, passing over a step you have no action for: a pull request with no
+  file reviewed and no approval starts with your start action, one that is behind its base or in conflict is
+  caught up, one that is not approved is approved, and an approved one is landed.
+
+### Actions
+
+An action copies a command for a pull request, such as one of your agent's skills, to paste wherever that agent
+works on it. Nothing runs in Chapters. None come with it: you register the commands your own agent has.
+
+```sh
+chapters action add pr-review --label "PR review" --stage start --command "/pr-review {number}"
+chapters action add catch-up --stage catch-up --command /catch-up
+chapters action add land --stage land --command /land --description "Paste it into the agent's thread."
+chapters action list
+chapters action remove land
+```
+
+- `--command` is what a press copies. `{number}`, `{branch}`, `{base}` and `{url}` are filled in from the pull
+  request.
+- `--stage` says when the action can be used and when it is the button beside the title:
+
+    | Stage      | Can be used                                                | Is the button                                   |
+    | ---------- | ---------------------------------------------------------- | ----------------------------------------------- |
+    | `start`    | always                                                     | while no file is reviewed and it isn't approved |
+    | `catch-up` | while the branch is behind its base or in conflict with it | then                                            |
+    | `land`     | once it is approved and its checks are green               | once it is approved                             |
+    | none       | always                                                     | never                                           |
+
+- `--label` names it in the menu, `catch-up` being "Catch up" when none is given. `--description` is the line
+  under it, which otherwise says what it copies.
+- `--repo owner/name` keeps an action to one repository, where it stands in for one of the same name registered
+  for every repository. Adding a name again replaces it.
+- Of several actions in one stage, all are in the menu and the first one registered is the button.
 
 ### Keys
 
-| Key                   | Does                                                |
-| --------------------- | --------------------------------------------------- |
-| `J` / `K`             | Next / previous commit                              |
-| `Shift+J` / `Shift+K` | Next / previous commit with files left to review    |
-| `1` to `9`            | Go to that chapter                                  |
-| `N`                   | Go to a chapter by number                           |
-| `↓` / `↑`             | Next / previous file                                |
-| `Space`               | Fold or unfold the file                             |
-| `F`                   | Fold or unfold every file                           |
-| `U`                   | Split or unified diff                               |
-| `R`                   | Mark the file reviewed                              |
-| `S`                   | Open the file's story (`W` in it: the whole file)   |
-| `D`                   | Show what changed in the file since you reviewed it |
-| `C`                   | Show or hide this chapter's files in the rail       |
-| `Shift+C`             | Show or hide every chapter's files                  |
-| `[`                   | Show or hide the rail                               |
-| `/`                   | Search the code at this commit                      |
-| `Shift+E`             | Open the commit in VS Code                          |
-| `Ctrl+Enter`          | In Write guides: start                              |
-| `G`                   | Write guides                                        |
-| `O`                   | Pull request overview, and back                     |
-| `?`                   | The display settings, with this list of keys        |
+| Key                   | Does                                                 |
+| --------------------- | ---------------------------------------------------- |
+| `J` / `K`             | Next / previous commit                               |
+| `Shift+J` / `Shift+K` | Next / previous commit with files left to review     |
+| `1` to `9`            | Go to that chapter                                   |
+| `N`                   | Go to a chapter by number                            |
+| `↓` / `↑`             | Next / previous file                                 |
+| `Space`               | Fold or unfold the file                              |
+| `F`                   | Fold or unfold every file                            |
+| `U`                   | Split or unified diff                                |
+| `R`                   | Mark the file reviewed                               |
+| `S`                   | Open the file's story (`W` in it: the whole file)    |
+| `D`                   | Show what changed in the file since you reviewed it  |
+| `C`                   | Show or hide this chapter's files in the rail        |
+| `Shift+C`             | Show or hide every chapter's files                   |
+| `[`                   | Show or hide the rail                                |
+| `/`                   | Search the code at this commit                       |
+| `Shift+E`             | Open the commit in VS Code                           |
+| `Ctrl+Enter`          | In Write guides: start                               |
+| `G`                   | Write guides                                         |
+| `O`                   | Pull request overview, and back (`A` in it: approve) |
+| `?`                   | The display settings, with this list of keys         |
 
 A key is told from its capital by `Shift` alone, so the keys work the same with Caps Lock on.
 

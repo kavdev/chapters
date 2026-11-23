@@ -16,3 +16,5 @@ export type ServerEvent =
     /** A commit's guide started, finished or failed. */
     | { type: "guidesChanged" }
     | { type: "settingsChanged" }
+    /** An action for pull requests was registered or removed with `chapters action`. */
+    | { type: "actionsChanged" }

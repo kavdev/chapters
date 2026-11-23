@@ -15,7 +15,7 @@ import { DEFAULT_VIEW_STATE, viewStateSchema } from "../shared/review.schema"
 
 import type { Database } from "./database"
 import { openCommitInEditor } from "./editor"
-import { readPullRequest, type PullRequestReading } from "./github/pullRequest"
+import { approvePullRequest, readPullRequest, type PullRequestReading } from "./github/pullRequest"
 import type { EventBus } from "./events"
 import type { Review } from "./generated/prisma/client"
 import { readChangeSet, readCommits, readFileAtRevision, readFilePatch } from "./git/changes"
@@ -308,6 +308,18 @@ export function createReviewService(database: Database, events: EventBus) {
 
             // A reading stored by an older version, in a shape this one doesn't know, counts as none.
             return parsed.success ? parsed.data : null
+        },
+
+        /** Approves the review's pull request as the signed-in GitHub user. */
+        async approvePullRequest(reviewId: string): Promise<void> {
+            const review = await requireReview(reviewId)
+            if (!review.pullRequestUrl) {
+                throw new Error("This review is not of a pull request.")
+            }
+
+            const { overview } = await readPullRequest(review.pullRequestUrl)
+            await approvePullRequest(overview)
+            pullRequestReadings.delete(reviewId)
         },
 
         /**

@@ -45,11 +45,19 @@ export const pullRequestOverviewSchema = z.object({
     repository: z.string(),
     body: z.string(),
     author: z.string(),
+    /** Whether the signed-in GitHub user wrote it. GitHub won't let them approve it, so a bot does on request. */
+    isOwn: z.boolean(),
     /**
      * Whether the signed-in user's approval is on it: their own approving review or, on a pull request of their
      * own, anyone's, since there the approval they asked for is submitted by a bot.
      */
     isApprovedByViewer: z.boolean(),
+    /**
+     * Whether GitHub takes an approval from the signed-in user: they can read the repository, it isn't archived,
+     * and the conversation isn't locked to them. On a pull request of their own, whether they can post the
+     * `/approve` comment, which the same rules allow.
+     */
+    canApprove: z.boolean(),
     state: z.enum(["open", "merged", "closed"]),
     isDraft: z.boolean(),
     baseBranch: z.string(),

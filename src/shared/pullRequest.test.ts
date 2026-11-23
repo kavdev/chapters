@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 
 import {
+    approvalBlockers,
+    areChecksGreen,
     isApproved,
     isGitHubAttachment,
     loomRecordingOf,
@@ -22,7 +24,9 @@ function pullRequest(changes: Partial<PullRequestOverview> = {}): PullRequestOve
         repository: "owner/name",
         body: "",
         author: "someone",
+        isOwn: false,
         isApprovedByViewer: false,
+        canApprove: true,
         state: "open",
         isDraft: false,
         baseBranch: "main",
@@ -39,6 +43,18 @@ function pullRequest(changes: Partial<PullRequestOverview> = {}): PullRequestOve
     }
 }
 
+describe("areChecksGreen", () => {
+    it("holds for passed and skipped checks, and for none at all", () => {
+        expect(areChecksGreen([check("passed"), check("skipped")])).toBe(true)
+        expect(areChecksGreen([])).toBe(true)
+    })
+
+    it("fails on a failed check and on one still running", () => {
+        expect(areChecksGreen([check("passed"), check("failed")])).toBe(false)
+        expect(areChecksGreen([check("passed"), check("pending")])).toBe(false)
+    })
+})
+
 describe("worstCheckState", () => {
     it("puts a failure before a running check, and both before a pass", () => {
         expect(worstCheckState([check("passed"), check("pending"), check("failed")])).toBe("failed")
@@ -48,6 +64,22 @@ describe("worstCheckState", () => {
 
     it("is null without checks", () => {
         expect(worstCheckState([])).toBeNull()
+    })
+})
+
+describe("approvalBlockers", () => {
+    it("is empty when every file is reviewed and the checks are green", () => {
+        expect(approvalBlockers(pullRequest(), 5, 5)).toEqual([])
+    })
+
+    it("names each thing that is not ready", () => {
+        const overview = pullRequest({ checks: [check("failed"), check("pending"), check("pending")] })
+
+        expect(approvalBlockers(overview, 3, 5)).toEqual([
+            "2 files are not reviewed yet.",
+            "1 check has failed.",
+            "2 checks are still running.",
+        ])
     })
 })
 

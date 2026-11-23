@@ -6,6 +6,7 @@ import { signInLink } from "../server/browserAccess"
 import { serverLogFile, webBuildDirectory } from "../server/paths"
 import { ROOT_BASE } from "../shared/review"
 
+import { action } from "./actions"
 import {
     createClient,
     ensureServerRunning,
@@ -35,6 +36,14 @@ const USAGE = `Usage:
   chapters stop      Stop the background server.
   chapters status    Say whether the server is running.
   chapters serve     Run the server in this terminal instead.
+  chapters action add <name> --command <text> [--label <text>] [--description <text>]
+                             [--stage start|catch-up|land] [--repo owner/name]
+      Offer an action in a pull request's menu. A press copies the command, with {number}, {branch}, {base} and
+      {url} filled in. The stage says when it can be used and when it is the button: start while no file is
+      reviewed, catch-up while the branch is behind its base, land once it is approved. --repo keeps it to one
+      repository. The same name again replaces it.
+  chapters action list | remove <name> [--repo owner/name]
+      List the registered actions, or remove one.
   chapters service install | uninstall
       Keep the server running as a systemd user service, so it outlives the terminal or agent thread that
       started it and comes back after a crash or a reboot.
@@ -153,6 +162,8 @@ async function main(): Promise<void> {
             return stop()
         case "service":
             return service(args[0])
+        case "action":
+            return action(args[0], args.slice(1))
         default:
             console.log(USAGE)
             process.exitCode = command === undefined || command === "help" || command === "--help" ? 0 : 1

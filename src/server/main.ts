@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto"
 import { chmod, mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 
+import { createActionService } from "./actions"
 import { challengeAnswer } from "./browserAccess"
 import { applyMigrations, openDatabase } from "./database"
 import { keepEditorCheckoutsTidy } from "./editor"
@@ -62,6 +63,7 @@ async function main(): Promise<void> {
         marks: createMarkService(database, events),
         guides,
         settings: createSettingsService(database, events),
+        actions: createActionService(database, events),
         buildId: async () => (await readWebBuild())?.script ?? "unbuilt",
         answerChallenge: (challenge) => challengeAnswer(token, challenge),
     })

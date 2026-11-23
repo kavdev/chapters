@@ -14,11 +14,26 @@
 }
 
 .toolbarLink svg,
+.actions svg,
 .checkListButton svg,
 .check > svg:last-child {
     flex: none;
     width: 12px;
     height: 12px;
+}
+
+/* The title and its lines on the left, what can be done on the right. Narrow, the actions go underneath. */
+.heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px 20px;
+}
+
+.headingText {
+    flex: 1 1 420px;
+    min-width: 0;
 }
 
 /* Beside the toolbar's title while the last reading is on screen and GitHub is being asked again. */
@@ -116,6 +131,195 @@
 .row dd {
     margin: 0;
     overflow-wrap: anywhere;
+}
+
+/* The button for what comes next and, joined to its right side, the arrow that drops every action down. */
+.actions {
+    position: relative;
+    display: flex;
+    flex: none;
+}
+
+.action {
+    position: relative;
+    display: inline-flex;
+}
+
+.primary,
+.secondary {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--control);
+    color: var(--text);
+    font-weight: var(--weight-medium);
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.secondary:hover:not(.disabled) {
+    background: var(--hover);
+}
+
+.primary {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--accent-text);
+}
+
+.primary:hover {
+    border-color: var(--accent-hover);
+    background: var(--accent-hover);
+}
+
+.disabled {
+    color: var(--faint);
+    cursor: default;
+}
+
+.disabled kbd {
+    opacity: 0.5;
+}
+
+/* Why an action is disabled, or what it will do. Shown under it while it is pointed at or has the focus. */
+.hint {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 30;
+    display: none;
+    width: max-content;
+    max-width: min(300px, 70vw);
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--overlay);
+    box-shadow: var(--shadow-high);
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.45;
+}
+
+.action:hover .hint,
+.action:focus-within .hint {
+    display: block;
+}
+
+/* The menu takes the hint's place while it is open. */
+.actions[data-open] .hint {
+    display: none;
+}
+
+/* What the button says and what it says after a press lie in one cell, which is as wide as the wider of them. */
+.splitMain {
+    display: inline-grid;
+    justify-items: center;
+    border-radius: var(--radius) 0 0 var(--radius);
+}
+
+.splitWords {
+    display: inline-flex;
+    grid-area: 1 / 1;
+    align-items: center;
+    gap: 6px;
+}
+
+/* The button's own words while what a press did is said over them: they keep their place and are not seen. */
+.splitWords.replaced {
+    visibility: hidden;
+}
+
+/* What a press copied is said under the button for as long as the button says so, pointed at or not. */
+.action[data-copied] .hint {
+    display: block;
+}
+
+.hint code {
+    font-family: var(--font-mono);
+}
+
+.splitMore {
+    margin-left: -1px;
+    padding: 5px 7px;
+    border-radius: 0 var(--radius) var(--radius) 0;
+}
+
+/* The arrow keeps its own colour beside a disabled button: the menu can always be opened. */
+.splitMore.disabled {
+    color: var(--muted);
+    cursor: pointer;
+}
+
+.splitMore.secondary:hover,
+.splitMore[aria-expanded="true"].secondary {
+    background: var(--hover);
+}
+
+/* On a filled button a line in the page's colour parts the arrow from the words. */
+.splitMore.primary {
+    border-left-color: color-mix(in srgb, var(--accent-text) 30%, var(--accent));
+}
+
+/* Every action, dropped down from the button. Each says what it does, or why it can't be used. */
+.menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 30;
+    display: grid;
+    width: max-content;
+    min-width: 250px;
+    max-width: min(340px, 80vw);
+    padding: 4px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--overlay);
+    box-shadow: var(--shadow-high);
+}
+
+.menuItem {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 1px 12px;
+    padding: 6px 8px;
+    border-radius: var(--radius);
+    text-align: left;
+}
+
+.menuItem:hover:not([aria-disabled="true"]),
+.menuItem:focus-visible {
+    background: var(--menu-hover);
+}
+
+.menuItem[aria-disabled="true"] {
+    cursor: default;
+}
+
+.menuItem[aria-disabled="true"] .menuLabel {
+    color: var(--faint);
+}
+
+.menuLabel {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.menuNext {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.menuNote {
+    grid-column: 1 / -1;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.4;
+    white-space: normal;
 }
 
 /*

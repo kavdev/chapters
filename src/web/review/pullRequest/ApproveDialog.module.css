@@ -1,0 +1,79 @@
+.dialog {
+    width: min(460px, calc(100vw - 48px));
+}
+
+.body {
+    display: grid;
+    gap: 12px;
+    padding: 8px 16px 4px;
+    color: var(--muted);
+    line-height: 1.5;
+}
+
+.body code {
+    padding: 1px 4px;
+    border-radius: var(--radius-sm);
+    background: var(--hover);
+    color: var(--text);
+}
+
+.blockers {
+    padding: 8px 12px;
+    border-radius: var(--radius);
+    background: var(--warning-surface);
+    color: var(--warning);
+}
+
+.blockersTitle {
+    font-weight: 600;
+}
+
+.blockers ul {
+    padding-left: 18px;
+    list-style: disc;
+}
+
+.error {
+    color: var(--danger);
+    overflow-wrap: anywhere;
+}
+
+/* The buttons answer the question above them, so they sit at the right with no line between. */
+.footer {
+    justify-content: flex-end;
+    border-top: 0;
+}
+
+.cancel,
+.confirm {
+    padding: 5px 14px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--control);
+    font-weight: var(--weight-medium);
+}
+
+.cancel:hover {
+    background: var(--hover);
+}
+
+.confirm {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--accent-text);
+}
+
+.confirm:hover:not(:disabled) {
+    border-color: var(--accent-hover);
+    background: var(--accent-hover);
+}
+
+.confirm:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.body strong {
+    color: var(--text);
+    font-weight: 600;
+}

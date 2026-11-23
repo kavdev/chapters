@@ -33,6 +33,9 @@ function refetchWhatChanged(event: ServerEvent): void {
         case "settingsChanged":
             void queryClient.invalidateQueries(trpc.settings.pathFilter())
             break
+        case "actionsChanged":
+            void queryClient.invalidateQueries(trpc.actions.pathFilter())
+            break
         case "hello":
             break
     }

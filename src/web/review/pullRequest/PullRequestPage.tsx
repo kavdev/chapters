@@ -1,8 +1,11 @@
+import { useMutation, useQuery } from "@tanstack/react-query"
 import { useState } from "react"
 
-import type { PullRequestOverview } from "../../../shared/pullRequest"
+import { actionsForRepository } from "../../../shared/action"
+import { approvalBlockers, type PullRequestOverview } from "../../../shared/pullRequest"
 import type { Settings, SettingsPatch } from "../../../shared/review"
 import type { Progress } from "../../../shared/reviewState"
+import { queryClient, trpc } from "../../api"
 import { GitHubMarkdown } from "../../GitHubMarkdown"
 import { Skeleton, Spinner } from "../../Skeleton"
 import { ExternalLinkIcon, SidebarIcon } from "../../icons"
@@ -10,18 +13,23 @@ import { useShortcuts } from "../../useShortcuts"
 import paneStyles from "../ChangePane.module.css"
 import { StateIcon } from "../StateIcon"
 
+// The dialog comes before the sections so that its stylesheet loads before the overview's.
+import { ApproveDialog } from "./ApproveDialog"
+import { Actions } from "./Actions"
 import { Conversation } from "./Conversation"
+import { actionsOf, approvalStateOf } from "./pullRequestActions"
 import styles from "./PullRequestPage.module.css"
 import { StandingChip } from "./PullRequestStatus"
 import { Readiness } from "./Readiness"
 import { ReadinessRow } from "./ReadinessRow"
 
 type PullRequestPageProps = {
+    reviewId: string
     /** The pull request as GitHub has it, or undefined until it has been read. */
     overview: PullRequestOverview | undefined
     /** Why GitHub could not be read, when it couldn't. What was read before stays on screen. */
     error: string | null
-    /** True while `overview` is the last reading and GitHub is being asked again. */
+    /** True while `overview` is the last reading and GitHub is being asked again. Nothing can be acted on then. */
     isStale: boolean
     /** The review's title, which is on hand before GitHub has answered: "#6867 Added sorting to the search…". */
     title: string
@@ -40,14 +48,41 @@ type PullRequestPageProps = {
 }
 
 /**
- * The pull request overview, shown in place of a commit: the title, where the pull request stands, then its
- * description and the conversation under it.
+ * The pull request overview, shown in place of a commit: the title with what can be done beside it, where the
+ * pull request stands, then its description and the conversation under it.
  *
- * `O` or Escape returns to the commit that was open.
+ * `O` or Escape returns to the commit that was open, and `A` asks to approve.
  */
 export function PullRequestPage(props: PullRequestPageProps) {
-    const { overview, progress, settings } = props
+    const { reviewId, overview, progress, settings } = props
+    const [isApproveOpen, setIsApproveOpen] = useState(false)
     const [isCheckListOpen, setIsCheckListOpen] = useState(false)
+    const [isActionMenuOpen, setIsActionMenuOpen] = useState(false)
+
+    const approve = useMutation(
+        trpc.pullRequest.approve.mutationOptions({
+            onSuccess: () => {
+                setIsApproveOpen(false)
+                void queryClient.invalidateQueries(trpc.pullRequest.overview.queryFilter({ reviewId }))
+            },
+        }),
+    )
+    const approval = overview ? approvalStateOf(overview, approve.isSuccess, props.isStale) : null
+    const blockers = overview ? approvalBlockers(overview, progress.reviewed, progress.total) : []
+    // The actions registered with `chapters action add`. If they can't be read, the menu goes on without them.
+    const registeredQuery = useQuery(trpc.actions.list.queryOptions())
+    const registered = registeredQuery.data ?? (registeredQuery.isError ? [] : null)
+    const actions =
+        overview && approval && registered
+            ? actionsOf({
+                  overview,
+                  approval,
+                  registered: actionsForRepository(registered, overview.repository),
+                  reviewed: progress.reviewed,
+                  total: progress.total,
+                  isStale: props.isStale,
+              })
+            : null
 
     // The keys 1 to 9 open those chapters, as they do while a commit is on screen.
     const chapterKeys = Object.fromEntries(
@@ -59,7 +94,8 @@ export function PullRequestPage(props: PullRequestPageProps) {
         // The rail's own buttons show these keys, so they work here as they do beside a commit.
         C: props.onToggleAllRailFiles,
         g: props.onAskForGuides,
-        // Escape closes the innermost thing that is open: the list of checks first, then the overview.
+        // Escape closes the innermost thing that is open: the list of checks first, then the overview. The menu
+        // of actions closes itself on it, since these keys rest while a menu is open.
         Escape: () => {
             if (isCheckListOpen) {
                 setIsCheckListOpen(false)
@@ -67,6 +103,7 @@ export function PullRequestPage(props: PullRequestPageProps) {
                 props.onClose()
             }
         },
+        a: () => overview?.canApprove && approval?.reason === null && setIsApproveOpen(true),
         "[": () => props.onChangeSettings({ showRail: !settings.showRail }),
         ...chapterKeys,
     })
@@ -111,7 +148,18 @@ export function PullRequestPage(props: PullRequestPageProps) {
                 {!overview && !props.error && <LoadingOverview title={props.title} progress={progress} />}
                 {overview && (
                     <article className={styles.overview}>
-                        <Heading overview={overview} />
+                        <header className={styles.heading}>
+                            <Heading overview={overview} />
+                            {overview.state === "open" && actions && (
+                                <Actions
+                                    actions={actions}
+                                    isReadyToApprove={blockers.length === 0}
+                                    isMenuOpen={isActionMenuOpen}
+                                    onSetMenuOpen={setIsActionMenuOpen}
+                                    onAskToApprove={() => setIsApproveOpen(true)}
+                                />
+                            )}
+                        </header>
 
                         <section className={styles.readiness} aria-label="Where it stands">
                             <Readiness
@@ -135,6 +183,20 @@ export function PullRequestPage(props: PullRequestPageProps) {
                     </article>
                 )}
             </div>
+
+            {isApproveOpen && overview && (
+                <ApproveDialog
+                    overview={overview}
+                    blockers={blockers}
+                    isPending={approve.isPending}
+                    error={approve.error?.message ?? null}
+                    onApprove={() => approve.mutate({ reviewId })}
+                    onClose={() => {
+                        setIsApproveOpen(false)
+                        approve.reset()
+                    }}
+                />
+            )}
         </main>
     )
 }
@@ -150,14 +212,20 @@ function LoadingOverview(props: { title: string; progress: Progress }) {
 
     return (
         <article className={styles.overview} aria-busy="true" aria-label="Reading the pull request from GitHub">
-            <header>
-                <h2 className={styles.title}>
-                    {title} <span className={styles.number}>{number}</span>
-                </h2>
-                <p className={styles.meta}>
-                    <Skeleton width={44} height={16} />
-                    <Skeleton width={260} />
-                </p>
+            <header className={styles.heading}>
+                <div className={styles.headingText}>
+                    <h2 className={styles.title}>
+                        {title} <span className={styles.number}>{number}</span>
+                    </h2>
+                    <p className={styles.meta}>
+                        <Skeleton width={44} height={16} />
+                        <Skeleton width={260} />
+                    </p>
+                </div>
+                {/* The button to come, so the title wraps now as it will with it beside it. */}
+                <div className={styles.actions}>
+                    <Skeleton width={132} height={31} />
+                </div>
             </header>
 
             <section className={styles.readiness}>
@@ -195,7 +263,7 @@ function Heading(props: { overview: PullRequestOverview }) {
     const { overview } = props
 
     return (
-        <header>
+        <div className={styles.headingText}>
             <h2 className={styles.title}>
                 {overview.title} <span className={styles.number}>#{overview.number}</span>
             </h2>
@@ -211,6 +279,6 @@ function Heading(props: { overview: PullRequestOverview }) {
                     </span>
                 ))}
             </p>
-        </header>
+        </div>
     )
 }
