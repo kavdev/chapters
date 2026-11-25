@@ -3,7 +3,7 @@ import { z } from "zod"
 
 import { actionKeySchema, registeredActionSchema } from "../shared/action.schema"
 import type { ServerEvent } from "../shared/events"
-import { noteDraftSchema } from "../shared/note.schema"
+import { noteDraftSchema, noteReplySchema } from "../shared/note.schema"
 import {
     changeSelectionSchema,
     fileMarkSchema,
@@ -190,6 +190,14 @@ export function createAppRouter(services: Services) {
             update: protectedProcedure
                 .input(noteInput.extend({ body: z.string().trim().min(1) }))
                 .mutation(({ input }) => notes.update(input.noteId, input.body)),
+
+            /**
+             * Adds a reply under a note. An agent the note was sent to answers this way, through
+             * `chapters note reply`, and the reader answers that from the page.
+             */
+            reply: protectedProcedure
+                .input(noteInput.extend({ author: noteReplySchema.shape.author, body: z.string().trim().min(1) }))
+                .mutation(({ input }) => notes.reply(input.noteId, input.author, input.body)),
 
             remove: protectedProcedure
                 .input(z.object({ noteIds: z.array(z.string()).min(1) }))

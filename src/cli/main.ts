@@ -33,6 +33,9 @@ const USAGE = `Usage:
       target: a pull request (6970 or #6970), a branch, or BASE..HEAD. Default: the current branch.
       --base: what to compare with. Default: the remote's default branch.
       --root: start at the repository's first commit, to review a default branch itself.
+  chapters note reply <note id> [--body-file <path>]
+      Answer a review note where the reader sees it: under the note, in the diff. The answer is Markdown, read
+      from the file or from standard input. The note's id comes with the notes, in brackets after each one.
   chapters start     Start the server in the background if it isn't running.
   chapters restart   Restart it, to pick up a rebuilt page or changed server code.
   chapters stop      Stop the background server.
@@ -85,6 +88,35 @@ async function open(args: string[]): Promise<void> {
     console.log(
         "Open is the link to the review, for a browser on this machine. Opened within a day, it lets that browser in.",
     )
+}
+
+/** Puts an agent's answer under a note it was sent, and prints the link to it. */
+async function note(action: string | undefined, args: string[]): Promise<void> {
+    const { values, positionals } = parseArgs({
+        args,
+        allowPositionals: true,
+        options: { "body-file": { type: "string" } },
+    })
+    const noteId = positionals[0]
+    if (action !== "reply" || !noteId) {
+        throw new Error(
+            "Usage: chapters note reply <note id> [--body-file <path>], with the answer on standard input.",
+        )
+    }
+
+    const body = (await readFile(values["body-file"] ?? "/dev/stdin", "utf8")).trim()
+    if (!body) {
+        throw new Error("No answer was given. Pass --body-file <path> or pipe the answer in.")
+    }
+
+    await ensureServerRunning()
+    const token = await readToken()
+    const { reviewId } = await createClient(token).notes.reply.mutate({ noteId, author: "agent", body })
+
+    console.log("Replied under the note. The reader sees it there now.")
+    if (reviewId) {
+        console.log(`Open:    ${signInLink(linkUrl, token, `review=${reviewId}&note=${noteId}`)}`)
+    }
 }
 
 async function status(): Promise<void> {
@@ -192,6 +224,8 @@ async function main(): Promise<void> {
             return service(args[0])
         case "linear":
             return linear(args[0], args.slice(1))
+        case "note":
+            return note(args[0], args.slice(1))
         case "action":
             return action(args[0], args.slice(1))
         default:

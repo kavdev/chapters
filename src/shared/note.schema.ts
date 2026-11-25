@@ -23,6 +23,17 @@ const noteLinesSchema = z.object({
 })
 export type NoteLines = z.infer<typeof noteLinesSchema>
 
+/**
+ * A reply under a note. An agent the note was sent to answers with `chapters note reply`, and the reader answers
+ * that in the page. The reader's reply waits to be sent like a note does.
+ */
+export const noteReplySchema = z.object({
+    author: z.enum(["agent", "reader"]),
+    body: z.string(),
+    createdAt: z.string(),
+})
+export type NoteReply = z.infer<typeof noteReplySchema>
+
 /** A commit a note points at, by what it changes and by its subject, so it is found again after a rewrite. */
 const commitReferenceSchema = z.object({ changeKey: z.string(), subject: z.string() })
 export type CommitReference = z.infer<typeof commitReferenceSchema>
@@ -42,6 +53,8 @@ export type NoteDraft = z.infer<typeof noteDraftSchema>
 /** A private note of the reader's. */
 const noteSchema = noteDraftSchema.extend({
     id: z.string(),
+    /** What was said under the note after it was written, oldest first. */
+    replies: z.array(noteReplySchema),
     /**
      * True when the commit was rewritten after the note was written and is only recognized by its subject. The
      * note's lines may have moved or be gone.

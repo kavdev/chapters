@@ -9,7 +9,7 @@ type ThreadInputProps = {
     placeholder: string
     value: string
     onChange: (value: string) => void
-    /** What the button says: "Save". */
+    /** What the button says: "Save", "Reply". */
     submitLabel: string
     /** What it says while that is under way. */
     busyLabel: string
@@ -21,7 +21,7 @@ type ThreadInputProps = {
     /** Why the last try failed, when it did. */
     error?: string | null
     onSubmit: () => void
-    /** Closes the box. */
+    /** Closes the box. Without it, the box is a standing one that only empties. */
     onCancel?: () => void
     /** What Escape does, when that is not to close the box at once. */
     onEscape?: () => void
@@ -31,8 +31,8 @@ type ThreadInputProps = {
 }
 
 /**
- * The box a note is written in. It is only a box until something is typed. Then its buttons come in, and go
- * again when it is emptied.
+ * The box everything under a line is written in: a new note, a reply. It is only a box until something is
+ * typed. Then its buttons come in, and go again when it is emptied.
  *
  * Enter is always a new line. Ctrl+Enter saves the note, and Escape closes a box that can be closed.
  *

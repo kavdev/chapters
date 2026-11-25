@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react"
 
 import {
     composeNotesMessage,
+    hasUnansweredReply,
     isWaitingToBeSent,
     noteLocation,
     noteSummary,
@@ -137,6 +138,8 @@ export function NotesDialog(props: NotesDialogProps) {
                                 {chapter.number} · {chapter.subject}
                             </h3>
                             {ofChapter.map((note) => {
+                                const isSent = note.sentAt !== null && !isWaitingToBeSent(note)
+
                                 return (
                                     <label
                                         key={note.id}
@@ -160,7 +163,10 @@ export function NotesDialog(props: NotesDialogProps) {
                                             {note.lines?.side === "deletions" ? ", before" : ""}
                                         </button>
                                         <span className={styles.summary}>{noteSummary(note)}</span>
-                                        {note.sentAt && (
+                                        {hasUnansweredReply(note) && (
+                                            <span className={`${styles.tag} ${styles.replied}`}>agent replied</span>
+                                        )}
+                                        {isSent && note.sentAt && (
                                             <span className={styles.tag} title={formatDate(note.sentAt)}>
                                                 copied
                                             </span>

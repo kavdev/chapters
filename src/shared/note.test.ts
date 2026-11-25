@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import {
     chaptersNamedIn,
     composeNotesMessage,
+    hasUnansweredReply,
     isWaitingToBeSent,
     noteLocation,
     noteSummary,
@@ -22,6 +23,7 @@ function note(changes: Partial<Note>): Note {
         path: "jobs/serializers.py",
         lines: { side: "additions", start: 213, end: 213, text: '    end = attrs.get("end_date")' },
         body: "Use the serializer field name.",
+        replies: [],
         isCommitRewritten: false,
         sentAt: null,
         createdAt: "2026-11-23T06:00:00Z",
@@ -47,11 +49,27 @@ describe("noteSummary", () => {
 })
 
 describe("isWaitingToBeSent", () => {
+    const agentReply = { author: "agent" as const, body: "Done.", createdAt: "2026-11-23T08:00:00Z" }
+    const readerReply = { author: "reader" as const, body: "Not quite.", createdAt: "2026-11-23T09:00:00Z" }
     const sent = { sentAt: "2026-11-23T07:00:00Z" }
 
     it("is true for a note that went nowhere yet", () => {
         expect(isWaitingToBeSent(note({}))).toBe(true)
         expect(isWaitingToBeSent(note(sent))).toBe(false)
+    })
+
+    it("is true again once the reader has replied under a sent note, until that is sent too", () => {
+        expect(isWaitingToBeSent(note({ ...sent, replies: [agentReply] }))).toBe(false)
+        expect(isWaitingToBeSent(note({ ...sent, replies: [agentReply, readerReply] }))).toBe(true)
+        expect(isWaitingToBeSent(note({ sentAt: "2026-11-23T10:00:00Z", replies: [agentReply, readerReply] }))).toBe(
+            false,
+        )
+    })
+
+    it("knows a note whose last word is an agent's", () => {
+        expect(hasUnansweredReply(note({ replies: [agentReply] }))).toBe(true)
+        expect(hasUnansweredReply(note({ replies: [agentReply, readerReply] }))).toBe(false)
+        expect(hasUnansweredReply(note({}))).toBe(false)
     })
 })
 
@@ -61,9 +79,11 @@ describe("composeNotesMessage", () => {
             [
                 "Review notes on #12 Fixed dates, from reading it commit by commit in Chapters.",
                 "",
+                "To answer a note where I will read it, under the note in the diff, pipe your answer to `chapters note reply <id>`. The id follows each note in brackets.",
+                "",
                 "## Chapter 2: Fixed the end date. ENG-1 (`2222222`)",
                 "",
-                "- `jobs/serializers.py:213`",
+                "- `jobs/serializers.py:213` [note note]",
                 "  ```",
                 '      end = attrs.get("end_date")',
                 "  ```",
@@ -82,6 +102,33 @@ describe("composeNotesMessage", () => {
         )
         expect(chaptersNamedIn([note({ body: "See chapter 2." })], chapters)).toEqual([])
         expect(chaptersNamedIn([note({ body: "Chapters 1 and 2 overlap." })], chapters)).toEqual([chapters[0]])
+    })
+
+    it("carries what was replied under a note, and whose words each reply is", () => {
+        const answered = note({
+            sentAt: "2026-11-23T07:00:00Z",
+            replies: [
+                {
+                    author: "agent",
+                    body: "It is the model's name.\nRenamed in chapter 3.",
+                    createdAt: "2026-11-23T08:00:00Z",
+                },
+                { author: "reader", body: "Then rename it here too.", createdAt: "2026-11-23T09:00:00Z" },
+            ],
+        })
+
+        expect(composeNotesMessage("#12 Fixed dates", chapters, [answered])).toContain(
+            [
+                "  Use the serializer field name.",
+                "",
+                "  An agent replied:",
+                "  > It is the model's name.",
+                "  > Renamed in chapter 3.",
+                "",
+                "  My reply:",
+                "  Then rename it here too.",
+            ].join("\n"),
+        )
     })
 
     it("leaves out chapters without notes", () => {

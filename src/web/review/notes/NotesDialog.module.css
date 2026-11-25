@@ -58,6 +58,12 @@
     accent-color: var(--accent);
 }
 
+/* An agent has answered under the note, and the reader has not answered that yet. */
+.tag.replied {
+    background: var(--info-surface);
+    color: var(--info);
+}
+
 .tag {
     padding: 0 7px;
     border-radius: var(--radius-full);

@@ -196,9 +196,14 @@ beside the search, have a button for the same.
   ticked. The button copies the ticked ones as one Markdown
   message, to paste into the thread of the agent that works on the branch. "Delete N ticked" removes them
   after one question. A row's file and line is a link to the note in the diff.
+- **Replies.** Each note in the message carries its id. An agent answers a note with
+  `chapters note reply <id>`, its answer on standard input, and the answer shows under the note in the diff,
+  where a box takes your reply. Your reply waits to be sent like a note, and goes out with the whole thread.
+  The command prints a link that opens the review on that note (`#review=<id>&note=<note id>`).
 - **Chapters you name.** When a note says "fold this into chapter 2" and chapter 2 has no notes of its own, the
   message lists that chapter with its SHA and subject, so the agent knows which commit you mean.
-- **A sent note** stays at its line, folded, and can be deleted or sent again.
+- **A sent note** stays at its line, folded, and can be deleted or sent again. It opens again by itself when an
+  agent replies under it.
 
 A note belongs to its commit, not to a review. It follows the commit through a rebase or an amend, and shows in
 every review of the repository that has the commit.

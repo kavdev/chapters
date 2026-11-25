@@ -37,6 +37,7 @@ import {
 } from "./pinnedCommit"
 import { ProjectDialog } from "./project/ProjectDialog"
 import { PullRequestPage } from "./pullRequest/PullRequestPage"
+import { NotesProvider, type NotesContextValue } from "./notes/NotesContext"
 import { NotesDialog } from "./notes/NotesDialog"
 import { ReadyToMergeDialog } from "./tickets/ReadyToMergeDialog"
 import { ticketsCompletedBy, ticketsOfCommit } from "./tickets/tickets"
@@ -66,6 +67,11 @@ function wasPageReloaded(): boolean {
     const [navigation] = performance.getEntriesByType("navigation")
 
     return navigation instanceof PerformanceNavigationTiming && navigation.type !== "navigate"
+}
+
+/** The note a link to the review names, as `#review=<id>&note=<note id>`. */
+function readLinkedNote(): string | null {
+    return new URLSearchParams(window.location.hash.slice(1)).get("note")
 }
 
 /**
@@ -207,6 +213,9 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
             })),
         [snapshot.commits],
     )
+    const notesContext: NotesContextValue = {
+        reviewId,
+    }
     // The Linear projects the review's tickets are in. They change slowly; the dialog asks afresh when it opens.
     const projectsQuery = useQuery(
         trpc.projects.forReview.queryOptions({ reviewId }, { staleTime: 60_000, refetchInterval: 120_000 }),
@@ -315,6 +324,26 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
         setIsOverviewOpen(false)
         setShownNote((current) => ({ noteId: cardId, request: (current?.request ?? 0) + 1 }))
     }
+
+    // A link to a note (`#review=…&note=…`), as `chapters note reply` prints one, opens on that note. The note
+    // is then taken out of the address, so a reload stays where the reader has gone since.
+    const [linkedNoteId, setLinkedNoteId] = useState(readLinkedNote)
+    useEffect(() => {
+        const follow = (): void => setLinkedNoteId(readLinkedNote())
+        window.addEventListener("hashchange", follow)
+
+        return () => window.removeEventListener("hashchange", follow)
+    }, [])
+    const latestShowNote = useRef(showNote)
+    latestShowNote.current = showNote
+    useEffect(() => {
+        const linked = notes.find((note) => note.id === linkedNoteId)
+        if (linked) {
+            latestShowNote.current(linked)
+            setLinkedNoteId(null)
+            window.history.replaceState(null, "", `#review=${reviewId}`)
+        }
+    }, [notes, linkedNoteId, reviewId])
 
     const { mutate: saveViewState } = useMutation(trpc.reviews.setViewState.mutationOptions())
     useEffect(() => {
@@ -457,175 +486,177 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
     }
 
     return (
-        <div
-            ref={workspace}
-            className={`${styles.workspace} ${settings.showRail ? "" : styles.withoutRail}`}
-            style={railWidth === null ? undefined : ({ "--rail-width": `${railWidth}px` } as CSSProperties)}
-        >
-            {settings.showRail && (
-                <CommitRail
-                    snapshot={snapshot}
-                    markIndex={markIndex}
-                    pinned={pinned}
-                    isPinnedCurrent={isPinnedCurrent}
-                    guideStates={guideStates}
-                    groupByGuide={settings.groupByGuide}
-                    groupByTicket={settings.groupByTicket}
-                    expansion={railExpansion}
-                    tickets={tickets}
-                    notes={notes}
-                    onSendNotes={openSendNotes}
-                    onShowProject={hasProject ? openProject : undefined}
-                    pullRequest={isPullRequest ? { overview: pullRequest, error: pullRequestError } : null}
-                    isOverviewOpen={isOverviewOpen}
-                    onOpenOverview={() => setIsOverviewOpen(true)}
-                    onAskForGuides={askForAllGuides}
-                    onSetExpanded={setRailExpanded}
-                    onPinCommit={openCommit}
-                    onShowFile={(sha, path) => {
-                        // A file of another commit opens that commit first. One already open stays as it is,
-                        // so its diff is not swapped for a newer version by a click in the rail.
-                        if (!(isPinnedCurrent && pinned.commit.sha === sha)) {
-                            setPinned((current) => pinCommit(snapshot, sha) ?? current)
-                        }
-                        setShownFile((current) => ({ path, request: (current?.request ?? 0) + 1 }))
-                        setIsOverviewOpen(false)
-                    }}
-                />
-            )}
-            {settings.showRail && (
-                <div
-                    className={`${styles.resizer} ${draggedWidth === null ? "" : styles.dragging}`}
-                    role="separator"
-                    aria-orientation="vertical"
-                    aria-label="The width of the chapter list"
-                    title="Drag to make the chapter list wider or narrower. Double-click to set it back."
-                    onPointerDown={(event) => {
-                        event.currentTarget.setPointerCapture(event.pointerId)
-                        setDraggedWidth(widthAt(event.clientX))
-                    }}
-                    onPointerMove={(event) => {
-                        if (draggedWidth !== null) {
+        <NotesProvider value={notesContext}>
+            <div
+                ref={workspace}
+                className={`${styles.workspace} ${settings.showRail ? "" : styles.withoutRail}`}
+                style={railWidth === null ? undefined : ({ "--rail-width": `${railWidth}px` } as CSSProperties)}
+            >
+                {settings.showRail && (
+                    <CommitRail
+                        snapshot={snapshot}
+                        markIndex={markIndex}
+                        pinned={pinned}
+                        isPinnedCurrent={isPinnedCurrent}
+                        guideStates={guideStates}
+                        groupByGuide={settings.groupByGuide}
+                        groupByTicket={settings.groupByTicket}
+                        expansion={railExpansion}
+                        tickets={tickets}
+                        notes={notes}
+                        onSendNotes={openSendNotes}
+                        onShowProject={hasProject ? openProject : undefined}
+                        pullRequest={isPullRequest ? { overview: pullRequest, error: pullRequestError } : null}
+                        isOverviewOpen={isOverviewOpen}
+                        onOpenOverview={() => setIsOverviewOpen(true)}
+                        onAskForGuides={askForAllGuides}
+                        onSetExpanded={setRailExpanded}
+                        onPinCommit={openCommit}
+                        onShowFile={(sha, path) => {
+                            // A file of another commit opens that commit first. One already open stays as it is,
+                            // so its diff is not swapped for a newer version by a click in the rail.
+                            if (!(isPinnedCurrent && pinned.commit.sha === sha)) {
+                                setPinned((current) => pinCommit(snapshot, sha) ?? current)
+                            }
+                            setShownFile((current) => ({ path, request: (current?.request ?? 0) + 1 }))
+                            setIsOverviewOpen(false)
+                        }}
+                    />
+                )}
+                {settings.showRail && (
+                    <div
+                        className={`${styles.resizer} ${draggedWidth === null ? "" : styles.dragging}`}
+                        role="separator"
+                        aria-orientation="vertical"
+                        aria-label="The width of the chapter list"
+                        title="Drag to make the chapter list wider or narrower. Double-click to set it back."
+                        onPointerDown={(event) => {
+                            event.currentTarget.setPointerCapture(event.pointerId)
                             setDraggedWidth(widthAt(event.clientX))
+                        }}
+                        onPointerMove={(event) => {
+                            if (draggedWidth !== null) {
+                                setDraggedWidth(widthAt(event.clientX))
+                            }
+                        }}
+                        onPointerUp={() => {
+                            if (draggedWidth !== null) {
+                                saveSettings({ railWidth: draggedWidth })
+                                setDraggedWidth(null)
+                            }
+                        }}
+                        onPointerCancel={() => setDraggedWidth(null)}
+                        onDoubleClick={() => saveSettings({ railWidth: null })}
+                    />
+                )}
+                {isOverviewOpen ? (
+                    <PullRequestPage
+                        reviewId={reviewId}
+                        overview={pullRequest}
+                        error={pullRequestError}
+                        isStale={isPullRequestStale}
+                        title={snapshot.review.title}
+                        progress={reviewProgress(markIndex, snapshot)}
+                        tickets={tickets}
+                        projects={projects}
+                        onToggleAllRailFiles={toggleAllRailFiles}
+                        onAskForGuides={askForAllGuides}
+                        onSendNotes={openSendNotes}
+                        onShowProject={hasProject ? openProject : undefined}
+                        settings={settings}
+                        commitNumber={pinned.position + 1}
+                        onClose={() => closeOverview(currentPath)}
+                        onGoToChapter={(number) => {
+                            const commit = snapshot.commits[number - 1]
+                            if (commit) {
+                                openCommit(commit.sha)
+                            }
+                        }}
+                        onChangeSettings={saveSettings}
+                    />
+                ) : (
+                    <ChangePane
+                        snapshot={snapshot}
+                        pinned={pinned}
+                        isPinnedCurrent={isPinnedCurrent}
+                        settings={settings}
+                        foldOverrides={foldOverrides}
+                        shownFile={shownFile}
+                        groups={groups}
+                        guideState={pinnedGuide}
+                        tickets={pinnedTickets}
+                        notes={pinnedNotes}
+                        shownNote={shownNote}
+                        onNoteShown={() => setShownNote(null)}
+                        onSendNotes={openSendNotes}
+                        onShowProject={hasProject ? openProject : undefined}
+                        currentPath={currentPath}
+                        onSetCurrentPath={setCurrentPath}
+                        onOpenOverview={isPullRequest ? () => setIsOverviewOpen(true) : undefined}
+                        onAskForGuide={() => setGuideRequest({ selection: [pinned.commit.changeKey] })}
+                        onToggleRailFiles={() =>
+                            setRailExpanded([pinned.commit.changeKey], !isRailExpanded(pinned.commit))
                         }
-                    }}
-                    onPointerUp={() => {
-                        if (draggedWidth !== null) {
-                            saveSettings({ railWidth: draggedWidth })
-                            setDraggedWidth(null)
+                        onToggleAllRailFiles={toggleAllRailFiles}
+                        stateOfFile={stateOfFile}
+                        reviewedShaOf={reviewedShaOf}
+                        onUpdate={() => setPinned((current) => successorOf(current, snapshot) ?? current)}
+                        onPinCommit={openCommit}
+                        onPinUnreviewed={openUnreviewedCommit}
+                        onSetFold={(file, isFolded) =>
+                            setFoldOverrides((current) => ({ ...current, [foldKey(file)]: isFolded }))
                         }
-                    }}
-                    onPointerCancel={() => setDraggedWidth(null)}
-                    onDoubleClick={() => saveSettings({ railWidth: null })}
-                />
-            )}
-            {isOverviewOpen ? (
-                <PullRequestPage
-                    reviewId={reviewId}
-                    overview={pullRequest}
-                    error={pullRequestError}
-                    isStale={isPullRequestStale}
-                    title={snapshot.review.title}
-                    progress={reviewProgress(markIndex, snapshot)}
-                    tickets={tickets}
-                    projects={projects}
-                    onToggleAllRailFiles={toggleAllRailFiles}
-                    onAskForGuides={askForAllGuides}
-                    onSendNotes={openSendNotes}
-                    onShowProject={hasProject ? openProject : undefined}
-                    settings={settings}
-                    commitNumber={pinned.position + 1}
-                    onClose={() => closeOverview(currentPath)}
-                    onGoToChapter={(number) => {
-                        const commit = snapshot.commits[number - 1]
-                        if (commit) {
-                            openCommit(commit.sha)
+                        onSetAllFolds={(files, isFolded) =>
+                            setFoldOverrides((current) => ({
+                                ...current,
+                                ...Object.fromEntries(files.map((file) => [foldKey(file), isFolded])),
+                            }))
                         }
-                    }}
-                    onChangeSettings={saveSettings}
-                />
-            ) : (
-                <ChangePane
-                    snapshot={snapshot}
-                    pinned={pinned}
-                    isPinnedCurrent={isPinnedCurrent}
-                    settings={settings}
-                    foldOverrides={foldOverrides}
-                    shownFile={shownFile}
-                    groups={groups}
-                    guideState={pinnedGuide}
-                    tickets={pinnedTickets}
-                    notes={pinnedNotes}
-                    shownNote={shownNote}
-                    onNoteShown={() => setShownNote(null)}
-                    onSendNotes={openSendNotes}
-                    onShowProject={hasProject ? openProject : undefined}
-                    currentPath={currentPath}
-                    onSetCurrentPath={setCurrentPath}
-                    onOpenOverview={isPullRequest ? () => setIsOverviewOpen(true) : undefined}
-                    onAskForGuide={() => setGuideRequest({ selection: [pinned.commit.changeKey] })}
-                    onToggleRailFiles={() =>
-                        setRailExpanded([pinned.commit.changeKey], !isRailExpanded(pinned.commit))
-                    }
-                    onToggleAllRailFiles={toggleAllRailFiles}
-                    stateOfFile={stateOfFile}
-                    reviewedShaOf={reviewedShaOf}
-                    onUpdate={() => setPinned((current) => successorOf(current, snapshot) ?? current)}
-                    onPinCommit={openCommit}
-                    onPinUnreviewed={openUnreviewedCommit}
-                    onSetFold={(file, isFolded) =>
-                        setFoldOverrides((current) => ({ ...current, [foldKey(file)]: isFolded }))
-                    }
-                    onSetAllFolds={(files, isFolded) =>
-                        setFoldOverrides((current) => ({
-                            ...current,
-                            ...Object.fromEntries(files.map((file) => [foldKey(file), isFolded])),
-                        }))
-                    }
-                    onToggleReviewed={toggleReviewed}
-                    onChangeSettings={saveSettings}
-                />
-            )}
+                        onToggleReviewed={toggleReviewed}
+                        onChangeSettings={saveSettings}
+                    />
+                )}
 
-            {offeredTicket && (
-                <ReadyToMergeDialog
-                    // One dialog per ticket: the next one offered starts fresh.
-                    key={offeredTicket.identifier}
-                    ticket={offeredTicket}
-                    onClose={() => setCompletedTickets((current) => current.slice(1))}
-                />
-            )}
+                {offeredTicket && (
+                    <ReadyToMergeDialog
+                        // One dialog per ticket: the next one offered starts fresh.
+                        key={offeredTicket.identifier}
+                        ticket={offeredTicket}
+                        onClose={() => setCompletedTickets((current) => current.slice(1))}
+                    />
+                )}
 
-            {isProjectOpen && (
-                <ProjectDialog
-                    reviewId={reviewId}
-                    projects={projects}
-                    error={projectsQuery.error?.message ?? null}
-                    onClose={() => setIsProjectOpen(false)}
-                />
-            )}
+                {isProjectOpen && (
+                    <ProjectDialog
+                        reviewId={reviewId}
+                        projects={projects}
+                        error={projectsQuery.error?.message ?? null}
+                        onClose={() => setIsProjectOpen(false)}
+                    />
+                )}
 
-            {isSendingNotes && (
-                <NotesDialog
-                    reviewId={reviewId}
-                    reviewTitle={snapshot.review.title}
-                    chapters={messageChapters}
-                    notes={notes}
-                    onShowNote={showNote}
-                    onClose={() => setIsSendingNotes(false)}
-                />
-            )}
+                {isSendingNotes && (
+                    <NotesDialog
+                        reviewId={reviewId}
+                        reviewTitle={snapshot.review.title}
+                        chapters={messageChapters}
+                        notes={notes}
+                        onShowNote={showNote}
+                        onClose={() => setIsSendingNotes(false)}
+                    />
+                )}
 
-            {guideRequest && (
-                <GuideDialog
-                    snapshot={snapshot}
-                    guideStates={guideStates}
-                    initialSelection={guideRequest.selection}
-                    settings={settings}
-                    onWrite={(changeKeys, model, effort) => writeGuides({ reviewId, changeKeys, model, effort })}
-                    onClose={() => setGuideRequest(null)}
-                />
-            )}
-        </div>
+                {guideRequest && (
+                    <GuideDialog
+                        snapshot={snapshot}
+                        guideStates={guideStates}
+                        initialSelection={guideRequest.selection}
+                        settings={settings}
+                        onWrite={(changeKeys, model, effort) => writeGuides({ reviewId, changeKeys, model, effort })}
+                        onClose={() => setGuideRequest(null)}
+                    />
+                )}
+            </div>
+        </NotesProvider>
     )
 }

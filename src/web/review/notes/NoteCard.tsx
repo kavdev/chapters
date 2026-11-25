@@ -1,13 +1,18 @@
+import { useMutation } from "@tanstack/react-query"
 import { useEffect, useRef, useState } from "react"
 
-import { noteSummary, type Note } from "../../../shared/note"
+import { hasUnansweredReply, isWaitingToBeSent, noteSummary, type Note, type NoteReply } from "../../../shared/note"
+import { queryClient, trpc } from "../../api"
 import { Chevron } from "../../Chevron"
 import { formatDate } from "../../format"
+import { GitHubMarkdown } from "../../GitHubMarkdown"
 import { ChatIcon } from "../../icons"
 
 import { useCollapsed, useOpened } from "../useCollapsed"
 
 import styles from "./Notes.module.css"
+import { useNotesContext } from "./NotesContext"
+import { ThreadInput } from "./ThreadInput"
 
 type NoteCardProps = {
     note: Note
@@ -101,17 +106,67 @@ function CollapseButton(props: { label: string; isCollapsed: boolean; onToggle: 
     )
 }
 
+/** One reply under a note. An agent writes Markdown; the reader's own words are shown as typed. */
+function Reply(props: { reply: NoteReply; isWaiting: boolean }) {
+    const { reply } = props
+
+    return (
+        <div className={styles.reply}>
+            <div className={styles.replyHeading}>
+                <span className={styles.kind}>{reply.author === "agent" ? "Agent" : "You"}</span>
+                <span>{formatDate(reply.createdAt)}</span>
+                {props.isWaiting && <span>not sent</span>}
+            </div>
+            {reply.author === "agent" ? (
+                <div className={styles.replyBody}>
+                    <GitHubMarkdown text={reply.body} />
+                </div>
+            ) : (
+                <div className={`${styles.replyBody} ${styles.typed}`}>{reply.body}</div>
+            )}
+        </div>
+    )
+}
+
 /**
- * A note as it sits in the diff.
+ * A note as it sits in the diff, with what was replied under it.
  *
  * - Not sent yet, it shows its words, with Edit and Delete.
  * - Sent, it is folded down to a line saying where it went, and can be unfolded or deleted.
+ * - Once an agent has replied (`chapters note reply`), the reply is under it, the note is open again, and a box
+ *   takes the reader's answer. That answer waits to be sent like a note does.
  */
 export function NoteCard(props: NoteCardProps) {
     const { note } = props
+    const context = useNotesContext()
+    const [answer, setAnswer] = useState("")
     const [isCollapsed, toggleCollapsed] = useCollapsed(`note:${note.id}`)
-    const deleteButton = <DeleteNoteButton question="Delete this note?" onDelete={props.onDelete} />
-    const [isOpen, setIsOpen] = useOpened(`note:${note.id}`)
+    const isWaiting = isWaitingToBeSent(note)
+    const hasReplies = note.replies.length > 0
+    const deleteButton = (
+        <DeleteNoteButton
+            question={hasReplies ? "Delete this note and its replies?" : "Delete this note?"}
+            onDelete={props.onDelete}
+        />
+    )
+
+    // A sent note opens by itself when an agent has the last word, and stays as the reader leaves it otherwise.
+    const isAnswered = hasUnansweredReply(note)
+    const [isOpen, setIsOpen] = useOpened(`note:${note.id}`, isAnswered)
+    useEffect(() => {
+        if (isAnswered) {
+            setIsOpen(true)
+        }
+    }, [isAnswered, note.replies.length])
+
+    const reply = useMutation(
+        trpc.notes.reply.mutationOptions({
+            onSuccess: () => {
+                setAnswer("")
+                void queryClient.invalidateQueries(trpc.notes.list.queryFilter({ reviewId: context.reviewId }))
+            },
+        }),
+    )
 
     const sentAt = note.sentAt
     const thread = (
@@ -120,13 +175,36 @@ export function NoteCard(props: NoteCardProps) {
             {props.hasLostItsLines && note.lines && note.lines.text.trim() !== "" && (
                 <pre className={styles.oldLines}>{note.lines.text}</pre>
             )}
+            {note.replies.map((each, position) => (
+                <Reply
+                    key={position}
+                    reply={each}
+                    isWaiting={each.author === "reader" && (sentAt === null || each.createdAt > sentAt)}
+                />
+            ))}
+            {hasReplies && (
+                <ThreadInput
+                    placeholder="Reply…"
+                    value={answer}
+                    onChange={setAnswer}
+                    submitLabel="Save reply"
+                    busyLabel="Saving…"
+                    isBusy={reply.isPending}
+                    error={reply.error ? `The reply was not saved. ${reply.error.message}` : null}
+                    onSubmit={() => reply.mutate({ noteId: note.id, author: "reader", body: answer.trim() })}
+                />
+            )}
         </>
     )
 
-    if (sentAt) {
+    if (sentAt && !isWaiting) {
+        const replies = hasReplies
+            ? ` · ${note.replies.length} ${note.replies.length === 1 ? "reply" : "replies"}`
+            : ""
+
         return (
             <details
-                className={`${styles.note} ${styles.sent}`}
+                className={`${styles.note} ${styles.sent} ${isAnswered ? styles.answered : ""}`}
                 data-note-id={note.id}
                 open={isOpen}
                 onToggle={(event) => setIsOpen(event.currentTarget.open)}
@@ -134,7 +212,10 @@ export function NoteCard(props: NoteCardProps) {
                 <summary className={styles.heading}>
                     <ChatIcon />
                     <Chevron isOpen={isOpen} />
-                    <span>✓ Copied · {formatDate(sentAt)}</span>
+                    <span>
+                        ✓ Copied · {formatDate(sentAt)}
+                        {replies}
+                    </span>
                     <span className={styles.sentSummary}>{noteSummary(note)}</span>
                     <span className={styles.headingEnd}>{deleteButton}</span>
                 </summary>
@@ -148,15 +229,19 @@ export function NoteCard(props: NoteCardProps) {
             <div className={styles.heading}>
                 <ChatIcon />
                 <CollapseButton label="Note" isCollapsed={isCollapsed} onToggle={toggleCollapsed} />
-                <span>{describePlace(note)} · not sent</span>
+                <span>
+                    {describePlace(note)} · {sentAt ? "reply not sent" : "not sent"}
+                </span>
                 {isCollapsed && <span className={styles.sentSummary}>{noteSummary(note)}</span>}
                 {props.hasLostItsLines && (
                     <span className={styles.lost}>Its lines are not among the ones this diff shows</span>
                 )}
                 <span className={styles.headingEnd}>
-                    <button type="button" className={styles.link} onClick={props.onEdit}>
-                        Edit
-                    </button>
+                    {!hasReplies && (
+                        <button type="button" className={styles.link} onClick={props.onEdit}>
+                            Edit
+                        </button>
+                    )}
                     {deleteButton}
                 </span>
             </div>

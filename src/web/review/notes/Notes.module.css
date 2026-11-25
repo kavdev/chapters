@@ -20,6 +20,15 @@
     background: color-mix(in srgb, var(--text) 3%, var(--raised));
 }
 
+/*
+ * A sent note an agent has replied under, which waits for the reader. It looks like a note that was not sent,
+ * gray bar included.
+ */
+.answered {
+    border-left-color: var(--muted);
+    background: var(--raised);
+}
+
 /* The open composer is only its box. */
 .composer {
     padding-top: 8px;
@@ -127,6 +136,26 @@ summary.heading {
 /* Unfolded, a sent note shows its words in full below, so the one-line version of them steps aside. */
 .sent[open] .sentSummary {
     visibility: hidden;
+}
+
+/* A reply under a note: an agent's, or the reader's answer to it. */
+.reply {
+    margin: 0 10px 8px;
+    padding: 6px 10px 2px;
+    border-radius: var(--radius);
+    background: var(--tint);
+}
+
+.replyHeading {
+    display: flex;
+    gap: 8px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.replyBody {
+    padding: 2px 0 4px;
+    overflow-wrap: anywhere;
 }
 
 /*

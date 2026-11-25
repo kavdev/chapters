@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto"
 
-import type { Note, NoteDraft } from "../shared/note"
+import type { Note, NoteDraft, NoteReply } from "../shared/note"
+import { noteReplySchema } from "../shared/note.schema"
 import type { CommitSummary } from "../shared/review"
 
 import { inBatches, MAX_LISTED_VALUES } from "./batches"
@@ -10,6 +11,14 @@ import type { Note as NoteRow } from "./generated/prisma/client"
 import type { ReviewService } from "./reviews"
 
 export type NoteService = ReturnType<typeof createNoteService>
+
+function parseReplies(text: string): NoteReply[] {
+    try {
+        return noteReplySchema.array().parse(JSON.parse(text))
+    } catch {
+        return []
+    }
+}
 
 /** The commit of a review a stored note is on now: the one that still makes the same change, or has its subject. */
 function commitOf(row: NoteRow, commits: readonly CommitSummary[]): CommitSummary | undefined {
@@ -46,6 +55,7 @@ function toNote(row: NoteRow, commits: readonly CommitSummary[]): Note | null {
               }
             : null,
         body: row.body,
+        replies: parseReplies(row.replies),
         isCommitRewritten: commit.changeKey !== row.changeKey,
         sentAt: row.sentAt?.toISOString() ?? null,
         createdAt: row.createdAt.toISOString(),
@@ -77,6 +87,25 @@ function newNoteId(): string {
  * reading a local branch is there again in the pull request opened from it.
  */
 export function createNoteService(database: Database, reviews: ReviewService, events: EventBus) {
+    /**
+     * A review that shows the note: the one opened last among the reviews of its repository that hold its commit.
+     * Null when no review holds the commit any more.
+     */
+    async function reviewOf(row: NoteRow): Promise<string | null> {
+        const candidates = await database.review.findMany({
+            where: { repositoryKey: row.repositoryKey },
+            orderBy: { openedAt: "desc" },
+        })
+        for (const candidate of candidates) {
+            const snapshot = await reviews.snapshot(candidate.id).catch(() => null)
+            if (snapshot?.status === "ready" && commitOf(row, snapshot.commits)) {
+                return candidate.id
+            }
+        }
+
+        return null
+    }
+
     return {
         /** Every note on the commits of a review, oldest first. */
         async list(reviewId: string): Promise<Note[]> {
@@ -112,6 +141,26 @@ export function createNoteService(database: Database, reviews: ReviewService, ev
         async update(noteId: string, body: string): Promise<void> {
             await database.note.update({ where: { id: noteId }, data: { body } })
             events.publish({ type: "notesChanged" })
+        },
+
+        /**
+         * Adds a reply under a note: an agent's answer to a note it was sent, or the reader's answer to that.
+         * Returns the review to read it in, when one still holds the note's commit.
+         */
+        async reply(noteId: string, author: NoteReply["author"], body: string): Promise<{ reviewId: string | null }> {
+            const row = await database.note.findUnique({ where: { id: noteId } })
+            if (!row) {
+                throw new Error(`There is no note ${noteId}. It may have been deleted.`)
+            }
+
+            const reply: NoteReply = { author, body: body.trim(), createdAt: new Date().toISOString() }
+            await database.note.update({
+                where: { id: noteId },
+                data: { replies: JSON.stringify([...parseReplies(row.replies), reply]) },
+            })
+            events.publish({ type: "notesChanged" })
+
+            return { reviewId: await reviewOf(row) }
         },
 
         async remove(noteIds: readonly string[]): Promise<void> {
