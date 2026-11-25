@@ -3,12 +3,14 @@ import { chmod, mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 
 import { createActionService } from "./actions"
+import { createAskService } from "./asks"
 import { challengeAnswer } from "./browserAccess"
 import { applyMigrations, openDatabase } from "./database"
 import { keepEditorCheckoutsTidy } from "./editor"
 import { EventBus } from "./events"
 import { createGuideService } from "./guides"
 import { createAppServer, readWebBuild } from "./http"
+import { createLookupService } from "./lookups"
 import { createMarkService } from "./marks"
 import { createNoteService } from "./notes"
 import { dataDirectory, serverPort, tokenFile } from "./paths"
@@ -60,6 +62,11 @@ async function main(): Promise<void> {
 
     const reviews = createReviewService(database, events)
 
+    const lookups = createLookupService(reviews)
+    const asks = createAskService(database, reviews, lookups, events)
+    await asks.recoverFromRestart()
+    asks.keepCheckoutsTidy()
+
     const tickets = createTicketService(reviews, events)
     const marks = createMarkService(database, events)
 
@@ -69,6 +76,8 @@ async function main(): Promise<void> {
         tickets,
         projects: createProjectService(database, reviews, tickets, marks),
         notes: createNoteService(database, reviews, events),
+        asks,
+        lookups,
         marks,
         guides,
         settings: createSettingsService(database, events),

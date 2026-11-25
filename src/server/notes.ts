@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto"
 
-import type { Note, NoteDraft, NoteReply } from "../shared/note"
-import { noteReplySchema } from "../shared/note.schema"
+import type { AskExchange, Note, NoteDraft, NoteReply } from "../shared/note"
+import { askExchangeSchema, noteReplySchema } from "../shared/note.schema"
 import type { CommitSummary } from "../shared/review"
 
 import { inBatches, MAX_LISTED_VALUES } from "./batches"
@@ -11,6 +11,14 @@ import type { Note as NoteRow } from "./generated/prisma/client"
 import type { ReviewService } from "./reviews"
 
 export type NoteService = ReturnType<typeof createNoteService>
+
+export function parseExchanges(text: string): AskExchange[] {
+    try {
+        return askExchangeSchema.array().parse(JSON.parse(text))
+    } catch {
+        return []
+    }
+}
 
 function parseReplies(text: string): NoteReply[] {
     try {
@@ -54,7 +62,9 @@ function toNote(row: NoteRow, commits: readonly CommitSummary[]): Note | null {
                   ...(row.side === "deletions" && row.linesUnchanged ? { isUnchanged: true } : {}),
               }
             : null,
+        kind: row.kind === "ask" ? "ask" : "note",
         body: row.body,
+        exchanges: parseExchanges(row.exchanges),
         replies: parseReplies(row.replies),
         isCommitRewritten: commit.changeKey !== row.changeKey,
         sentAt: row.sentAt?.toISOString() ?? null,
@@ -62,8 +72,8 @@ function toNote(row: NoteRow, commits: readonly CommitSummary[]): Note | null {
     }
 }
 
-/** The columns a draft fills in. */
-function columnsOfDraft(draft: NoteDraft) {
+/** The columns a draft fills in, shared by a new note and a new question. */
+export function columnsOfDraft(draft: NoteDraft) {
     return {
         changeKey: draft.commit.changeKey,
         commitSubject: draft.commit.subject,
@@ -78,7 +88,7 @@ function columnsOfDraft(draft: NoteDraft) {
     }
 }
 
-function newNoteId(): string {
+export function newNoteId(): string {
     return randomBytes(8).toString("hex")
 }
 
@@ -151,6 +161,9 @@ export function createNoteService(database: Database, reviews: ReviewService, ev
             const row = await database.note.findUnique({ where: { id: noteId } })
             if (!row) {
                 throw new Error(`There is no note ${noteId}. It may have been deleted.`)
+            }
+            if (row.kind !== "note") {
+                throw new Error("That is a question to Claude. Only a note takes replies.")
             }
 
             const reply: NoteReply = { author, body: body.trim(), createdAt: new Date().toISOString() }

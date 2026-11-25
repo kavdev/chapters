@@ -26,6 +26,7 @@ import {
     stopService,
     uninstallService,
 } from "./service"
+import { webPagesHook } from "./webPages"
 
 const USAGE = `Usage:
   chapters open [target] [--base <ref> | --root] [--title <text>]
@@ -117,6 +118,22 @@ async function note(action: string | undefined, args: string[]): Promise<void> {
     if (reviewId) {
         console.log(`Open:    ${signInLink(linkUrl, token, `review=${reviewId}&note=${noteId}`)}`)
     }
+}
+
+/**
+ * Looks something up for Claude while it answers a question in a review. Not for people: the command beside the
+ * code that Claude is given runs this, with the review it belongs to.
+ */
+async function lookup(args: string[]): Promise<void> {
+    const reviewAt = args.indexOf("--review")
+    const reviewId = reviewAt >= 0 ? args[reviewAt + 1] : undefined
+    if (!reviewId) {
+        throw new Error("This command is run by the lookup script of a question, which names the review.")
+    }
+
+    const rest = args.filter((_argument, position) => position !== reviewAt && position !== reviewAt + 1)
+    await ensureServerRunning()
+    console.log(await createClient(await readToken()).lookups.run.query({ reviewId, args: rest }))
 }
 
 async function status(): Promise<void> {
@@ -228,6 +245,11 @@ async function main(): Promise<void> {
             return note(args[0], args.slice(1))
         case "action":
             return action(args[0], args.slice(1))
+        case "lookup":
+            return lookup(args)
+        // Not for people either: Claude Code runs it as a hook while Claude answers a question in a review.
+        case "web-pages":
+            return webPagesHook(args[0] ?? "")
         default:
             console.log(USAGE)
             process.exitCode = command === undefined || command === "help" || command === "--help" ? 0 : 1

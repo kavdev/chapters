@@ -1,13 +1,18 @@
 import type { Note } from "./note.schema"
 
 // The types inferred from the schemas, handed on so that code which validates nothing never imports zod.
-export type { CommitReference, LineSide, Note, NoteDraft, NoteLines, NoteReply } from "./note.schema"
+export type { AskExchange, CommitReference, LineSide, Note, NoteDraft, NoteLines, NoteReply } from "./note.schema"
 
 /**
- * Whether a note is waiting to be sent: one that has not gone anywhere yet, or one the reader has replied under
- * since it went.
+ * Whether a note is waiting to be sent: one of the reader's own that has not gone anywhere yet, or one the
+ * reader has replied under since it went. A question to Claude is not waiting, since it is answered where it
+ * stands, though it can be sent along.
  */
 export function isWaitingToBeSent(note: Note): boolean {
+    if (note.kind !== "note") {
+        return false
+    }
+
     const sentAt = note.sentAt
     if (sentAt === null) {
         return true
@@ -21,9 +26,11 @@ export function hasUnansweredReply(note: Note): boolean {
     return note.replies.at(-1)?.author === "agent"
 }
 
-/** The words of a note in one line, for a list. */
+/** The words of a note in one line, for a list: its own text, or the first question of an ask. */
 export function noteSummary(note: Note): string {
-    return note.body.replace(/\s+/g, " ").trim()
+    const text = note.kind === "ask" ? (note.exchanges[0]?.question ?? "") : note.body
+
+    return text.replace(/\s+/g, " ").trim()
 }
 
 /** `serializers.py:213` or `serializers.py:220-224`, or the bare path for a note on a whole file. */
@@ -96,20 +103,31 @@ function entryOf(note: Note): string {
               ? " (before this commit; unchanged, under its old number)"
               : " (before this commit; removed by it)"
     const where = location ? `\`${location}\`${side}` : "On the commit as a whole"
-    // An agent answers a note by its id.
-    const heading = `${where} [note ${note.id}]`
+    // An agent answers a note by its id. A question to Claude is answered already and takes no reply.
+    const heading = note.kind === "note" ? `${where} [note ${note.id}]` : where
 
     const parts: string[] = []
     if (note.lines && note.lines.text.trim() !== "") {
         parts.push(`\`\`\`\n${note.lines.text}\n\`\`\``)
     }
-    if (note.body.trim() !== "") {
-        parts.push(note.body.trim())
-    }
-    for (const reply of note.replies) {
-        parts.push(
-            reply.author === "agent" ? `An agent replied:\n${quote(reply.body)}` : `My reply:\n${reply.body.trim()}`,
-        )
+    if (note.kind === "ask") {
+        for (const exchange of note.exchanges) {
+            parts.push(`Question: ${exchange.question}`)
+            if (exchange.answer) {
+                parts.push(`Answer (${exchange.writtenBy}):\n${exchange.answer}`)
+            }
+        }
+    } else {
+        if (note.body.trim() !== "") {
+            parts.push(note.body.trim())
+        }
+        for (const reply of note.replies) {
+            parts.push(
+                reply.author === "agent"
+                    ? `An agent replied:\n${quote(reply.body)}`
+                    : `My reply:\n${reply.body.trim()}`,
+            )
+        }
     }
 
     return `- ${heading}\n${indent(parts.join("\n\n"))}`.trimEnd()
@@ -139,10 +157,12 @@ export function composeNotesMessage(
     })
 
     const named = chaptersNamedIn(notes, chapters)
-    const opening = [
-        `Review notes on ${reviewTitle}, from reading it commit by commit in Chapters.`,
-        "To answer a note where I will read it, under the note in the diff, pipe your answer to `chapters note reply <id>`. The id follows each note in brackets.",
-    ]
+    const opening = [`Review notes on ${reviewTitle}, from reading it commit by commit in Chapters.`]
+    if (notes.some((note) => note.kind === "note")) {
+        opening.push(
+            "To answer a note where I will read it, under the note in the diff, pipe your answer to `chapters note reply <id>`. The id follows each note in brackets.",
+        )
+    }
     if (named.length > 0) {
         opening.push(
             `Other chapters these notes name:\n${named.map((each) => `- ${describeChapter(each)}`).join("\n")}`,

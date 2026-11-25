@@ -1,4 +1,7 @@
 import { execFile } from "node:child_process"
+import { mkdtemp, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 
 /** Large enough for the patch of a commit that touches generated files. */
 const MAX_OUTPUT_BYTES = 256 * 1024 * 1024
@@ -87,6 +90,36 @@ export const WITHOUT_SIGNATURE_CHECKS = [
     "-c",
     "gpg.x509.program=false",
 ]
+
+/**
+ * Runs git against a repository's git directory from an empty folder, which git takes for the checkout. Only the
+ * repository's history can be read this way, never a file on disk. For the commands Claude asks for.
+ */
+export async function runGitInEmptyFolder(
+    gitDirectory: string,
+    args: readonly string[],
+    timeoutMilliseconds: number,
+): Promise<string> {
+    const folder = await mkdtemp(join(tmpdir(), "chapters-"))
+    try {
+        return await run(
+            "git",
+            [
+                "--git-dir",
+                gitDirectory,
+                "--work-tree",
+                folder,
+                "-c",
+                "core.quotepath=off",
+                ...WITHOUT_SIGNATURE_CHECKS,
+                ...args,
+            ],
+            { workingDirectory: folder, timeoutMilliseconds },
+        )
+    } finally {
+        await rm(folder, { recursive: true, force: true })
+    }
+}
 
 /** Runs git inside a checkout, for the few questions that depend on one, such as which branch it is on. */
 export function runGitInCheckout(directory: string, args: readonly string[]): Promise<string> {

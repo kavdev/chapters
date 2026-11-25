@@ -18,7 +18,7 @@ export type ServerEvent =
     | { type: "settingsChanged" }
     /** An action for pull requests was registered or removed with `chapters action`. */
     | { type: "actionsChanged" }
-    /** A note was written, changed, sent or removed. */
+    /** A note was written, changed, sent or removed, or a question in one was answered. */
     | { type: "notesChanged" }
     /** A ticket was moved to another state from a page here. */
     | { type: "ticketsChanged" }

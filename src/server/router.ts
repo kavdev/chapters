@@ -15,8 +15,10 @@ import {
 import { ticketMoveSchema } from "../shared/ticket.schema"
 
 import type { ActionService } from "./actions"
+import type { AskService } from "./asks"
 import type { EventBus } from "./events"
 import type { GuideService } from "./guides"
+import type { LookupService } from "./lookups"
 import type { MarkService } from "./marks"
 import type { NoteService } from "./notes"
 import type { ProjectService } from "./projects"
@@ -33,7 +35,9 @@ export type Services = {
     settings: SettingsService
     tickets: TicketService
     notes: NoteService
+    asks: AskService
     projects: ProjectService
+    lookups: LookupService
     actions: ActionService
     /** Identifies the built page bundle, so a page can tell that it is older than the one on disk. */
     buildId: () => Promise<string>
@@ -47,7 +51,7 @@ const noteInput = z.object({ noteId: z.string() })
 const commitInput = reviewInput.extend({ sha: z.string().regex(/^[0-9a-f]{7,64}$/) })
 
 export function createAppRouter(services: Services) {
-    const { events, reviews, marks, guides, settings, tickets, notes, projects, actions } = services
+    const { events, reviews, marks, guides, settings, tickets, notes, asks, projects, lookups, actions } = services
 
     return router({
         /**
@@ -203,9 +207,48 @@ export function createAppRouter(services: Services) {
                 .input(z.object({ noteIds: z.array(z.string()).min(1) }))
                 .mutation(({ input }) => notes.remove(input.noteIds)),
 
+            /**
+             * Asks Claude a question at a place in a commit, or a follow-up in a note that already has one. The
+             * model and effort become the settings' choice, so the next question starts from them.
+             */
+            ask: protectedProcedure
+                .input(
+                    reviewInput.extend({
+                        noteId: z.string().nullable(),
+                        draft: noteDraftSchema.nullable(),
+                        question: z.string().trim().min(1).max(4000),
+                        model: guideModelSchema,
+                        effort: guideEffortSchema,
+                    }),
+                )
+                .mutation(async ({ input }) => {
+                    const { reviewId, ...question } = input
+                    await settings.update({ askModel: input.model, askEffort: input.effort })
+                    await asks.ask(reviewId, question)
+                }),
+
+            /** Asks a note's last question again, when no answer came to it. */
+            retryAsk: protectedProcedure
+                .input(reviewInput.extend({ noteId: z.string(), model: guideModelSchema, effort: guideEffortSchema }))
+                .mutation(({ input }) => {
+                    const { reviewId, ...question } = input
+
+                    return asks.retry(reviewId, question)
+                }),
+
             markSent: protectedProcedure
                 .input(z.object({ noteIds: z.array(z.string()).min(1) }))
                 .mutation(({ input }) => notes.markSent(input.noteIds)),
+        }),
+
+        lookups: router({
+            /**
+             * Looks something up for a question that Claude is answering in a review: a ticket, a pull request,
+             * the repository's history. Claude reaches it through the `lookup` command beside the code.
+             */
+            run: protectedProcedure
+                .input(reviewInput.extend({ args: z.array(z.string()).max(64) }))
+                .query(({ input }) => lookups.run(input.reviewId, input.args)),
         }),
 
         projects: router({

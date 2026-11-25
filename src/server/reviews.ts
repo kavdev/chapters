@@ -411,6 +411,16 @@ export function createReviewService(database: Database, events: EventBus) {
             return existsSync(review.repositoryPath) ? review.repositoryPath : dirname(review.repositoryKey)
         },
 
+        /** The review's pull request as its repository on GitHub (`owner/name`) and its number. Null without one. */
+        async pullRequestPlace(reviewId: string): Promise<{ repository: string; number: number } | null> {
+            const review = await requireReview(reviewId)
+            const match = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/\d+/.exec(review.pullRequestUrl ?? "")
+
+            return match?.[1] && review.pullRequestNumber !== null
+                ? { repository: match[1], number: review.pullRequestNumber }
+                : null
+        },
+
         async repositoryKey(reviewId: string): Promise<string> {
             return (await requireReview(reviewId)).repositoryKey
         },

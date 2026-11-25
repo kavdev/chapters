@@ -7,6 +7,7 @@ import {
     isWaitingToBeSent,
     noteLocation,
     noteSummary,
+    type AskExchange,
     type MessageChapter,
     type Note,
 } from "./note"
@@ -16,13 +17,28 @@ const chapters: MessageChapter[] = [
     { number: 2, sha: "2222222bbbb", subject: "Fixed the end date. ENG-1", changeKey: "two" },
 ]
 
+const answeredExchange: AskExchange = {
+    question: "Why midnight?",
+    status: "ready",
+    answer: "Because.",
+    error: null,
+    writtenBy: "Opus 5.5 · High",
+    durationMs: 1,
+    costUsd: 0,
+    activity: null,
+    filesRead: 0,
+    lookups: 0,
+}
+
 function note(changes: Partial<Note>): Note {
     return {
         id: "note",
         commit: { changeKey: "two", subject: "Fixed the end date. ENG-1", sha: "2222222bbbb" },
         path: "jobs/serializers.py",
         lines: { side: "additions", start: 213, end: 213, text: '    end = attrs.get("end_date")' },
+        kind: "note",
         body: "Use the serializer field name.",
+        exchanges: [],
         replies: [],
         isCommitRewritten: false,
         sentAt: null,
@@ -43,8 +59,11 @@ describe("noteLocation", () => {
 })
 
 describe("noteSummary", () => {
-    it("is the note's words on one line", () => {
+    it("is the note's words on one line, or the first question of an ask", () => {
         expect(noteSummary(note({ body: "Two\n  lines." }))).toBe("Two lines.")
+
+        const ask = note({ kind: "ask", body: "", exchanges: [answeredExchange] })
+        expect(noteSummary(ask)).toBe("Why midnight?")
     })
 })
 
@@ -53,9 +72,10 @@ describe("isWaitingToBeSent", () => {
     const readerReply = { author: "reader" as const, body: "Not quite.", createdAt: "2026-11-23T09:00:00Z" }
     const sent = { sentAt: "2026-11-23T07:00:00Z" }
 
-    it("is true for a note that went nowhere yet", () => {
+    it("is true for a note that went nowhere yet, and never for a question to Claude", () => {
         expect(isWaitingToBeSent(note({}))).toBe(true)
         expect(isWaitingToBeSent(note(sent))).toBe(false)
+        expect(isWaitingToBeSent(note({ kind: "ask" }))).toBe(false)
     })
 
     it("is true again once the reader has replied under a sent note, until that is sent too", () => {
@@ -129,6 +149,15 @@ describe("composeNotesMessage", () => {
                 "  Then rename it here too.",
             ].join("\n"),
         )
+    })
+
+    it("gives a question to Claude no id, since it takes no reply", () => {
+        const ask = note({ kind: "ask", body: "", exchanges: [answeredExchange] })
+        const message = composeNotesMessage("#12 Fixed dates", chapters, [ask])
+
+        expect(message).toContain("- `jobs/serializers.py:213`\n")
+        expect(message).not.toContain("chapters note reply")
+        expect(message).toContain("  Question: Why midnight?\n\n  Answer (Opus 5.5 · High):\n  Because.")
     })
 
     it("leaves out chapters without notes", () => {

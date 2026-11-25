@@ -23,6 +23,25 @@ const noteLinesSchema = z.object({
 })
 export type NoteLines = z.infer<typeof noteLinesSchema>
 
+/** One question to Claude and its answer. */
+export const askExchangeSchema = z.object({
+    question: z.string(),
+    status: z.enum(["running", "ready", "failed"]),
+    answer: z.string().nullable(),
+    error: z.string().nullable(),
+    /** Who answered, as shown to the reader: "Opus 5.5 · High". */
+    writtenBy: z.string(),
+    durationMs: z.number().nullable(),
+    /** What the answer would have cost at API prices, as Claude Code reports it. */
+    costUsd: z.number().nullable(),
+    /** What Claude is doing right now, while the answer is being written: "Reading core/mixins.py". */
+    activity: z.string().nullable().default(null),
+    /** How many files Claude read for the answer, and how many things it looked up outside the code. */
+    filesRead: z.number().default(0),
+    lookups: z.number().default(0),
+})
+export type AskExchange = z.infer<typeof askExchangeSchema>
+
 /**
  * A reply under a note. An agent the note was sent to answers with `chapters note reply`, and the reader answers
  * that in the page. The reader's reply waits to be sent like a note does.
@@ -50,9 +69,14 @@ export const noteDraftSchema = z.object({
 })
 export type NoteDraft = z.infer<typeof noteDraftSchema>
 
-/** A private note of the reader's. */
+/**
+ * A private note of the reader's. A plain note (`kind: "note"`) holds the reader's words in `body`. A question to
+ * Claude (`kind: "ask"`) holds its questions and answers in `exchanges`, and its `body` is empty.
+ */
 const noteSchema = noteDraftSchema.extend({
     id: z.string(),
+    kind: z.enum(["note", "ask"]),
+    exchanges: z.array(askExchangeSchema),
     /** What was said under the note after it was written, oldest first. */
     replies: z.array(noteReplySchema),
     /**

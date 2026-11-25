@@ -278,7 +278,7 @@ async function exportCheckout(gitDirectory: string, sha: string): Promise<string
  * Writes the repository's files at a commit into a directory, which is removed again if that fails. A file the
  * repository marks with `export-subst` has its `$Format:…$` filled in, which could ask for a signature check.
  */
-async function exportRepository(gitDirectory: string, sha: string, directory: string): Promise<void> {
+export async function exportRepository(gitDirectory: string, sha: string, directory: string): Promise<void> {
     const archive = spawn(
         "git",
         ["--git-dir", gitDirectory, ...WITHOUT_SIGNATURE_CHECKS, "archive", "--format=tar", sha],

@@ -210,6 +210,9 @@ const settingsFields = {
     /** The Claude model that writes guides, and how hard it thinks. */
     guideModel: guideModelSchema,
     guideEffort: guideEffortSchema,
+    /** The Claude model that answers a question asked in a note, and how hard it thinks. */
+    askModel: guideModelSchema,
+    askEffort: guideEffortSchema,
 }
 
 const settingsSchema = z.object(settingsFields)

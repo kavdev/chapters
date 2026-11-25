@@ -60,4 +60,6 @@ export const DEFAULT_SETTINGS: Settings = {
     railWidth: null,
     guideModel: "opus-5.5",
     guideEffort: "high",
+    askModel: "opus-5.5",
+    askEffort: "high",
 }
