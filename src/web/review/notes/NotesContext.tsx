@@ -1,8 +1,18 @@
 import { createContext, useContext } from "react"
 
+import type { MessageChapter } from "../../../shared/note"
+import type { GuideEffort, GuideModel } from "../../../shared/review"
+
 /** What every note of a review needs to know about the review around it. */
 export type NotesContextValue = {
     reviewId: string
+    /** Every chapter of the review, in order. */
+    chapters: readonly MessageChapter[]
+    /** The model and effort the last question was asked with. */
+    askModel: GuideModel
+    askEffort: GuideEffort
+    /** Opens a chapter by its commit, as a link in an answer does. */
+    onOpenChapter: (sha: string) => void
 }
 
 const NotesContext = createContext<NotesContextValue | null>(null)

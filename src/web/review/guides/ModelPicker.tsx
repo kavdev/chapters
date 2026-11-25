@@ -15,6 +15,10 @@ import styles from "./ModelPicker.module.css"
 type ModelPickerProps = {
     model: GuideModel
     effort: GuideEffort
+    /** What the choice is for, shown when the button is pointed at. */
+    title?: string
+    /** Drawn small and without a frame, as one of the buttons under a note's box. */
+    isCompact?: boolean
     onChange: (model: GuideModel, effort: GuideEffort) => void
 }
 
@@ -44,7 +48,7 @@ export function ModelPicker(props: ModelPickerProps) {
 
     return (
         <div
-            className={styles.picker}
+            className={`${styles.picker} ${props.isCompact ? styles.compact : ""}`}
             ref={container}
             onKeyDown={(event) => {
                 // Escape closes the list first. Only with the list closed does it reach the dialog around it.
@@ -60,7 +64,7 @@ export function ModelPicker(props: ModelPickerProps) {
                 className={styles.trigger}
                 aria-haspopup="listbox"
                 aria-expanded={isOpen}
-                title="The model that writes the guides, and how hard it thinks"
+                title={props.title ?? "The model that writes the guides, and how hard it thinks"}
                 onClick={() => setIsOpen(!isOpen)}
             >
                 <SparkIcon />

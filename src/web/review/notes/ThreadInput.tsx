@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, type ReactNode } from "react"
 
 import { CloseIcon } from "../../icons"
 import { Keys } from "../../Keys"
@@ -6,14 +6,20 @@ import { Keys } from "../../Keys"
 import styles from "./Notes.module.css"
 
 type ThreadInputProps = {
+    /** A note is the reader's own and is saved. An ask goes to Claude, and is marked in Claude's orange. */
+    tone: "note" | "ask"
     placeholder: string
     value: string
     onChange: (value: string) => void
-    /** What the button says: "Save", "Reply". */
+    /** What the button says: "Save", "Ask", "Reply". */
     submitLabel: string
     /** What it says while that is under way. */
     busyLabel: string
     isBusy: boolean
+    /** True while nothing can be typed, as when an answer is still being written. */
+    isDisabled?: boolean
+    /** Drawn at the left of the buttons, such as the model that will answer. */
+    leading?: ReactNode
     /** Takes the keyboard as soon as it is drawn, and again whenever `focusKey` changes. */
     hasFocusAtStart?: boolean
     /** What the box is on. A box moved to another place takes the keyboard there. */
@@ -30,11 +36,15 @@ type ThreadInputProps = {
     onKeep?: () => void
 }
 
+const FIELD_TONES = { note: "", ask: styles.askField ?? "" }
+const BUTTON_TONES = { note: styles.primary ?? "", ask: styles.claude ?? "" }
+
 /**
- * The box everything under a line is written in: a new note, a reply. It is only a box until something is
- * typed. Then its buttons come in, and go again when it is emptied.
+ * The box everything under a line is written in: a new note, a question to Claude, a follow-up, a reply. It is
+ * only a box until something is typed. Then its buttons come in, and go again when it is emptied.
  *
- * Enter is always a new line. Ctrl+Enter saves the note, and Escape closes a box that can be closed.
+ * Enter is always a new line. Ctrl+Enter saves the note or sends the question, and Escape closes a box that can
+ * be closed.
  *
  * The box is as tall as its words. That is done by the stylesheet and not by measuring: the words are drawn a
  * second time, unseen, in the same cell as the box, and the cell takes their height. A box inside a diff is
@@ -55,7 +65,7 @@ export function ThreadInput(props: ThreadInputProps) {
         wasAskingToDiscard.current = props.isAskingToDiscard ?? false
     }, [props.isAskingToDiscard])
     const hasWords = props.value.trim() !== ""
-    const canSubmit = hasWords && !props.isBusy
+    const canSubmit = hasWords && !props.isBusy && !props.isDisabled
 
     // The box takes the keyboard a moment after it is drawn: opened from the + in a diff's gutter, the click that
     // opened it would otherwise take the focus back to the page.
@@ -76,7 +86,7 @@ export function ThreadInput(props: ThreadInputProps) {
     return (
         <>
             <div
-                className={styles.field}
+                className={`${styles.field} ${FIELD_TONES[props.tone]}`}
                 onKeyDown={(event) => {
                     const isSendKey =
                         event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.nativeEvent.isComposing
@@ -100,6 +110,7 @@ export function ThreadInput(props: ThreadInputProps) {
                             className={styles.input}
                             rows={1}
                             placeholder={props.placeholder}
+                            disabled={props.isDisabled}
                             value={props.value}
                             onChange={(event) => props.onChange(event.target.value)}
                         />
@@ -118,6 +129,7 @@ export function ThreadInput(props: ThreadInputProps) {
                 </div>
                 {hasWords && (
                     <div className={styles.fieldBar}>
+                        {props.leading}
                         <span className={styles.barEnd}>
                             {props.onCancel &&
                                 (props.isAskingToDiscard ? (
@@ -150,7 +162,7 @@ export function ThreadInput(props: ThreadInputProps) {
                                 ))}
                             <button
                                 type="button"
-                                className={`${styles.button} ${styles.primary}`}
+                                className={`${styles.button} ${BUTTON_TONES[props.tone]}`}
                                 disabled={!canSubmit}
                                 onClick={props.onSubmit}
                             >

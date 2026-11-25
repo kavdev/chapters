@@ -31,7 +31,7 @@ import { AddNoteButton } from "./notes/AddNoteButton"
 import noteStyles from "./notes/Notes.module.css"
 import { NotesAt } from "./notes/NotesAt"
 import { firstLine, lineAcross, stepLine, isUnchangedOldSide, textOfLines, type LinePosition } from "./notes/lines"
-import { isSamePlace, useNoteEditing, type NotePlace } from "./notes/useNoteEditing"
+import { isSamePlace, useNoteEditing, type ComposerMode, type NotePlace } from "./notes/useNoteEditing"
 import { foldKey, toSelection, type PinnedCommit } from "./pinnedCommit"
 import { SearchDialog } from "./SearchDialog"
 import { SettingsMenu } from "./SettingsMenu"
@@ -278,10 +278,10 @@ export function ChangePane(props: ChangePaneProps) {
         return () => window.clearInterval(timer)
     }, [props.shownNote])
 
-    function startFileNote(file: FileChange): void {
+    function startFileNote(file: FileChange, mode: ComposerMode): void {
         // A folded file would hide the note being written on it.
         props.onSetFold(file, false)
-        editing.start({ path: file.path, lines: null })
+        editing.start({ path: file.path, lines: null }, mode)
     }
 
     /** A line of a file as a place for a note, with its text as the diff has it. */
@@ -326,7 +326,7 @@ export function ChangePane(props: ChangePaneProps) {
     }
 
     /**
-     * X picks a line, for the key that starts a note to act on, and for the arrows to move:
+     * X picks a line, for the keys that start a note or a question to act on, and for the arrows to move:
      *
      * - With the pointer on a line, that line. On the line already picked, it lets go of it.
      * - Otherwise, with a line picked, it lets go of it.
@@ -386,18 +386,18 @@ export function ChangePane(props: ChangePaneProps) {
         }
     }
 
-    /** Starts a note on the line that is picked, or on the current file when none is. */
-    function startNote(): void {
+    /** Starts a note or a question on the line that is picked, or on the current file when none is. */
+    function startNote(mode: ComposerMode): void {
         const picked = editing.selection
         if (picked) {
-            editing.start(picked)
+            editing.start(picked, mode)
         } else if (currentFile) {
-            startFileNote(currentFile)
+            startFileNote(currentFile, mode)
         }
     }
 
-    function startCommitNote(): void {
-        editing.start({ path: null, lines: null })
+    function startCommitNote(mode: ComposerMode): void {
+        editing.start({ path: null, lines: null }, mode)
         scroller.current?.scrollTo({ top: 0 })
     }
 
@@ -453,10 +453,12 @@ export function ChangePane(props: ChangePaneProps) {
         // Escape outside a box closes the box that is open, after a question when words are in it, and with none
         // open lets go of the picked line.
         Escape: () => (editing.composer ? editing.dismiss() : editing.pick(null)),
-        m: startNote,
+        m: () => startNote("note"),
+        "Control+m": () => startNote("ask"),
+        "Control+Shift+m": () => startCommitNote("ask"),
         t: props.onSendNotes,
         l: () => props.onShowProject?.(),
-        M: startCommitNote,
+        M: () => startCommitNote("note"),
         n: () => setIsGoToOpen(true),
         ...chapterKeys,
     })
@@ -632,7 +634,7 @@ export function ChangePane(props: ChangePaneProps) {
                                     }
                                     onToggleFold={() => props.onSetFold(file, !isFolded(file))}
                                     onToggleReviewed={() => props.onToggleReviewed(file)}
-                                    onAddNote={() => startFileNote(file)}
+                                    onAddNote={(mode) => startFileNote(file, mode)}
                                 />
                             ))}
                         </section>

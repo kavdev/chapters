@@ -48,6 +48,8 @@ const SHORTCUTS: [keys: string, action: string][] = [
     ["↓ ↑ ← →", "With a line picked: move it (Esc lets go)"],
     ["M", "Write a note on the picked line, or else the file"],
     ["Shift M", "Write a note on the commit"],
+    ["Ctrl M", "Ask Claude about the picked line, or else the file"],
+    ["Ctrl Shift M", "Ask Claude about the commit"],
     ["T", "Notes: copy them for an agent"],
     ["Ctrl ↵", "In Notes: copy the ticked. In Write guides: start"],
     ["L", "The tickets' Linear project"],

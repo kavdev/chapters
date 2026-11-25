@@ -40,7 +40,13 @@ export function describePlace(note: Pick<Note, "path" | "lines">): string {
  * The Delete link of a note. A note is gone for good once deleted, so the first click only asks: the link turns
  * into the question with its two answers, in place. Escape, or leaving the question, keeps the note.
  */
-function DeleteNoteButton(props: { question: string; onDelete: () => void }) {
+export function DeleteNoteButton(props: {
+    question: string
+    /** What the link and the answer that deletes say. "Delete" unless given. */
+    label?: string
+    onDelete: () => void
+}) {
+    const label = props.label ?? "Delete"
     const [isAsking, setIsAsking] = useState(false)
     const keep = useRef<HTMLButtonElement>(null)
 
@@ -54,7 +60,7 @@ function DeleteNoteButton(props: { question: string; onDelete: () => void }) {
     if (!isAsking) {
         return (
             <button type="button" className={styles.link} onClick={() => setIsAsking(true)}>
-                Delete
+                {label}
             </button>
         )
     }
@@ -78,7 +84,7 @@ function DeleteNoteButton(props: { question: string; onDelete: () => void }) {
         >
             {props.question}
             <button type="button" className={`${styles.link} ${styles.danger}`} onClick={props.onDelete}>
-                Delete
+                {label}
             </button>
             <button type="button" className={styles.link} ref={keep} onClick={() => setIsAsking(false)}>
                 Keep
@@ -91,7 +97,7 @@ function DeleteNoteButton(props: { question: string; onDelete: () => void }) {
  * The start of a card's first line: what the card is, with a mark that collapses the card to that line and opens
  * it again.
  */
-function CollapseButton(props: { label: string; isCollapsed: boolean; onToggle: () => void }) {
+export function CollapseButton(props: { label: string; isCollapsed: boolean; onToggle: () => void }) {
     return (
         <button
             type="button"
@@ -184,6 +190,7 @@ export function NoteCard(props: NoteCardProps) {
             ))}
             {hasReplies && (
                 <ThreadInput
+                    tone="note"
                     placeholder="Reply…"
                     value={answer}
                     onChange={setAnswer}

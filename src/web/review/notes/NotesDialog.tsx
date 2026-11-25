@@ -14,7 +14,7 @@ import { queryClient, trpc } from "../../api"
 import { copyText } from "../../copyText"
 import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "../../Dialog"
 import { count, formatDate } from "../../format"
-import { CopyIcon } from "../../icons"
+import { CopyIcon, SparkIcon } from "../../icons"
 import { Keys } from "../../Keys"
 
 import styles from "./NotesDialog.module.css"
@@ -29,13 +29,25 @@ type NotesDialogProps = {
     onClose: () => void
 }
 
+/** What is ticked, in words: "2 notes", "1 ask", "2 notes and 1 ask". */
+function describeTicked(notes: readonly Note[]): string {
+    const asks = notes.filter((note) => note.kind === "ask").length
+    const own = notes.length - asks
+
+    return [
+        ...(own > 0 || asks === 0 ? [count(own, "note", "notes")] : []),
+        ...(asks > 0 ? [count(asks, "ask", "asks")] : []),
+    ].join(" and ")
+}
+
 /** How long the button says "Copied" after a copy. */
 const SAY_COPIED_FOR_MILLISECONDS = 2400
 
 /**
- * Every note of the review, under its chapter, to copy for an agent or to delete.
+ * Every note and question of the review, under its chapter, to copy for an agent or to delete.
  *
- * - The notes that wait to be sent start ticked.
+ * - The notes that wait to be sent start ticked. A question to Claude starts unticked, since it is usually
+ *   answered already, and is marked in Claude's orange so it is not taken for a note.
  * - The button copies the ticked ones as one message, to paste into an agent's thread.
  * - The ticked ones can be deleted, after one question.
  * - A row's place (its file and line) is a link that leaves the dialog for the note in the diff.
@@ -123,7 +135,7 @@ export function NotesDialog(props: NotesDialogProps) {
                 {notes.length === 0 && (
                     <p className={styles.empty}>
                         No notes yet. Point at a line of a diff and press the +, or press <kbd>M</kbd> for a note on
-                        the current file.
+                        the current file. With Ctrl held, the + asks Claude instead.
                     </p>
                 )}
                 {chapters.map((chapter) => {
@@ -138,22 +150,31 @@ export function NotesDialog(props: NotesDialogProps) {
                                 {chapter.number} · {chapter.subject}
                             </h3>
                             {ofChapter.map((note) => {
+                                const isAsk = note.kind === "ask"
+                                const answers = note.exchanges.filter((exchange) => exchange.status === "ready").length
                                 const isSent = note.sentAt !== null && !isWaitingToBeSent(note)
 
                                 return (
                                     <label
                                         key={note.id}
-                                        className={`${styles.row} ${chosen.has(note.id) ? styles.chosen : ""}`}
+                                        className={`${styles.row} ${isAsk ? styles.ask : ""} ${chosen.has(note.id) ? styles.chosen : ""}`}
                                     >
                                         <input
                                             type="checkbox"
                                             checked={chosen.has(note.id)}
                                             onChange={() => toggle(note.id)}
                                         />
+                                        {isAsk && (
+                                            <span className={styles.askMark}>
+                                                <SparkIcon /> Ask
+                                            </span>
+                                        )}
                                         <button
                                             type="button"
                                             className={styles.location}
-                                            title="Show this note in the diff"
+                                            title={
+                                                isAsk ? "Show this question in the diff" : "Show this note in the diff"
+                                            }
                                             onClick={() => {
                                                 dialog.current?.close()
                                                 props.onShowNote(note)
@@ -163,6 +184,9 @@ export function NotesDialog(props: NotesDialogProps) {
                                             {note.lines?.side === "deletions" ? ", before" : ""}
                                         </button>
                                         <span className={styles.summary}>{noteSummary(note)}</span>
+                                        {isAsk && (
+                                            <span className={styles.tag}>{count(answers, "answer", "answers")}</span>
+                                        )}
                                         {hasUnansweredReply(note) && (
                                             <span className={`${styles.tag} ${styles.replied}`}>agent replied</span>
                                         )}
@@ -192,7 +216,7 @@ export function NotesDialog(props: NotesDialogProps) {
                 )}
                 {isConfirmingDelete && canSend ? (
                     <span className={styles.confirm} role="group" aria-label="Delete the ticked ones?">
-                        Delete {count(selected.length, "note", "notes")}?
+                        Delete {describeTicked(selected)}?
                         <button
                             type="button"
                             className={`${styles.link} ${styles.danger}`}
@@ -229,7 +253,7 @@ export function NotesDialog(props: NotesDialogProps) {
                     title={canSend ? "Copies the ticked ones as one message for an agent." : "Tick at least one."}
                     onClick={copy}
                 >
-                    <CopyIcon /> Copy {count(selected.length, "note", "notes")} <Keys>Ctrl ↵</Keys>
+                    <CopyIcon /> Copy {describeTicked(selected)} <Keys>Ctrl ↵</Keys>
                 </button>
             </DialogFooter>
         </Dialog>

@@ -221,8 +221,8 @@ export function CommitRail(props: CommitRailProps) {
                         className={props.notes.length > 0 ? styles.wanted : styles.idle}
                         title={
                             props.notes.length === 0
-                                ? "Your notes on this review. There are none yet."
-                                : `Your notes on this review. ${unsentNotes === 0 ? "None waits" : unsentNotes === 1 ? "1 waits" : `${unsentNotes} wait`} to be sent.`
+                                ? "Your notes and questions on this review. There are none yet."
+                                : `Your notes and questions on this review. ${unsentNotes === 0 ? "None waits" : unsentNotes === 1 ? "1 waits" : `${unsentNotes} wait`} to be sent.`
                         }
                         onClick={props.onSendNotes}
                     >

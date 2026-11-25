@@ -1,6 +1,6 @@
 /*
  * A note of the reader's, drawn inside the diff under the lines it is on. It is set in the page's own type, not
- * the diff's, with a gray bar at its left.
+ * the diff's, with a bar at its left that says what kind it is: gray for a note, Claude's orange for a question.
  */
 .note {
     margin: 6px 12px 8px 12px;
@@ -12,6 +12,10 @@
     color: var(--text);
     font: var(--weight-normal) 13px/1.5 var(--font-sans);
     white-space: normal;
+}
+
+.ask {
+    border-left-color: var(--claude);
 }
 
 .sent {
@@ -33,6 +37,10 @@
 .composer {
     padding-top: 8px;
     border-left-color: var(--accent);
+}
+
+.composer.ask {
+    border-left-color: var(--claude);
 }
 
 .heading {
@@ -174,6 +182,10 @@ summary.heading {
     border-color: var(--muted);
 }
 
+.askField:focus-within {
+    border-color: var(--claude);
+}
+
 .fieldRow {
     display: flex;
     align-items: flex-start;
@@ -220,8 +232,18 @@ summary.heading {
     outline: none;
 }
 
+/* A box that can't be typed in yet, while an answer is on its way, loses the face of one that can. */
+.field:has(.input:disabled) {
+    border-color: var(--border);
+    background: transparent;
+}
+
 .input::placeholder {
     color: var(--faint);
+}
+
+.input:disabled {
+    cursor: default;
 }
 
 /* Closes a box nothing is typed in. Once there are words, Cancel does it. */
@@ -252,6 +274,12 @@ summary.heading {
     align-items: center;
     gap: 6px;
     padding: 0 6px 6px;
+    animation: arrive var(--duration) var(--ease-out);
+}
+
+/* An answer, and the line under it that says who wrote it, come in as the box's buttons do. */
+.answer,
+.run {
     animation: arrive var(--duration) var(--ease-out);
 }
 
@@ -321,6 +349,18 @@ summary.heading {
     background: var(--accent-hover);
 }
 
+/* What sends words to Claude. */
+.claude {
+    border-color: var(--claude);
+    background: var(--claude);
+    color: #fff;
+}
+
+.claude:hover:not(:disabled) {
+    border-color: var(--claude-hover);
+    background: var(--claude-hover);
+}
+
 .error {
     padding: 0 10px 8px;
     color: var(--danger);
@@ -333,6 +373,8 @@ summary.heading {
  * the right edge of the line number, and draws the number above whatever sets no layer of its own. So it is
  * raised over the number, and moved to the edge between the number and the code, where the library's own button
  * sits.
+ *
+ * With the ask key held it is Claude's orange with a white plus: a click then starts a question.
  */
 .addButton {
     position: relative;
@@ -349,6 +391,11 @@ summary.heading {
     color: var(--accent-text);
     font: 700 12px/1 var(--font-sans);
     cursor: pointer;
+}
+
+:global(html[data-ask-key]) .addButton {
+    background: var(--claude);
+    color: #fff;
 }
 
 /* How many lines are being picked, beside the pointer while it drags down the line numbers. */
@@ -373,13 +420,130 @@ summary.heading {
     margin-left: 2px;
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .fieldBar {
-        animation: none;
+/* One question and its answer. A follow-up is set off from the answer before it by a line. */
+.exchange {
+    padding: 0 10px 8px;
+}
+
+.exchange + .exchange {
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+}
+
+.question {
+    font-weight: 600;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.answer {
+    margin-top: 6px;
+    color: var(--text);
+}
+
+/* Who answered, how long it took, what it cost and what it read. */
+.run {
+    margin-top: 4px;
+    color: var(--faint);
+    font-size: 12px;
+}
+
+/* The line under a question that is being answered: Claude's spark at work, and what it is doing right now. */
+.reading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 6px;
+    font-size: 12px;
+}
+
+.working {
+    display: grid;
+    flex: none;
+    animation: work 2.4s cubic-bezier(0.6, 0, 0.3, 1) infinite;
+}
+
+.working svg {
+    width: 14px;
+    height: 14px;
+}
+
+@keyframes work {
+    0% {
+        transform: rotate(0) scale(1);
+    }
+
+    40% {
+        transform: rotate(90deg) scale(1.25);
+    }
+
+    60% {
+        transform: rotate(90deg) scale(0.9);
+    }
+
+    100% {
+        transform: rotate(180deg) scale(1);
     }
 }
 
-/* Starts a note on a whole file or commit, from its header. */
+.shimmer {
+    min-width: 0;
+    overflow: hidden;
+    background: linear-gradient(90deg, var(--muted) 35%, var(--text-strong) 50%, var(--muted) 65%) 0 0 / 220% 100%;
+    background-clip: text;
+    color: transparent;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    animation: shimmer 1.8s linear infinite;
+}
+
+@keyframes shimmer {
+    from {
+        background-position: 110% 0;
+    }
+
+    to {
+        background-position: -110% 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .working,
+    .shimmer,
+    .fieldBar,
+    .answer,
+    .run {
+        animation: none;
+    }
+
+    .shimmer {
+        color: var(--muted);
+    }
+}
+
+.exchange .error {
+    padding: 6px 0 0;
+}
+
+/* Asks a question again that got no answer. It sits at the end of the line that says so. */
+.retry {
+    margin-left: 8px;
+}
+
+/* A commit SHA in an answer that names a chapter of the review. It opens the chapter. */
+.chapterLink {
+    padding: 0 6px;
+    border-radius: var(--radius-full);
+    background: var(--tint);
+    color: var(--info);
+    font-size: 12px;
+}
+
+.chapterLink:hover {
+    text-decoration: underline;
+}
+
+/* Starts a note on a whole file or commit, from its header. With the ask key held it is Claude's orange. */
 .noteButton {
     display: grid;
     flex: none;
@@ -399,4 +563,9 @@ summary.heading {
 .noteButton:hover {
     background: var(--hover);
     color: var(--text);
+}
+
+:global(html[data-ask-key]) .noteButton:hover {
+    background: var(--claude);
+    color: #fff;
 }

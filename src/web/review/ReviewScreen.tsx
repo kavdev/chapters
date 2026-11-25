@@ -38,6 +38,7 @@ import {
 import { ProjectDialog } from "./project/ProjectDialog"
 import { PullRequestPage } from "./pullRequest/PullRequestPage"
 import { NotesProvider, type NotesContextValue } from "./notes/NotesContext"
+import { watchAskKey } from "./notes/askKey"
 import { NotesDialog } from "./notes/NotesDialog"
 import { ReadyToMergeDialog } from "./tickets/ReadyToMergeDialog"
 import { ticketsCompletedBy, ticketsOfCommit } from "./tickets/tickets"
@@ -215,6 +216,10 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
     )
     const notesContext: NotesContextValue = {
         reviewId,
+        chapters: messageChapters,
+        askModel: settings.askModel,
+        askEffort: settings.askEffort,
+        onOpenChapter: openCommit,
     }
     // The Linear projects the review's tickets are in. They change slowly; the dialog asks afresh when it opens.
     const projectsQuery = useQuery(
@@ -324,6 +329,9 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
         setIsOverviewOpen(false)
         setShownNote((current) => ({ noteId: cardId, request: (current?.request ?? 0) + 1 }))
     }
+
+    // The ask key turns "write a note" into "ask Claude" wherever a note can be started.
+    useEffect(() => watchAskKey(), [])
 
     // A link to a note (`#review=…&note=…`), as `chapters note reply` prints one, opens on that note. The note
     // is then taken out of the address, so a reload stays where the reader has gone since.

@@ -18,7 +18,7 @@ import { AddNoteButton } from "./notes/AddNoteButton"
 import { NotedFileDiff } from "./notes/NotedFileDiff"
 import { NotesAt } from "./notes/NotesAt"
 import noteStyles from "./notes/Notes.module.css"
-import type { NoteEditing } from "./notes/useNoteEditing"
+import type { ComposerMode, NoteEditing } from "./notes/useNoteEditing"
 
 const STATUS_LABELS: Record<FileChange["status"], string> = {
     added: "Added",
@@ -69,8 +69,8 @@ type FileSectionProps = {
     onShowChanges: (() => void) | undefined
     onToggleFold: () => void
     onToggleReviewed: () => void
-    /** Starts a note on the whole file. */
-    onAddNote: () => void
+    /** Starts a note on the whole file, or a question to Claude about it. */
+    onAddNote: (mode: ComposerMode) => void
 }
 
 /** One file of the change: a header with its path, counts and Reviewed checkbox, and its diff underneath. */

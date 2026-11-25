@@ -47,6 +47,9 @@
     /* An amber, not a yellow: mixed into a dark surface a yellow turns olive, and an amber stays warm. */
     --warning: #a35f00;
     --danger: #d63b40;
+    /* Claude's own orange, for what asks Claude and for what Claude wrote. */
+    --claude: #d97757;
+    --claude-hover: #c96442;
     /* GitHub's violet, which is what a merged pull request has there. */
     --github: #7c3aed;
     /* Tints behind chips. Mixed in OKLab: a mix in LCH would carry the gray's own hue into the color. */

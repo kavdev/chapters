@@ -58,6 +58,36 @@
     accent-color: var(--accent);
 }
 
+/* A question to Claude among the notes: Claude's orange down its left edge, and its mark before its place. */
+.row.ask {
+    border-left: 3px solid var(--claude);
+    background: color-mix(in srgb, var(--claude) 6%, transparent);
+}
+
+.row.ask:hover {
+    background: color-mix(in srgb, var(--claude) 11%, transparent);
+}
+
+.row.ask.chosen {
+    border-color: var(--claude);
+    background: color-mix(in srgb, var(--claude) 14%, transparent);
+}
+
+.askMark {
+    display: inline-flex;
+    align-items: center;
+    align-self: center;
+    gap: 4px;
+    color: var(--claude);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.askMark svg {
+    width: 12px;
+    height: 12px;
+}
+
 /* An agent has answered under the note, and the reader has not answered that yet. */
 .tag.replied {
     background: var(--info-surface);

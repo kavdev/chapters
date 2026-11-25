@@ -26,6 +26,26 @@
     background: var(--menu-hover);
 }
 
+/* Under a note's box it is as tall as the buttons beside it, and frameless until pointed at. */
+.compact .trigger {
+    gap: 5px;
+    padding: 2px 6px;
+    border-color: transparent;
+    background: none;
+    font-size: 12px;
+    line-height: 18px;
+}
+
+.compact .trigger:hover,
+.compact .trigger[aria-expanded="true"] {
+    background: var(--hover);
+}
+
+.compact .trigger svg {
+    width: 12px;
+    height: 12px;
+}
+
 .trigger svg:last-child {
     width: 12px;
     height: 12px;

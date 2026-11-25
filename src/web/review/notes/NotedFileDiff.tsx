@@ -4,10 +4,11 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 
 import type { LineSide, Note } from "../../../shared/note"
 
+import { heldMode, modeOf } from "./askKey"
 import { isUnchangedOldSide, textOfLines } from "./lines"
 import styles from "./Notes.module.css"
 import { NotesAt } from "./NotesAt"
-import type { NoteEditing } from "./useNoteEditing"
+import type { ComposerMode, NoteEditing } from "./useNoteEditing"
 
 /** What an annotation in the diff stands for: the notes drawn under one line of one side. */
 type NoteGroup = { key: string }
@@ -50,8 +51,8 @@ function DragCount(props: { lines: number }) {
 
 /**
  * A file's diff with the reader's notes in it. A note is started from the + that follows the pointer down the
- * line numbers, or by dragging across line numbers for a range. Notes and the open composer are drawn under the
- * last line they are on.
+ * line numbers, or by dragging across line numbers for a range. With Ctrl held, either starts a question to
+ * Claude instead. Notes and the open composer are drawn under the last line they are on.
  *
  * The lines are lit while they are dragged across. Once the composer is open on a range, the range can still be
  * changed: dragging its first or its last line number moves that end, and Shift+click on a line number moves the
@@ -71,11 +72,11 @@ export function NotedFileDiff(props: NotedFileDiffProps) {
     /** While an end of the composer's range is dragged: the line of its other end, which stays where it is. */
     const heldEnd = useRef<number | null>(null)
 
-    function startOn(lines: LineRange): void {
+    function startOn(lines: LineRange, mode?: ComposerMode): void {
         const text = textOfLines(diff, lines.side, lines.start, lines.end) ?? ""
         // A note in the left column says whether its lines are removed or only numbered as before.
         const isUnchanged = isUnchangedOldSide(diff, lines) || undefined
-        editing.start({ path, lines: { ...lines, text, isUnchanged } })
+        editing.start({ path, lines: { ...lines, text, isUnchanged } }, mode)
     }
 
     /** The lines a selection of the diff library covers, with the held end in place of where the drag began. */
@@ -132,7 +133,9 @@ export function NotedFileDiff(props: NotedFileDiffProps) {
             onLineSelectionEnd: (selection: SelectedLineRange | null) => {
                 setDragged(null)
                 if (selection) {
-                    latest.current.startOn(latest.current.rangeOf(selection))
+                    // The composer that is open keeps what it is, unless a key says what the words are to be.
+                    const mode = heldMode()
+                    latest.current.startOn(latest.current.rangeOf(selection), mode === "note" ? undefined : mode)
                 }
                 heldEnd.current = null
             },
@@ -188,19 +191,19 @@ export function NotedFileDiff(props: NotedFileDiffProps) {
                     <button
                         type="button"
                         className={styles.addButton}
-                        aria-label="Write a note on this line"
-                        title="Note on this line"
-                        onClick={() => {
+                        aria-label="Write a note on this line. With Ctrl held, ask Claude about it."
+                        title="Note on this line · Ctrl+click: ask Claude"
+                        onClick={(event) => {
                             const hovered = getHoveredLine()
                             if (hovered) {
                                 const line = hovered.lineNumber
                                 // With the composer open, the + waits at the end of its lines. A click there
-                                // keeps the lines.
+                                // keeps the lines and only says what the words are to be.
                                 const isAtOpenRange = newNoteLines?.side === hovered.side && newNoteLines.end === line
                                 const range = isAtOpenRange
                                     ? newNoteLines
                                     : { side: hovered.side, start: line, end: line }
-                                startOn(range)
+                                startOn(range, modeOf(event))
                             }
                         }}
                     >

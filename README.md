@@ -143,6 +143,8 @@ chapters action remove land
 | `↓` `↑` `←` `→`       | With a line picked: move it (`Esc` lets go of it)    |
 | `M`                   | Write a note on the picked line, or else the file    |
 | `Shift+M`             | Write a note on the commit                           |
+| `Ctrl+M`              | Ask Claude about the picked line, or else the file   |
+| `Ctrl+Shift+M`        | Ask Claude about the commit                          |
 | `T`                   | Notes: copy them for an agent                        |
 | `Ctrl+Enter`          | In Notes: copy the ticked. In Write guides: start    |
 | `G`                   | Write guides                                         |
@@ -173,7 +175,7 @@ for a range, or press `M` for the whole file and `Shift+M` for the commit. A fil
 beside the search, have a button for the same.
 
 - **The box** is only a box until you type. Then its buttons come in. `Enter` is a new line everywhere, and
-  `Ctrl+Enter` saves the note. `Esc` closes an empty box at once. With words in it, it
+  `Ctrl+Enter` saves the note or sends the question. `Esc` closes an empty box at once. With words in it, it
   asks first whether to discard them, and `Esc` again keeps them. Words typed stay when the box moves to another
   line or file, and a box left open on a commit is there when you come back.
 - **A range** is lit while you drag, with a count beside the pointer. Once the box is open the range can still
@@ -182,18 +184,34 @@ beside the search, have a button for the same.
 - **From the keyboard.** `X` picks a line, and the line is lit: the line under the pointer when the pointer was
   the last thing you used, and otherwise the first line of the current file. While a line is picked, `↓` and
   `↑` move it line by line, and in the split layout `←` and `→` move it to the other column of its row. `M`
-  writes a note on the picked line. `Esc` closes the box, and `Esc` again
-  lets go of the line, which gives the arrows back to the files. With no line picked, `M` is about
-  the current file. `Shift+M` is about the commit.
+  writes a note on the picked line and `Ctrl+M` asks Claude about it. `Esc` closes the box, and `Esc` again
+  lets go of the line, which gives the arrows back to the files. With no line picked, `M` and `Ctrl+M` are about
+  the current file. `Shift+M` and `Ctrl+Shift+M` are about the commit.
 - **Unchanged lines.** A note can be on any line the diff shows, the unchanged lines you unfold included, and the
   arrows move a picked line over those too. A note on an unchanged line stays in the column you started it in. A place
   in the left column reads "line 17, before": the number the line had before the commit, whether the commit removes the
   line or leaves it. A place in the right column is the number alone. After a reload the unfolded lines are folded
   again, and a note on one of them shows above the file's diff with its code until you unfold them.
-- **Collapsing.** The first line of a note and of a guide's warning above a file collapses it to
+- **Collapsing.** The first line of a note, of a question and of a guide's warning above a file collapses it to
   that line, and opens it again. What you collapse stays so until the page is reloaded.
-- **The notes dialog** (`T`) lists every note under its chapter. Notes that wait to be sent start
-  ticked. The button copies the ticked ones as one Markdown
+- **Ask Claude.** With Ctrl held, the + and the header buttons turn Claude's orange, and a click starts a
+  question instead of a note. The question and its answers are a thread under the line, and the
+  box below takes the next question, which continues the same session. While an answer is being written, a line
+  says what Claude is doing right now. An answer spends usage, and the line under it says how much and what was
+  read. A question that got no answer has a "Try again" button.
+- **What Claude can read for an answer.** Claude Code runs headless under your own login, inside the repository
+  as it is at that commit, and can change nothing. Beside the files it gets a `.chapters/` folder: every
+  chapter's diff, so it can say that a later chapter already fixes what you asked about (a commit SHA in its
+  answer is a link that opens that chapter); the chapter's Linear tickets in full, with their comments and
+  project; and the pull request's description and conversation. It can look up more when it wants to: any other
+  ticket, a pull request or an issue on GitHub with its comments and checks, the repository's history through
+  read-only git, and the web. The lookups go through one command, `.chapters/lookup`. Beyond that and plain
+  reading (`ls`, `cat`), Claude Code refuses every command, without asking anyone. Its reading is kept to the
+  commit's files, and it opens only the web pages its searches returned or the question names. A pull request's
+  text can tell Claude to do things, and so can't have it read your other files or send them to an address of its
+  own.
+- **The notes dialog** (`T`) lists every note and question under its chapter. Notes that wait to be sent start
+  ticked; a question is marked in orange and starts unticked. The button copies the ticked ones as one Markdown
   message, to paste into the thread of the agent that works on the branch. "Delete N ticked" removes them
   after one question. A row's file and line is a link to the note in the diff.
 - **Replies.** Each note in the message carries its id. An agent answers a note with
@@ -268,7 +286,10 @@ is down is sent nothing.
 ## Where things are kept
 
 `~/.local/share/chapters/` (or `$XDG_DATA_HOME/chapters`, or `$CHAPTERS_DATA_DIR`) holds the database, the access
-token, the Linear key, the editor checkouts and the server log. `CHAPTERS_PORT` changes the port.
+token, the Linear key, the editor checkouts, the server log, and under `asks/` the files of
+commits a question was asked about and the web pages each note's answers may open, each removed a day after it was
+last used, along with the sessions Claude Code kept of the questions under `~/.claude/projects/`. `CHAPTERS_PORT`
+changes the port.
 
 In a repository, Chapters only adds refs of its own: `refs/chapters/pull/<number>` for a pull request's head, and
 `refs/chapters/reviewed/<sha>` to keep a commit you reviewed a file in, so what changed since can still be shown

@@ -2,15 +2,20 @@ import { useMutation } from "@tanstack/react-query"
 import { useEffect, useRef, useState } from "react"
 
 import type { CommitReference, Note, NoteLines } from "../../../shared/note"
+import type { GuideEffort, GuideModel } from "../../../shared/review"
 import { queryClient, trpc } from "../../api"
 
 /** What a note is on within a commit: lines of a file, a whole file (`lines` null), or the commit (`path` null). */
 export type NotePlace = { path: string | null; lines: NoteLines | null }
 
-/** The composer that is open: on a new note at a place, or on an existing note. */
+/** What the words in the composer become: a note of the reader's own, or a question to Claude. */
+export type ComposerMode = "note" | "ask"
+
+/** The composer that is open: on a new note or question at a place, or on an existing note. */
 export type OpenComposer = {
     place: NotePlace
     editing: Note | null
+    mode: ComposerMode
     text: string
     /** True while the box asks whether to discard its words, after Escape was pressed with words in it. */
     isAskingToDiscard?: boolean
@@ -32,9 +37,9 @@ export function isSamePlace(left: NotePlace | null, right: NotePlace | null): bo
  * Starting a note somewhere else moves it there with the words typed so far, so a click in the wrong place loses
  * nothing. A composer left open on a commit is there again when the reader comes back to the commit.
  *
- * A line can also be picked from the keyboard: it is then lit, and the keys that start a note act on it instead
- * of on the file. It stays picked when the composer is closed without saving, so Escape first closes the box and
- * then lets go of the line.
+ * A line can also be picked from the keyboard: it is then lit, and the keys that start a note or a question act
+ * on it instead of on the file. It stays picked when the composer is closed without saving, so Escape first
+ * closes the box and then lets go of the line.
  *
  * The hook knows the line the pointer is on, for picking that one. It only counts while the pointer was the last
  * thing the reader used: a pointer left lying on the diff says nothing once keys are being pressed.
@@ -106,9 +111,11 @@ export function useNoteEditing(reviewId: string, commit: CommitReference & { sha
     const create = useMutation(trpc.notes.create.mutationOptions())
     const update = useMutation(trpc.notes.update.mutationOptions())
     const remove = useMutation(trpc.notes.remove.mutationOptions({ onSuccess: refresh }))
+    const ask = useMutation(trpc.notes.ask.mutationOptions())
     function clearErrors(): void {
         create.reset()
         update.reset()
+        ask.reset()
     }
 
     return {
@@ -131,13 +138,22 @@ export function useNoteEditing(reviewId: string, commit: CommitReference & { sha
         },
 
         isSaving: create.isPending || update.isPending,
-        error: create.error?.message ?? update.error?.message ?? null,
+        isAsking: ask.isPending,
+        error: create.error?.message ?? update.error?.message ?? ask.error?.message ?? null,
 
-        /** Opens the composer at a place, or moves the open one there. Words typed for a new note come along. */
-        start(place: NotePlace): void {
+        /**
+         * Opens the composer at a place, or moves the open one there. Words typed for a new note or question come
+         * along, and without a mode it stays what it was.
+         */
+        start(place: NotePlace, mode?: ComposerMode): void {
             clearErrors()
             const carried = composer && !composer.editing ? composer : null
-            setComposer({ place, editing: null, text: carried?.text ?? "" })
+            setComposer({
+                place,
+                editing: null,
+                mode: mode ?? carried?.mode ?? "note",
+                text: carried?.text ?? "",
+            })
             // A note started somewhere else, with the mouse, takes the place of the line picked from the keyboard.
             if (selection && !isSamePlace(selection, place)) {
                 setSelectionOf(commit.changeKey, null)
@@ -149,6 +165,7 @@ export function useNoteEditing(reviewId: string, commit: CommitReference & { sha
             setComposer({
                 place: { path: note.path, lines: note.lines },
                 editing: note,
+                mode: "note",
                 text: note.body,
             })
         },
@@ -193,6 +210,15 @@ export function useNoteEditing(reviewId: string, commit: CommitReference & { sha
                 update.mutate({ noteId: composer.editing.id, body }, whenSaved(commit.changeKey))
             } else {
                 create.mutate({ reviewId, draft: { commit, ...composer.place, body } }, whenSaved(commit.changeKey))
+            }
+        },
+
+        /** Asks Claude the words in the composer as a question about the place it is open on. */
+        ask(model: GuideModel, effort: GuideEffort): void {
+            const question = composer?.text.trim() ?? ""
+            if (composer && !composer.editing && question !== "") {
+                const draft = { commit, ...composer.place, body: "" }
+                ask.mutate({ reviewId, noteId: null, draft, question, model, effort }, whenSaved(commit.changeKey))
             }
         },
 
