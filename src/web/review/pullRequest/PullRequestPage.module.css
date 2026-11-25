@@ -438,6 +438,41 @@
     text-decoration: none;
 }
 
+/* The open review threads on GitHub, under their count. Each is a line that goes to the thread. */
+.threads {
+    display: grid;
+    gap: 1px;
+    margin: 6px -8px 2px;
+}
+
+.threadEntry {
+    grid-template-columns: 12px max-content minmax(0, 1fr) max-content;
+    width: 100%;
+    text-align: left;
+}
+
+.threadEntry:hover {
+    background: var(--hover);
+}
+
+.threadMark {
+    width: 8px;
+    height: 8px;
+    margin: 0 2px;
+    border-radius: 50%;
+    background: var(--github);
+}
+
+.threadPlace {
+    max-width: 220px;
+    overflow: hidden;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 /* A pull request this one waits on with no stack between them: under the Base line, or in a row of its own. */
 .dependency {
     margin: 6px -8px 2px;

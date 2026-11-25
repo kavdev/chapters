@@ -8,6 +8,13 @@ export type NotesContextValue = {
     reviewId: string
     /** Every chapter of the review, in order. */
     chapters: readonly MessageChapter[]
+    /**
+     * The pull request's page on GitHub while the reader has a review started there and not submitted. GitHub
+     * then hides a reply inside that review, so nothing is posted from here. Null otherwise.
+     */
+    pendingReviewUrl: string | null
+    /** The reader's name on GitHub, for a comment drawn while it is on its way there. Null when not known. */
+    viewer: string | null
     /** The model and effort the last question was asked with. */
     askModel: GuideModel
     askEffort: GuideEffort

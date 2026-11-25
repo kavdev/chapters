@@ -3,11 +3,13 @@ import { FileDiff, type FileDiffOptions } from "@pierre/diffs/react"
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 
 import type { LineSide, Note } from "../../../shared/note"
+import type { ReviewThread } from "../../../shared/reviewThread"
 
 import { heldMode, modeOf } from "./askKey"
 import { isUnchangedOldSide, textOfLines } from "./lines"
 import styles from "./Notes.module.css"
 import { NotesAt } from "./NotesAt"
+import { ThreadCard } from "./ThreadCard"
 import type { ComposerMode, NoteEditing } from "./useNoteEditing"
 
 /** What an annotation in the diff stands for: the notes drawn under one line of one side. */
@@ -23,6 +25,8 @@ type NotedFileDiffProps = {
     options: FileDiffOptions<undefined, undefined>
     /** The file's notes that have a place in the diff, with the line each is drawn under. */
     notes: readonly { note: Note; side: LineSide; line: number }[]
+    /** The pull request's GitHub threads whose lines are in this diff. Each is drawn under its last line. */
+    threads: readonly ReviewThread[]
     editing: NoteEditing
 }
 
@@ -155,12 +159,17 @@ export function NotedFileDiff(props: NotedFileDiffProps) {
         for (const placed of props.notes) {
             add(placed.side, placed.line)
         }
+        for (const thread of props.threads) {
+            if (thread.place?.lines) {
+                add(thread.place.lines.side, thread.place.lines.end)
+            }
+        }
         if (newNoteLines) {
             add(newNoteLines.side, newNoteLines.end)
         }
 
         return [...places.values()]
-    }, [props.notes, newNoteLines])
+    }, [props.notes, props.threads, newNoteLines])
 
     const lit = dragged ?? newNoteLines ?? pickedLines
 
@@ -178,13 +187,24 @@ export function NotedFileDiff(props: NotedFileDiffProps) {
                     const entries = props.notes.filter((placed) => groupKey(placed.side, placed.line) === key)
                     const hasNewNote = newNoteLines !== null && groupKey(newNoteLines.side, newNoteLines.end) === key
 
+                    const threads = props.threads.filter(
+                        (thread) =>
+                            thread.place?.lines && groupKey(thread.place.lines.side, thread.place.lines.end) === key,
+                    )
+
+                    // What GitHub's reviewers said about a line comes before the reader's own notes on it.
                     return (
-                        <NotesAt
-                            entries={entries}
-                            hasNewNote={hasNewNote}
-                            fileName={props.fileName}
-                            editing={editing}
-                        />
+                        <>
+                            {threads.map((thread) => (
+                                <ThreadCard key={thread.id} thread={thread} />
+                            ))}
+                            <NotesAt
+                                entries={entries}
+                                hasNewNote={hasNewNote}
+                                fileName={props.fileName}
+                                editing={editing}
+                            />
+                        </>
                     )
                 }}
                 renderGutterUtility={(getHoveredLine) => (

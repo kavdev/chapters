@@ -3,6 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query"
 import { useEffect, useMemo, useRef, useState } from "react"
 
 import type { LineSide, Note } from "../../shared/note"
+import type { ReviewThread } from "../../shared/reviewThread"
 import type {
     Callout,
     FileChange,
@@ -54,6 +55,8 @@ type ChangePaneProps = {
     tickets: readonly Ticket[]
     /** The reader's notes on the pinned commit. */
     notes: readonly Note[]
+    /** The pull request's GitHub threads that belong in this commit. */
+    threads: readonly ReviewThread[]
     /** A note to bring into view. The counter makes a repeated request for one note count. */
     shownNote: { noteId: string; request: number } | null
     /** Called once the note is in view, or can't be found, so that it is not shown again on the next draw. */
@@ -621,6 +624,7 @@ export function ChangePane(props: ChangePaneProps) {
                                     state={props.stateOfFile(file)}
                                     callouts={fileCallouts.filter((callout) => callout.path === file.path)}
                                     notes={props.notes.filter((note) => note.path === file.path)}
+                                    threads={props.threads.filter((thread) => thread.path === file.path)}
                                     editing={editing}
                                     isCurrent={file === currentFile}
                                     isFolded={isFolded(file)}

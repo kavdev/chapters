@@ -13,6 +13,7 @@ import {
 } from "../../shared/reviewState"
 import type { Ticket } from "../../shared/ticket"
 import { shortRef } from "../format"
+import type { ReviewThread } from "../../shared/reviewThread"
 import { Chevron } from "../Chevron"
 import { SparkIcon } from "../icons"
 import { Keys } from "../Keys"
@@ -44,6 +45,8 @@ type CommitRailProps = {
     tickets: readonly Ticket[]
     /** The reader's notes on the review's commits. */
     notes: readonly Note[]
+    /** The pull request's review threads on GitHub, each with the chapter it belongs in. */
+    threads: readonly ReviewThread[]
     /** Opens the dialog that sends notes to an agent. */
     onSendNotes: () => void
     /** Opens the view of the tickets' Linear project. Missing when the review's tickets are in no project. */
@@ -268,6 +271,12 @@ export function CommitRail(props: CommitRailProps) {
                                     subject={commit.subject}
                                     tickets={ticketsOfCommit(commit, props.tickets)}
                                     saidAbove={props.groupByTicket ? run.ticket : null}
+                                    openThreads={
+                                        props.threads.filter(
+                                            (thread) =>
+                                                !thread.isResolved && thread.place?.changeKey === commit.changeKey,
+                                        ).length
+                                    }
                                     unsentNotes={
                                         props.notes.filter(
                                             (note) =>
@@ -311,6 +320,8 @@ function CommitRow(props: {
     saidAbove: Ticket | null
     /** How many notes of the reader's on this commit are not sent yet. */
     unsentNotes: number
+    /** How many of the pull request's GitHub threads in this chapter are not resolved. */
+    openThreads: number
     progress: Progress
     /** Where the commit's guide stands, or undefined when it has none. */
     guideStatus: GuideState["status"] | undefined
@@ -368,6 +379,14 @@ function CommitRow(props: {
                     {props.unsentNotes > 0 && (
                         <span className={styles.notes} title="Notes of yours on this chapter that are not sent yet">
                             {props.unsentNotes} {props.unsentNotes === 1 ? "note" : "notes"}
+                        </span>
+                    )}
+                    {props.openThreads > 0 && (
+                        <span
+                            className={`${styles.notes} ${styles.threads}`}
+                            title="Review threads on GitHub in this chapter that are not resolved"
+                        >
+                            {props.openThreads} {props.openThreads === 1 ? "thread" : "threads"}
                         </span>
                     )}
                 </span>

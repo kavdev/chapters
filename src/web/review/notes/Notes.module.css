@@ -26,7 +26,7 @@
 
 /*
  * A sent note an agent has replied under, which waits for the reader. It looks like a note that was not sent,
- * gray bar included.
+ * gray bar included, so that it reads as a note and not as one of GitHub's violet threads.
  */
 .answered {
     border-left-color: var(--muted);
@@ -79,6 +79,12 @@ summary.heading {
     align-items: center;
     gap: 10px;
     margin-left: auto;
+}
+
+/* A button in a heading, such as a thread's Resolve, is drawn low enough to leave the row its height. */
+.headingEnd .button {
+    margin-block: -3px;
+    padding: 0 8px;
 }
 
 .link {
@@ -568,4 +574,108 @@ summary.heading {
 :global(html[data-ask-key]) .noteButton:hover {
     background: var(--claude);
     color: #fff;
+}
+
+/*
+ * A review thread from GitHub. Its color is GitHub's alone on the page, since what is done with a thread is done
+ * there, in front of everyone on the pull request, and not kept here as a note is.
+ */
+.thread {
+    border-left-color: var(--github);
+}
+
+.thread .heading > svg {
+    color: var(--github);
+}
+
+.thread.sent {
+    border-left-color: color-mix(in srgb, var(--github) 45%, var(--border));
+}
+
+.commentHeading {
+    display: flex;
+    gap: 8px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+/* A reply that was sent and that GitHub does not list yet. */
+.onItsWay {
+    opacity: 0.6;
+}
+
+.outdated {
+    padding: 0 7px;
+    border-radius: var(--radius-full);
+    background: var(--tint);
+    font-size: 11px;
+    line-height: 17px;
+}
+
+.githubField:focus-within {
+    border-color: var(--github);
+}
+
+/* What posts to GitHub. */
+.github {
+    border-color: var(--github);
+    background: var(--github);
+    color: var(--github-text);
+}
+
+.github:hover:not(:disabled) {
+    filter: brightness(1.08);
+}
+
+/* The people and teams offered while an @ is typed in a box that posts to GitHub. */
+.mentions {
+    margin: 0 6px 6px;
+    padding: 4px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--overlay);
+    list-style: none;
+}
+
+.mentions button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 2px 8px;
+    border-radius: var(--radius-sm);
+    color: var(--muted);
+    font-size: 12px;
+    text-align: left;
+}
+
+/* A person's picture is round and a team's has corners, as on GitHub. */
+.mentionPicture {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--hover);
+}
+
+.mentionPicture.ofTeam {
+    border-radius: 4px;
+}
+
+.mentions .markedMention {
+    background: color-mix(in srgb, var(--github) 18%, transparent);
+}
+
+/* Said in place of a box that would post to GitHub, while a review of the reader's is under way there. */
+.pending {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 10px;
+    padding: 7px 10px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.pending a {
+    text-decoration: underline;
 }

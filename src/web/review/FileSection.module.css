@@ -240,6 +240,12 @@
     border-bottom: 1px solid var(--border-faint);
 }
 
+/* Open review threads on GitHub, in GitHub's color. */
+.notes.threads {
+    background: color-mix(in srgb, var(--github) 16%, transparent);
+    color: var(--github);
+}
+
 /* How many notes of the reader's on this file are not sent yet. It keeps them in sight while the file is folded. */
 .notes {
     flex: none;

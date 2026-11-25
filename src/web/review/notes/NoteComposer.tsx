@@ -21,6 +21,21 @@ function placeholderOf(composer: OpenComposer, fileName: string | null): string 
 }
 
 /**
+ * Said in place of a box that would post to GitHub, while the reader has a review started there. It leads to the
+ * pull request, where the review is submitted or discarded.
+ */
+export function PendingReviewNotice(props: { url: string }) {
+    return (
+        <p className={styles.pending}>
+            Replies are off while your review on GitHub is in progress.{" "}
+            <a className={styles.link} href={`${props.url}/files`} target="_blank" rel="noreferrer">
+                Open it on GitHub
+            </a>
+        </p>
+    )
+}
+
+/**
  * The open composer, drawn where its note will be: a new note, a note being changed, or a new question to
  * Claude. A question has the model that will answer beside its button, which opens on the one used last.
  */

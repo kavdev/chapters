@@ -7,6 +7,7 @@ import type { ReviewProjects } from "../../../shared/project"
 import type { Settings, SettingsPatch } from "../../../shared/review"
 import type { Progress } from "../../../shared/reviewState"
 import { placeIn, type Dependency, type PullRequestStack } from "../../../shared/stack"
+import type { ReviewThread } from "../../../shared/reviewThread"
 import { canMove, REVIEW_STATE_NAMES, type ReviewTicket } from "../../../shared/ticket"
 import { client, queryClient, trpc } from "../../api"
 import { GitHubMarkdown } from "../../GitHubMarkdown"
@@ -47,6 +48,12 @@ type PullRequestPageProps = {
     isStackKnown: boolean
     /** The pull requests this one waits on with no GitHub stack: its base branch's, and those its body names. */
     dependencies: readonly Dependency[]
+    /** The pull request's review threads on GitHub, each with the chapter it belongs in. */
+    threads: readonly ReviewThread[]
+    /** Each chapter's number, by what its commit changes. */
+    chapterNumbers: ReadonlyMap<string, number>
+    /** Leaves the overview for a thread in its chapter. */
+    onShowThread: (thread: ReviewThread) => void
     /** Shows every chapter's files in the rail, or hides them all when they are all shown. */
     onToggleAllRailFiles: () => void
     /** Opens the dialog that writes guides for the review's commits. */
@@ -230,6 +237,9 @@ export function PullRequestPage(props: PullRequestPageProps) {
                                 onShowProject={props.onShowProject}
                                 stack={props.stack}
                                 dependencies={props.dependencies}
+                                threads={props.threads}
+                                chapterNumbers={props.chapterNumbers}
+                                onShowThread={props.onShowThread}
                                 reviewId={reviewId}
                                 isCheckListOpen={isCheckListOpen}
                                 onSetCheckListOpen={setIsCheckListOpen}

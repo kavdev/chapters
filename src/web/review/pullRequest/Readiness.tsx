@@ -8,6 +8,7 @@ import {
 import type { ReviewProjects } from "../../../shared/project"
 import type { Progress } from "../../../shared/reviewState"
 import type { Dependency, PullRequestStack, StackPullRequest } from "../../../shared/stack"
+import type { ReviewThread } from "../../../shared/reviewThread"
 import type { ReviewTicket } from "../../../shared/ticket"
 import { StateIcon } from "../StateIcon"
 
@@ -19,6 +20,7 @@ import { describeReviewDecision } from "./pullRequestText"
 import { ReadinessRow } from "./ReadinessRow"
 import { stackLink } from "./stackLink"
 import { DependencyEntry, DependsOnRow, StackRow } from "./StackRows"
+import { ThreadsRow } from "./ThreadsRow"
 import { TicketsRow } from "./TicketsRow"
 
 const REVIEW_VERBS: Record<PullRequestReview["state"], string | null> = {
@@ -68,6 +70,9 @@ export function Readiness(props: {
     onShowProject: (() => void) | undefined
     stack: PullRequestStack | null
     dependencies: readonly Dependency[]
+    threads: readonly ReviewThread[]
+    chapterNumbers: ReadonlyMap<string, number>
+    onShowThread: (thread: ReviewThread) => void
     reviewId: string
     isCheckListOpen: boolean
     onSetCheckListOpen: (isOpen: boolean) => void
@@ -116,6 +121,13 @@ export function Readiness(props: {
             )}
             {props.stack && (
                 <StackRow stack={props.stack} number={overview.number} progress={progress} reviewId={props.reviewId} />
+            )}
+            {props.threads.length > 0 && (
+                <ThreadsRow
+                    threads={props.threads}
+                    chapterNumbers={props.chapterNumbers}
+                    onShowThread={props.onShowThread}
+                />
             )}
             {props.tickets.length > 0 && <TicketsRow tickets={props.tickets} />}
             {props.projects && props.onShowProject && props.projects.projects.length > 0 && (

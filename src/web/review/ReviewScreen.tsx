@@ -18,6 +18,7 @@ import { buildMarkIndex, commitProgress, fileReviewState, reviewProgress } from 
 import { placeIn, type Dependency } from "../../shared/stack"
 import type { ReviewTicket } from "../../shared/ticket"
 import type { Note } from "../../shared/note"
+import type { ReviewThread } from "../../shared/reviewThread"
 import { queryClient, trpc } from "../api"
 import { shortRef } from "../format"
 import { MessagePage } from "../MessagePage"
@@ -62,6 +63,7 @@ const READ_TICKETS_EVERY_MILLISECONDS = 60_000
 const NO_TICKETS: readonly ReviewTicket[] = []
 const NO_NOTES: readonly Note[] = []
 const NO_DEPENDENCIES: readonly Dependency[] = []
+const NO_THREADS: readonly ReviewThread[] = []
 
 /**
  * Whether the page is on screen because it was reloaded, or returned to with Back, and not because a link to it
@@ -226,6 +228,16 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
         ),
     )
     const dependencies = dependenciesQuery.data ?? NO_DEPENDENCIES
+    // The review threads of the pull request on GitHub, each with the chapter it belongs in.
+    const threadsQuery = useQuery(
+        trpc.threads.list.queryOptions(
+            { reviewId },
+            { enabled: isPullRequest, refetchInterval: READ_PULL_REQUEST_EVERY_MILLISECONDS, staleTime: 10_000 },
+        ),
+    )
+    const threads = threadsQuery.data?.threads ?? NO_THREADS
+    // While the reader has a review started on GitHub, nothing is posted there from here.
+    const pendingReviewUrl = threadsQuery.data?.hasPendingReview ? threadsQuery.data.url : null
     // Shift with an arrow goes up or down the stack, from the overview and from a commit alike.
     useShortcuts({
         "Shift+ArrowUp": () => {
@@ -264,6 +276,8 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
     const notesContext: NotesContextValue = {
         reviewId,
         chapters: messageChapters,
+        pendingReviewUrl,
+        viewer: threadsQuery.data?.viewer ?? null,
         askModel: settings.askModel,
         askEffort: settings.askEffort,
         onOpenChapter: openCommit,
@@ -286,6 +300,15 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
     const pinnedNotes = useMemo(
         () => notes.filter((note) => note.commit.changeKey === pinned.commit.changeKey),
         [notes, pinned],
+    )
+    const pinnedThreads = useMemo(
+        () => threads.filter((thread) => thread.place?.changeKey === pinned.commit.changeKey),
+        [threads, pinned],
+    )
+    /** Each chapter's number, by what its commit changes, for saying where a thread is. */
+    const chapterNumbers = useMemo(
+        () => new Map(snapshot.commits.map((commit, position) => [commit.changeKey, position + 1])),
+        [snapshot.commits],
     )
     /**
      * Tickets whose chapters were just reviewed to the last file, waiting to be offered a move to "Ready to
@@ -357,6 +380,14 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
             snapshot.commits.find((candidate) => candidate.subject === note.commit.subject)
         if (commit) {
             showInChapter(commit, note.path, note.id)
+        }
+    }
+
+    /** Brings a GitHub thread into view in the chapter it was placed in. One with no place has nowhere to show. */
+    function showThread(thread: ReviewThread): void {
+        const commit = snapshot.commits.find((candidate) => candidate.changeKey === thread.place?.changeKey)
+        if (commit) {
+            showInChapter(commit, thread.path, thread.id)
         }
     }
 
@@ -559,6 +590,7 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
                         expansion={railExpansion}
                         tickets={tickets}
                         notes={notes}
+                        threads={threads}
                         onSendNotes={openSendNotes}
                         onShowProject={hasProject ? openProject : undefined}
                         pullRequest={isPullRequest ? { overview: pullRequest, error: pullRequestError } : null}
@@ -616,6 +648,9 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
                         stack={stack}
                         isStackKnown={isStackKnown}
                         dependencies={dependencies}
+                        threads={threads}
+                        chapterNumbers={chapterNumbers}
+                        onShowThread={showThread}
                         projects={projects}
                         onToggleAllRailFiles={toggleAllRailFiles}
                         onAskForGuides={askForAllGuides}
@@ -644,6 +679,7 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
                         guideState={pinnedGuide}
                         tickets={pinnedTickets}
                         notes={pinnedNotes}
+                        threads={pinnedThreads}
                         shownNote={shownNote}
                         onNoteShown={() => setShownNote(null)}
                         onSendNotes={openSendNotes}

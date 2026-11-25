@@ -4,6 +4,7 @@ import { useReducer, useRef, type CSSProperties } from "react"
 
 import { isWaitingToBeSent, type Note } from "../../shared/note"
 import type { Callout, FileChange } from "../../shared/review"
+import type { ReviewThread } from "../../shared/reviewThread"
 import type { FileReviewState } from "../../shared/reviewState"
 
 import { Chevron } from "../Chevron"
@@ -18,6 +19,7 @@ import { AddNoteButton } from "./notes/AddNoteButton"
 import { NotedFileDiff } from "./notes/NotedFileDiff"
 import { NotesAt } from "./notes/NotesAt"
 import noteStyles from "./notes/Notes.module.css"
+import { ThreadCard } from "./notes/ThreadCard"
 import type { ComposerMode, NoteEditing } from "./notes/useNoteEditing"
 
 const STATUS_LABELS: Record<FileChange["status"], string> = {
@@ -53,6 +55,8 @@ type FileSectionProps = {
     callouts: Callout[]
     /** The reader's notes on this file in this commit. */
     notes: readonly Note[]
+    /** The pull request's GitHub threads on this file that belong in this commit. */
+    threads: readonly ReviewThread[]
     /** Writing and changing notes in this commit. */
     editing: NoteEditing
     /** Whether this is the file the keyboard acts on. It is marked by a bar at its left. */
@@ -92,6 +96,10 @@ export function FileSection(props: FileSectionProps) {
         window.setTimeout(placeAgain, 1500)
     }
     const unsentNotes = props.notes.filter(isWaitingToBeSent).length
+    const openThreads = props.threads.filter((thread) => !thread.isResolved).length
+    // A thread whose lines are in this commit's diff is drawn under them. Any other is drawn above the diff.
+    const threadsOnLines = props.diff ? props.threads.filter((thread) => thread.place?.lines) : []
+    const threadsOnFile = props.threads.filter((thread) => !threadsOnLines.includes(thread))
     const { composer } = props.editing
     // A new note on the whole file is written between the header and the diff.
     const hasNewFileNote =
@@ -144,6 +152,11 @@ export function FileSection(props: FileSectionProps) {
                         {unsentNotes} {unsentNotes === 1 ? "note" : "notes"}
                     </span>
                 )}
+                {openThreads > 0 && (
+                    <span className={`${styles.notes} ${styles.threads}`} title="Open review threads on GitHub">
+                        {openThreads} {openThreads === 1 ? "thread" : "threads"}
+                    </span>
+                )}
                 {props.storyChapters > 1 && (
                     <button
                         type="button"
@@ -174,8 +187,11 @@ export function FileSection(props: FileSectionProps) {
                     ))}
                 </div>
             )}
-            {!props.isFolded && (placedNotes.onFile.length > 0 || hasNewFileNote) && (
+            {!props.isFolded && (placedNotes.onFile.length > 0 || hasNewFileNote || threadsOnFile.length > 0) && (
                 <div className={noteStyles.fileNotes}>
+                    {threadsOnFile.map((thread) => (
+                        <ThreadCard key={thread.id} thread={thread} />
+                    ))}
                     <NotesAt
                         entries={placedNotes.onFile}
                         hasNewNote={hasNewFileNote}
@@ -199,6 +215,7 @@ export function FileSection(props: FileSectionProps) {
                         isLoading={props.isPatchLoading}
                         loadingHeight={estimatedHeight}
                         notes={placedNotes.onLines}
+                        threads={threadsOnLines}
                         editing={props.editing}
                     />
                 </div>
@@ -223,6 +240,7 @@ function FileBody(props: {
     /** How tall the placeholder is while the diff loads: about what the diff will take. */
     loadingHeight: number
     notes: PlacedNotes["onLines"]
+    threads: readonly ReviewThread[]
     editing: NoteEditing
 }) {
     // A diff that was waited for comes in over a moment. One that was there at once, as on a commit opened
@@ -241,6 +259,7 @@ function FileBody(props: {
                     diff={props.diff}
                     options={props.options}
                     notes={props.notes}
+                    threads={props.threads}
                     editing={props.editing}
                 />
             </div>

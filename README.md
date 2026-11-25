@@ -142,6 +142,33 @@ chapters action remove land
   for every repository. Adding a name again replaces it.
 - Of several actions in one stage, all are in the menu and the first one registered is the button.
 
+### GitHub's review threads
+
+The review threads of the pull request, which are the comments reviewers leave on lines of its diff on GitHub,
+show in the diff under the lines they are on, in violet with GitHub's mark, apart from your own notes.
+
+- **Which chapter.** GitHub ties a thread to a line of the whole pull request and to a commit that is often
+  gone after a rebase. Chapters finds its place by the code the thread was written on: the chapter that adds or
+  removes that line, told apart from look-alike lines by the lines before it. A thread whose lines are in no
+  chapter any more is shown above its file's diff with the code it was on, and one whose file is in no chapter
+  is only listed on the overview.
+- **Reply, Resolve, Reopen** act on GitHub at once, as you, where everyone on the pull request sees them. The
+  box at a thread's foot is "Reply on GitHub" (`Ctrl+Enter`).
+- **Nothing is waited for.** A reply is drawn under its thread the moment you send it, marked "posting…", until
+  GitHub lists it a few seconds later. A refused reply goes back into its box.
+- **Mentions.** In a box that posts to GitHub, an `@` lists the people who can be mentioned and the
+  organization's teams, with their pictures. It narrows as you type, and `Tab` or `Enter` finishes the marked
+  name. Everyone is read from GitHub once and kept for twelve hours, or until the server restarts.
+- **A review in progress.** While you have a review started on GitHub and not submitted, GitHub hides a reply
+  inside it. Chapters then posts nothing and says so, with a link to the pull request. Resolve and Reopen still
+  work.
+- **A resolved thread** is folded to one line, and opens on a click.
+- **A suggested change** in a comment is drawn as the lines it takes away and the lines it puts in. It cannot be
+  applied from here.
+- **Counts.** The overview has a "Threads" row with the open ones listed, each a link to the thread in its
+  chapter. The rail and a file's header count the open ones.
+- They are read with the pull request, once a minute while the page is open.
+
 ### Keys
 
 | Key                   | Does                                                 |

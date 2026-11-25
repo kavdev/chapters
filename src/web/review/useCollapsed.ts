@@ -25,9 +25,9 @@ export function useCollapsed(key: string): [isCollapsed: boolean, toggle: () => 
 const opened = new Map<string, boolean>()
 
 /**
- * Whether something that is folded to one line until it is opened, such as a note that was sent, is open, and
- * what opens or folds it. Kept as `useCollapsed` keeps its choices: until the page is reloaded, whatever commit is
- * on screen in between. `startsOpen` is what it is before the reader has chosen.
+ * Whether something that is folded to one line until it is opened, such as a note that was sent or a thread that
+ * is resolved, is open, and what opens or folds it. Kept as `useCollapsed` keeps its choices: until the page is
+ * reloaded, whatever commit is on screen in between. `startsOpen` is what it is before the reader has chosen.
  */
 export function useOpened(key: string, startsOpen = false): [isOpen: boolean, setIsOpen: (isOpen: boolean) => void] {
     const [isOpen, setIsOpen] = useState(() => opened.get(key) ?? startsOpen)
