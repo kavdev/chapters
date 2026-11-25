@@ -9,6 +9,7 @@ import { dataDirectory, serverLogFile, webBuildDirectory } from "../server/paths
 import { ROOT_BASE } from "../shared/review"
 
 import { action } from "./actions"
+import { installAgentSkill, uninstallAgentSkill } from "./agent"
 import {
     createClient,
     ensureServerRunning,
@@ -42,6 +43,8 @@ const USAGE = `Usage:
   chapters stop      Stop the background server.
   chapters status    Say whether the server is running.
   chapters serve     Run the server in this terminal instead.
+  chapters agent install | uninstall
+      Give Claude Code the /chapters skill, so an agent can open a review and hand over its link.
   chapters action add <name> --command <text> [--label <text>] [--description <text>]
                              [--stage start|catch-up|land] [--repo owner/name]
       Offer an action in a pull request's menu. A press copies the command, with {number}, {branch}, {base} and
@@ -250,6 +253,15 @@ async function main(): Promise<void> {
         // Not for people either: Claude Code runs it as a hook while Claude answers a question in a review.
         case "web-pages":
             return webPagesHook(args[0] ?? "")
+        case "agent":
+            if (args[0] === "install") {
+                console.log(await installAgentSkill())
+            } else if (args[0] === "uninstall") {
+                console.log(await uninstallAgentSkill())
+            } else {
+                console.log("Usage: chapters agent install | uninstall")
+            }
+            return
         default:
             console.log(USAGE)
             process.exitCode = command === undefined || command === "help" || command === "--help" ? 0 : 1

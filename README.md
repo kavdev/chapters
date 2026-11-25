@@ -20,6 +20,7 @@ npm install
 npm run build
 npm link                  # puts the `chapters` command on your PATH
 chapters service install  # keeps the server running (systemd user service)
+chapters agent install    # gives Claude Code the /chapters skill
 ```
 
 ## Use
