@@ -17,6 +17,10 @@ function placeholderOf(composer: OpenComposer, fileName: string | null): string 
     const { place } = composer
     const where = place.lines ? describePlace(place) : (fileName ?? "this commit")
 
+    if (composer.mode === "github") {
+        return `Comment on GitHub on ${where}…`
+    }
+
     return composer.mode === "ask" ? `Ask Claude about ${where}…` : `Write a note on ${where}…`
 }
 
@@ -24,13 +28,25 @@ function placeholderOf(composer: OpenComposer, fileName: string | null): string 
  * Said in place of a box that would post to GitHub, while the reader has a review started there. It leads to the
  * pull request, where the review is submitted or discarded.
  */
-export function PendingReviewNotice(props: { url: string }) {
+export function PendingReviewNotice(props: {
+    url: string
+    /** Says it in a few words, for under each thread of a file, where the long form would repeat. */
+    isShort?: boolean
+    onDismiss?: () => void
+}) {
     return (
         <p className={styles.pending}>
-            Replies are off while your review on GitHub is in progress.{" "}
+            {props.isShort
+                ? "Replies are off while your review on GitHub is in progress."
+                : "You have a review in progress on GitHub. Until it is submitted or discarded there, GitHub keeps a reply hidden inside it and takes no new comment."}{" "}
             <a className={styles.link} href={`${props.url}/files`} target="_blank" rel="noreferrer">
                 Open it on GitHub
             </a>
+            {props.onDismiss && (
+                <button type="button" className={styles.link} onClick={props.onDismiss}>
+                    Close
+                </button>
+            )}
         </p>
     )
 }
@@ -50,16 +66,42 @@ export function NoteComposer(props: {
     const [model, setModel] = useState(context.askModel)
     const [effort, setEffort] = useState(context.askEffort)
     const isAsk = composer.mode === "ask"
+    const isComment = composer.mode === "github"
     const { place } = composer
 
+    // GitHub has no place for a comment on some lines. Started from the keyboard on one, the box says why.
+    if (isComment && composer.refusal) {
+        return (
+            <div className={`${styles.note} ${styles.thread}`}>
+                <p className={styles.pending}>
+                    {composer.refusal}
+                    <button type="button" className={styles.link} onClick={editing.cancel}>
+                        Close
+                    </button>
+                </p>
+            </div>
+        )
+    }
+
+    // GitHub hides a comment inside a review the reader has started there, so none is written from here.
+    if (isComment && context.pendingReviewUrl) {
+        return (
+            <div className={`${styles.note} ${styles.thread}`}>
+                <PendingReviewNotice url={context.pendingReviewUrl} onDismiss={editing.cancel} />
+            </div>
+        )
+    }
+
     return (
-        <div className={`${styles.note} ${styles.composer} ${isAsk ? styles.ask : ""}`}>
+        <div
+            className={`${styles.note} ${styles.composer} ${isAsk ? styles.ask : ""} ${isComment ? styles.thread : ""}`}
+        >
             <ThreadInput
                 tone={composer.mode}
                 placeholder={placeholderOf(composer, props.fileName)}
                 value={composer.text}
                 onChange={editing.setText}
-                submitLabel={isAsk ? "Ask" : "Save"}
+                submitLabel={isComment ? "Comment on GitHub" : isAsk ? "Ask" : "Save"}
                 busyLabel={isAsk ? "Asking…" : "Saving…"}
                 isBusy={isAsk ? editing.isAsking : editing.isSaving}
                 hasFocusAtStart
@@ -83,7 +125,7 @@ export function NoteComposer(props: {
                         ? `${isAsk ? "The question was not asked." : "The note was not saved."} ${editing.error}`
                         : null
                 }
-                onSubmit={() => (isAsk ? editing.ask(model, effort) : editing.save())}
+                onSubmit={() => (isComment ? editing.post() : isAsk ? editing.ask(model, effort) : editing.save())}
                 onCancel={editing.cancel}
                 onEscape={editing.dismiss}
                 isAskingToDiscard={composer.isAskingToDiscard}

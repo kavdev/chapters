@@ -15,14 +15,16 @@ export function AddNoteButton(props: {
     shortcut: string
     /** Drawn at the size of the toolbar's other icon buttons. */
     isInToolbar?: boolean
+    /** Whether a comment on GitHub can be started from it, which needs a pull request. */
+    takesComment?: boolean
     onAdd: (mode: ComposerMode) => void
 }) {
     return (
         <button
             type="button"
-            className={`${styles.noteButton} ${props.isInToolbar ? styles.inToolbar : ""}`}
-            aria-label={`Write a note on ${props.subject}. With Ctrl held, ask Claude about it.`}
-            title={`Note on ${props.subject} (${props.shortcut}) · Ctrl+click: ask Claude`}
+            className={`${styles.noteButton} ${props.isInToolbar ? styles.inToolbar : ""} ${props.takesComment ? styles.takesComments : ""}`}
+            aria-label={`Write a note on ${props.subject}. With Ctrl held, ask Claude about it.${props.takesComment ? " With Alt held, comment on GitHub." : ""}`}
+            title={`Note on ${props.subject} (${props.shortcut}) · Ctrl+click: ask Claude${props.takesComment ? " · Alt+click: comment on GitHub" : ""}`}
             onClick={(event) => props.onAdd(modeOf(event))}
         >
             <NoteIcon />

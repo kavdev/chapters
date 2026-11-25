@@ -1,5 +1,6 @@
 /**
- * The review threads of a pull request: reading them, replying, resolving, and who can be mentioned in a reply.
+ * The review threads of a pull request and the comments under it: reading them, replying, resolving, posting a
+ * new comment, and who can be mentioned in one.
  */
 
 import { linesOfHunk, type Mentionable, type ReviewThread } from "../../shared/reviewThread"
@@ -112,7 +113,7 @@ export type ThreadsReading = {
     threads: ThreadReading[]
     /**
      * True when the signed-in user has started a review on GitHub and not submitted it. GitHub then keeps a reply
-     * hidden inside that review.
+     * hidden inside that review, and refuses a new comment outright.
      */
     hasPendingReview: boolean
     /** The pull request's page on GitHub. */
@@ -166,6 +167,65 @@ export async function setReviewThreadResolved(threadId: string, isResolved: bool
     const mutation = isResolved ? "resolveReviewThread" : "unresolveReviewThread"
     const query = `mutation ($thread: ID!) { ${mutation}(input: { threadId: $thread }) { thread { id } } }`
     await gh(["api", "graphql", "-f", `query=${query}`, "-f", `thread=${threadId}`])
+}
+
+/** Whether GitHub refused something because the signed-in user has a review started and not submitted. */
+export function isPendingReviewRefusal(output: string): boolean {
+    return /one pending review per pull request/i.test(output)
+}
+
+/**
+ * Posts a comment on lines of a pull request's diff, or on a whole file of it (`lines` null), as the signed-in
+ * user. `commitId` is the commit the comment is made on, and the lines are numbered as GitHub numbers them: on
+ * the new side as the file is at that commit, on the old side as it was before the pull request. Returns the
+ * new comment's id.
+ */
+export async function createReviewComment(
+    repository: string,
+    number: number,
+    comment: {
+        commitId: string
+        path: string
+        lines: { side: "LEFT" | "RIGHT"; start: number; end: number } | null
+        body: string
+    },
+): Promise<string> {
+    const place = comment.lines
+        ? [
+              "-F",
+              `line=${comment.lines.end}`,
+              "-f",
+              `side=${comment.lines.side}`,
+              ...(comment.lines.start < comment.lines.end
+                  ? ["-F", `start_line=${comment.lines.start}`, "-f", `start_side=${comment.lines.side}`]
+                  : []),
+          ]
+        : ["-f", "subject_type=file"]
+
+    const output = await gh([
+        "api",
+        `repos/${repository}/pulls/${number}/comments`,
+        "-f",
+        `body=${comment.body}`,
+        "-f",
+        `commit_id=${comment.commitId}`,
+        "-f",
+        `path=${comment.path}`,
+        ...place,
+    ])
+
+    // The comment's id, as the list of threads names it.
+    return (JSON.parse(output) as { node_id: string }).node_id
+}
+
+/**
+ * Posts a comment under a pull request, in its conversation, as the signed-in user. Returns the new comment's
+ * page on GitHub, which is what the conversation names it by.
+ */
+export async function createPullRequestComment(repository: string, number: number, body: string): Promise<string> {
+    const output = await gh(["api", `repos/${repository}/issues/${number}/comments`, "-f", `body=${body}`])
+
+    return (JSON.parse(output) as { html_url: string }).html_url
 }
 
 /** How many people and teams one reading of everyone mentionable asks for, which is the most GitHub gives. */

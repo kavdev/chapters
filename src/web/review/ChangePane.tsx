@@ -3,6 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query"
 import { useEffect, useMemo, useRef, useState } from "react"
 
 import type { LineSide, Note } from "../../shared/note"
+import type { ConversationEntry } from "../../shared/pullRequest"
 import type { ReviewThread } from "../../shared/reviewThread"
 import type {
     Callout,
@@ -29,9 +30,19 @@ import { FileStoryDialog } from "./story/FileStoryDialog"
 import { GoToChapterDialog } from "./GoToChapterDialog"
 import { GuidePanel } from "./guides/GuidePanel"
 import { AddNoteButton } from "./notes/AddNoteButton"
+import { CommitCommentCard } from "./notes/CommitCommentCard"
+import { PostingCard } from "./notes/PostingCard"
 import noteStyles from "./notes/Notes.module.css"
 import { NotesAt } from "./notes/NotesAt"
-import { firstLine, lineAcross, stepLine, isUnchangedOldSide, textOfLines, type LinePosition } from "./notes/lines"
+import {
+    commentLines,
+    firstLine,
+    lineAcross,
+    stepLine,
+    isUnchangedOldSide,
+    textOfLines,
+    type LinePosition,
+} from "./notes/lines"
 import { isSamePlace, useNoteEditing, type ComposerMode, type NotePlace } from "./notes/useNoteEditing"
 import { foldKey, toSelection, type PinnedCommit } from "./pinnedCommit"
 import { SearchDialog } from "./SearchDialog"
@@ -57,6 +68,10 @@ type ChangePaneProps = {
     notes: readonly Note[]
     /** The pull request's GitHub threads that belong in this commit. */
     threads: readonly ReviewThread[]
+    /** The comments under the pull request that say they are on this commit, each with its own words. */
+    commitComments: readonly { entry: ConversationEntry; words: string }[]
+    /** Whether the review is of a pull request, which a comment on GitHub needs. */
+    isPullRequest: boolean
     /** A note to bring into view. The counter makes a repeated request for one note count. */
     shownNote: { noteId: string; request: number } | null
     /** Called once the note is in view, or can't be found, so that it is not shown again on the next draw. */
@@ -173,14 +188,23 @@ export function ChangePane(props: ChangePaneProps) {
     }, [snapshot.commits])
     const hasStory = (file: FileChange): boolean => (commitCountByPath.get(file.path) ?? 1) > 1
 
-    const editing = useNoteEditing(reviewId, {
-        changeKey: pinned.commit.changeKey,
-        subject: pinned.commit.subject,
-        sha: pinned.commit.sha,
-    })
+    const editing = useNoteEditing(
+        reviewId,
+        { changeKey: pinned.commit.changeKey, subject: pinned.commit.subject, sha: pinned.commit.sha },
+        props.isPullRequest,
+    )
+    // Where GitHub takes a comment in each file of this commit. It only depends on the commit, so it is read once.
+    const commentableQuery = useQuery(
+        trpc.threads.commentable.queryOptions(
+            { reviewId, sha: pinned.commit.sha },
+            { enabled: props.isPullRequest, staleTime: Infinity },
+        ),
+    )
     const commitNotes = props.notes.filter((note) => note.path === null)
     const hasNewCommitNote =
         editing.composer !== null && !editing.composer.editing && editing.composer.place.path === null
+    /** The comments on the commit as a whole that are on their way to GitHub, or that it refused. */
+    const postingOnCommit = editing.posting.filter((entry) => entry.place.path === null)
 
     const [storyPath, setStoryPath] = useState<string | null>(null)
     const [isSearchOpen, setIsSearchOpen] = useState(false)
@@ -392,7 +416,16 @@ export function ChangePane(props: ChangePaneProps) {
     /** Starts a note or a question on the line that is picked, or on the current file when none is. */
     function startNote(mode: ComposerMode): void {
         const picked = editing.selection
-        if (picked) {
+        const diff = picked?.path ? diffsByPath.get(picked.path) : undefined
+        if (picked?.path && picked.lines && diff && mode === "github") {
+            // GitHub has no place for a comment on some lines. The box then opens to say so.
+            const taken = commentLines(diff, commentableQuery.data?.[picked.path], picked.lines)
+            if ("reason" in taken) {
+                editing.start(picked, mode, taken.reason)
+            } else {
+                editing.start(placeOf(picked.path, { side: taken.side, line: taken.end }), mode)
+            }
+        } else if (picked) {
             editing.start(picked, mode)
         } else if (currentFile) {
             startFileNote(currentFile, mode)
@@ -459,6 +492,8 @@ export function ChangePane(props: ChangePaneProps) {
         m: () => startNote("note"),
         "Control+m": () => startNote("ask"),
         "Control+Shift+m": () => startCommitNote("ask"),
+        "Alt+m": () => startNote("github"),
+        "Alt+Shift+m": () => startCommitNote("github"),
         t: props.onSendNotes,
         l: () => props.onShowProject?.(),
         M: () => startCommitNote("note"),
@@ -507,7 +542,13 @@ export function ChangePane(props: ChangePaneProps) {
                     </span>
                 </span>
                 <span className={styles.spacer} />
-                <AddNoteButton subject="this commit" shortcut="Shift+M" isInToolbar onAdd={startCommitNote} />
+                <AddNoteButton
+                    subject="this commit"
+                    shortcut="Shift+M"
+                    isInToolbar
+                    takesComment={props.isPullRequest}
+                    onAdd={startCommitNote}
+                />
                 <button
                     type="button"
                     className={styles.iconButton}
@@ -565,8 +606,17 @@ export function ChangePane(props: ChangePaneProps) {
                     <CommitMessage commit={pinned.commit} tickets={props.tickets} />
                     <GuidePanel guideState={props.guideState} onAskForGuide={props.onAskForGuide} />
                 </div>
-                {(commitNotes.length > 0 || hasNewCommitNote) && (
+                {(commitNotes.length > 0 ||
+                    hasNewCommitNote ||
+                    props.commitComments.length > 0 ||
+                    postingOnCommit.length > 0) && (
                     <div className={noteStyles.commitNotes}>
+                        {props.commitComments.map(({ entry, words }) => (
+                            <CommitCommentCard key={entry.url ?? entry.createdAt} entry={entry} words={words} />
+                        ))}
+                        {postingOnCommit.map((entry) => (
+                            <PostingCard key={entry.key} entry={entry} editing={editing} />
+                        ))}
                         <NotesAt
                             entries={commitNotes.map((note) => ({ note }))}
                             hasNewNote={hasNewCommitNote}
@@ -625,6 +675,8 @@ export function ChangePane(props: ChangePaneProps) {
                                     callouts={fileCallouts.filter((callout) => callout.path === file.path)}
                                     notes={props.notes.filter((note) => note.path === file.path)}
                                     threads={props.threads.filter((thread) => thread.path === file.path)}
+                                    commentable={commentableQuery.data?.[file.path]}
+                                    isPullRequest={props.isPullRequest}
                                     editing={editing}
                                     isCurrent={file === currentFile}
                                     isFolded={isFolded(file)}

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import {
     describeFileChanges,
     parseNameStatus,
+    pathOfSection,
     splitPatchByFile,
     summarizeSection,
     type NameStatusEntry,
@@ -51,6 +52,19 @@ describe("splitPatchByFile", () => {
         )
 
         expect(splitPatchByFile(first + second)).toEqual([first, second])
+    })
+})
+
+describe("pathOfSection", () => {
+    it("reads the path both sides name, with the spaces it may have", () => {
+        expect(pathOfSection("diff --git a/src/a.ts b/src/a.ts\nindex 1..2 100644\n")).toBe("src/a.ts")
+        expect(pathOfSection("diff --git a/with space.txt b/with space.txt\n")).toBe("with space.txt")
+        expect(pathOfSection("diff --git a/a b/a b/a b/a\n")).toBe("a b/a")
+    })
+
+    it("is null when the sides differ, and for a path git writes in quotes", () => {
+        expect(pathOfSection("diff --git a/src/old.ts b/src/new.ts\n")).toBeNull()
+        expect(pathOfSection('diff --git "a/tab\\there.txt" "b/tab\\there.txt"\n')).toBeNull()
     })
 })
 

@@ -10,7 +10,8 @@ export type NotesContextValue = {
     chapters: readonly MessageChapter[]
     /**
      * The pull request's page on GitHub while the reader has a review started there and not submitted. GitHub
-     * then hides a reply inside that review, so nothing is posted from here. Null otherwise.
+     * then hides a reply inside that review and takes no new comment, so nothing is posted from here. Null
+     * otherwise.
      */
     pendingReviewUrl: string | null
     /** The reader's name on GitHub, for a comment drawn while it is on its way there. Null when not known. */

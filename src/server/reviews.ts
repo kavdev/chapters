@@ -20,7 +20,7 @@ import { openCommitInEditor } from "./editor"
 import { approvePullRequest, readPullRequest, type PullRequestReading } from "./github/pullRequest"
 import type { EventBus } from "./events"
 import type { Review } from "./generated/prisma/client"
-import { readChangeSet, readCommits, readFileAtRevision, readFilePatch } from "./git/changes"
+import { readChangeSet, readCommits, readFileAtRevision, readFilePatch, readFilePatches } from "./git/changes"
 import {
     currentBranchRef,
     defaultBaseRef,
@@ -300,6 +300,11 @@ export function createReviewService(database: Database, events: EventBus) {
             return overview
         },
 
+        /** Has the pull request read from GitHub anew the next time it is asked for, after something was posted. */
+        forgetPullRequest(reviewId: string): void {
+            pullRequestReadings.delete(reviewId)
+        },
+
         /**
          * The review's pull request as GitHub had it the last time it was read, or null when it never was. It is
          * what the page shows in the seconds a fresh reading takes.
@@ -362,6 +367,28 @@ export function createReviewService(database: Database, events: EventBus) {
             const [fromRevision, toRevision] = await selectionRevisions(review, selection)
 
             return readFilePatch(review.repositoryKey, fromRevision, toRevision, paths)
+        },
+
+        /**
+         * The patch of each of some files for a selection, by path, read together. A file the selection leaves
+         * alone has no entry. Each is what `filePatch` gives for that path alone.
+         */
+        async filePatches(
+            reviewId: string,
+            selection: ChangeSelection,
+            paths: readonly string[],
+        ): Promise<Map<string, string>> {
+            const review = await requireReview(reviewId)
+            const [fromRevision, toRevision] = await selectionRevisions(review, selection)
+            const read = await readFilePatches(review.repositoryKey, fromRevision, toRevision, paths)
+            if (!read.isComplete) {
+                // A path git writes in quotes is read by itself, as before.
+                for (const path of paths.filter((each) => !read.byPath.has(each))) {
+                    read.byPath.set(path, await readFilePatch(review.repositoryKey, fromRevision, toRevision, [path]))
+                }
+            }
+
+            return read.byPath
         },
 
         /** The patch text of a selection. */

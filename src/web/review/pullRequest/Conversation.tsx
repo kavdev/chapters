@@ -18,8 +18,14 @@ const VERDICT_TEXTS: Record<NonNullable<ConversationEntry["verdict"]>, { text: s
  * The comments and reviews under the pull request, oldest first. A review says what it concluded beside its
  * author's name. A bot's comment starts folded, since it is rarely what the reader came for; a review never
  * does, a bot's included, because an approval is.
+ *
+ * A comment that says which commit it is on is also shown in that commit's chapter, and has a link that goes there.
  */
-export function Conversation(props: { entries: readonly ConversationEntry[] }) {
+export function Conversation(props: {
+    entries: readonly ConversationEntry[]
+    chapterOfComment: (entry: ConversationEntry) => number | null
+    onShowComment: (entry: ConversationEntry) => void
+}) {
     const comments = props.entries.filter((entry) => entry.verdict === null).length
     const reviews = props.entries.length - comments
     const counts = [
@@ -35,6 +41,7 @@ export function Conversation(props: { entries: readonly ConversationEntry[] }) {
             </h3>
             {props.entries.map((entry) => {
                 const verdict = entry.verdict ? VERDICT_TEXTS[entry.verdict] : null
+                const chapter = props.chapterOfComment(entry)
                 const heading = (
                     <>
                         {verdict && <CheckStateIcon state={verdict.state} label={verdict.text} />}
@@ -42,6 +49,20 @@ export function Conversation(props: { entries: readonly ConversationEntry[] }) {
                         {entry.isBot && <span className={styles.bot}>bot</span>}
                         {verdict && <span>{verdict.text}</span>}
                         <span className={styles.commentDate}>{formatDate(entry.createdAt)}</span>
+                        {chapter !== null && (
+                            <button
+                                type="button"
+                                className={styles.commentChapter}
+                                title="Show this comment in its chapter"
+                                onClick={(event) => {
+                                    // The heading folds the comment when pressed. This press is not for that.
+                                    event.preventDefault()
+                                    props.onShowComment(entry)
+                                }}
+                            >
+                                Chapter {chapter}
+                            </button>
+                        )}
                         {entry.url && (
                             <a
                                 className={styles.commentLink}

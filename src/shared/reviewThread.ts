@@ -1,8 +1,8 @@
 import type { LineSide } from "./note"
-import type { Mentionable, ReviewThread } from "./reviewThread.schema"
+import type { CommentableLines, Mentionable, ReviewThread } from "./reviewThread.schema"
 
 // The types inferred from the schemas, handed on so that code which validates nothing never imports zod.
-export type { Mentionable, ReviewThread, ThreadPlace } from "./reviewThread.schema"
+export type { CommentableLines, Mentionable, NewComment, ReviewThread, ThreadPlace } from "./reviewThread.schema"
 
 /**
  * The words of a thread in one line, for a list: its first comment's, without its code. A comment that is only
@@ -147,6 +147,92 @@ function isBetter(score: readonly number[], than: readonly number[]): boolean {
     }
 
     return false
+}
+
+/**
+ * The line of a patch's old side that a line of its new side came from unchanged, or null for a line the patch
+ * adds. A line outside every hunk is unchanged too, and is found by how far the hunks before it moved it.
+ */
+export function oldLineOf(patch: string, newLine: number): number | null {
+    /** How much further down a line is on the new side than on the old, after the hunks read so far. */
+    let shift = 0
+    let oldLine = 0
+    let line = 0
+    let isInHunk = false
+
+    for (const text of patch.split("\n")) {
+        const header = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(text)
+        if (header) {
+            const oldCount = Number(header[2] ?? 1)
+            const newCount = Number(header[4] ?? 1)
+            // A hunk that holds no line of a side names the line before it, not its first.
+            oldLine = Number(header[1]) + (oldCount === 0 ? 1 : 0)
+            line = Number(header[3]) + (newCount === 0 ? 1 : 0)
+            if (newLine < line) {
+                return newLine - shift
+            }
+
+            shift = line + newCount - (oldLine + oldCount)
+            isInHunk = true
+            continue
+        }
+        if (!isInHunk || text.startsWith("\\")) {
+            continue
+        }
+
+        if (text.startsWith("+")) {
+            if (line === newLine) {
+                return null
+            }
+            line += 1
+        } else if (text.startsWith("-")) {
+            oldLine += 1
+        } else if (text.startsWith(" ") || text === "") {
+            if (line === newLine) {
+                return oldLine
+            }
+            oldLine += 1
+            line += 1
+        } else {
+            isInHunk = false
+        }
+    }
+
+    return newLine - shift
+}
+
+/** Whether GitHub takes a comment on these lines of a chapter's diff. */
+export function takesComment(
+    commentable: CommentableLines | undefined,
+    lines: { side: LineSide; start: number; end: number },
+): boolean {
+    if (!commentable) {
+        return false
+    }
+
+    const takes = (line: number): boolean =>
+        lines.side === "additions"
+            ? commentable.additions.some(([first, last]) => line >= first && line <= last)
+            : String(line) in commentable.deletions
+
+    return takes(lines.start) && takes(lines.end)
+}
+
+/**
+ * A comment on a commit as a whole has no place of its own on GitHub, so it is posted under the pull request
+ * with a first line that names the commit, as a person would write it: `On 37ca3f0 (Fixed the end date.):`.
+ * GitHub turns the SHA into a link, and Chapters reads the line back to show the comment in its chapter.
+ */
+export function commitCommentBody(commit: { sha: string; subject: string }, body: string): string {
+    return `On ${commit.sha.slice(0, 7)} (${commit.subject}):\n\n${body.trim()}`
+}
+
+/** The commit a comment under a pull request says it is on, with the comment's own words. Null for any other. */
+export function parseCommitComment(body: string): { sha: string; subject: string; words: string } | null {
+    const [first = "", ...rest] = body.replaceAll("\r", "").split("\n")
+    const match = /^On ([0-9a-f]{7,40}) \((.*)\):\s*$/.exec(first)
+
+    return match ? { sha: match[1] ?? "", subject: match[2] ?? "", words: rest.join("\n").trim() } : null
 }
 
 /** How many people and how many teams are offered for what was typed after an @. */

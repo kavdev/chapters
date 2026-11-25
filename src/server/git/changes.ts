@@ -4,7 +4,7 @@ import type { CommitSummary, FileChange } from "../../shared/review"
 
 import { mapWithLimit } from "../concurrency"
 
-import { describeFileChanges, parseNameStatus } from "./patch"
+import { describeFileChanges, parseNameStatus, pathOfSection, splitPatchByFile } from "./patch"
 import { emptyTree } from "./repository"
 import { runGit } from "./run"
 
@@ -140,4 +140,50 @@ export function readFilePatch(
     paths: readonly string[],
 ): Promise<string> {
     return runGit(gitDirectory, ["diff", ...DIFF_OPTIONS, "--patch", fromRevision, toRevision, "--", ...paths])
+}
+
+/** The most paths named in one git command, which keeps its arguments far below what the system allows. */
+const MAX_PATHS_AT_ONCE = 400
+
+/**
+ * The patch of each of some files between two revisions, by its path, read with one git process for all of them
+ * and not one for each. Every file is compared by itself, with no renames looked for among them, which is what
+ * `readFilePatch` gives for one path. A file the two revisions have alike has no entry.
+ *
+ * `isComplete` is false when a section could not be told to a path. The caller then reads what is missing one by
+ * one.
+ */
+export async function readFilePatches(
+    gitDirectory: string,
+    fromRevision: string,
+    toRevision: string,
+    paths: readonly string[],
+): Promise<{ byPath: Map<string, string>; isComplete: boolean }> {
+    const byPath = new Map<string, string>()
+    let isComplete = true
+    const options = DIFF_OPTIONS.filter((option) => option !== "--find-renames")
+
+    for (let start = 0; start < paths.length; start += MAX_PATHS_AT_ONCE) {
+        const batch = paths.slice(start, start + MAX_PATHS_AT_ONCE)
+        const patch = await runGit(gitDirectory, [
+            "diff",
+            ...options,
+            "--no-renames",
+            "--patch",
+            fromRevision,
+            toRevision,
+            "--",
+            ...batch,
+        ])
+        for (const section of splitPatchByFile(patch)) {
+            const sectionPath = pathOfSection(section)
+            if (sectionPath === null) {
+                isComplete = false
+            } else {
+                byPath.set(sectionPath, section)
+            }
+        }
+    }
+
+    return { byPath, isComplete }
 }

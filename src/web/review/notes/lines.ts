@@ -1,6 +1,7 @@
 import type { FileDiffMetadata } from "@pierre/diffs"
 
 import type { LineSide, Note, NoteLines } from "../../../shared/note"
+import { takesComment, type CommentableLines } from "../../../shared/reviewThread"
 
 /**
  * The text of each line a parsed diff holds on one side, by line number. A patch has only the changed lines and
@@ -304,4 +305,31 @@ export function isUnchangedOldSide(
     lines: { side: LineSide; start: number; end: number },
 ): boolean {
     return lines.side === "deletions" && asNewLines(diff, lines).side === "additions"
+}
+
+/** Why GitHub takes no comment on some lines, as the reader is told. */
+const NO_COMMENT_REASONS = {
+    unchanged: "GitHub only takes a comment on a line the pull request changes, or within three lines of one.",
+    addedAndRemoved:
+        "The pull request adds this line and takes it away again, so GitHub has no place for a comment on it.",
+}
+
+/**
+ * The lines GitHub takes a comment on, for lines picked in a chapter's diff, or the reason it takes none.
+ *
+ * An unchanged line is the same line in both columns, and GitHub knows it by its new number, so one picked in
+ * the left column is moved to the right one. `commentable` is undefined while it is not known yet: the lines
+ * are then let through, and GitHub is left to refuse them.
+ */
+export function commentLines(
+    diff: FileDiffMetadata,
+    commentable: CommentableLines | undefined,
+    lines: { side: LineSide; start: number; end: number },
+): { side: LineSide; start: number; end: number } | { reason: string } {
+    const place = asNewLines(diff, lines)
+    if (commentable === undefined || takesComment(commentable, place)) {
+        return place
+    }
+
+    return { reason: place.side === "deletions" ? NO_COMMENT_REASONS.addedAndRemoved : NO_COMMENT_REASONS.unchanged }
 }

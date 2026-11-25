@@ -18,7 +18,8 @@ import { buildMarkIndex, commitProgress, fileReviewState, reviewProgress } from 
 import { placeIn, type Dependency } from "../../shared/stack"
 import type { ReviewTicket } from "../../shared/ticket"
 import type { Note } from "../../shared/note"
-import type { ReviewThread } from "../../shared/reviewThread"
+import type { ConversationEntry } from "../../shared/pullRequest"
+import { parseCommitComment, type ReviewThread } from "../../shared/reviewThread"
 import { queryClient, trpc } from "../api"
 import { shortRef } from "../format"
 import { MessagePage } from "../MessagePage"
@@ -40,6 +41,7 @@ import {
 } from "./pinnedCommit"
 import { ProjectDialog } from "./project/ProjectDialog"
 import { PullRequestPage } from "./pullRequest/PullRequestPage"
+import { commitCommentId } from "./notes/CommitCommentCard"
 import { NotesProvider, type NotesContextValue } from "./notes/NotesContext"
 import { watchAskKey } from "./notes/askKey"
 import { NotesDialog } from "./notes/NotesDialog"
@@ -238,6 +240,25 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
     const threads = threadsQuery.data?.threads ?? NO_THREADS
     // While the reader has a review started on GitHub, nothing is posted there from here.
     const pendingReviewUrl = threadsQuery.data?.hasPendingReview ? threadsQuery.data.url : null
+    /**
+     * The comments under the pull request that say which commit they are on, by the commit they belong to now:
+     * the one with that SHA, or after a rebase the one with that subject.
+     */
+    const commitComments = useMemo(() => {
+        const found: { changeKey: string; entry: ConversationEntry; words: string }[] = []
+        for (const entry of pullRequest?.conversation ?? []) {
+            const named = parseCommitComment(entry.body)
+            const commit =
+                named &&
+                (snapshot.commits.find((candidate) => candidate.sha.startsWith(named.sha)) ??
+                    snapshot.commits.find((candidate) => candidate.subject === named.subject))
+            if (named && commit) {
+                found.push({ changeKey: commit.changeKey, entry, words: named.words })
+            }
+        }
+
+        return found
+    }, [pullRequest, snapshot.commits])
     // Shift with an arrow goes up or down the stack, from the overview and from a commit alike.
     useShortcuts({
         "Shift+ArrowUp": () => {
@@ -388,6 +409,17 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
         const commit = snapshot.commits.find((candidate) => candidate.changeKey === thread.place?.changeKey)
         if (commit) {
             showInChapter(commit, thread.path, thread.id)
+        }
+    }
+
+    /** Brings a comment on a commit into view in that commit's chapter. */
+    function showCommitComment(entry: ConversationEntry): void {
+        const changeKey = commitComments.find(
+            (each) => commitCommentId(each.entry) === commitCommentId(entry),
+        )?.changeKey
+        const commit = snapshot.commits.find((candidate) => candidate.changeKey === changeKey)
+        if (commit) {
+            showInChapter(commit, null, commitCommentId(entry))
         }
     }
 
@@ -651,6 +683,14 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
                         threads={threads}
                         chapterNumbers={chapterNumbers}
                         onShowThread={showThread}
+                        chapterOfComment={(entry) => {
+                            const found = commitComments.find(
+                                (each) => commitCommentId(each.entry) === commitCommentId(entry),
+                            )
+
+                            return (found && chapterNumbers.get(found.changeKey)) ?? null
+                        }}
+                        onShowComment={showCommitComment}
                         projects={projects}
                         onToggleAllRailFiles={toggleAllRailFiles}
                         onAskForGuides={askForAllGuides}
@@ -680,6 +720,8 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
                         tickets={pinnedTickets}
                         notes={pinnedNotes}
                         threads={pinnedThreads}
+                        commitComments={commitComments.filter((each) => each.changeKey === pinned.commit.changeKey)}
+                        isPullRequest={isPullRequest}
                         shownNote={shownNote}
                         onNoteShown={() => setShownNote(null)}
                         onSendNotes={openSendNotes}

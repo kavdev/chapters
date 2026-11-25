@@ -154,14 +154,28 @@ show in the diff under the lines they are on, in violet with GitHub's mark, apar
   is only listed on the overview.
 - **Reply, Resolve, Reopen** act on GitHub at once, as you, where everyone on the pull request sees them. The
   box at a thread's foot is "Reply on GitHub" (`Ctrl+Enter`).
-- **Nothing is waited for.** A reply is drawn under its thread the moment you send it, marked "posting…", until
-  GitHub lists it a few seconds later. A refused reply goes back into its box.
+- **A new comment.** With Alt held, the + and the note buttons turn violet, and a click starts a comment on
+  GitHub in place of a note: on a line or a range, on a whole file, or on the commit. `Alt+M` does the same for
+  the picked line or the current file, and `Alt+Shift+M` for the commit. It is posted at once, as its own
+  comment and not as part of a review, so each one notifies on its own.
+- **Nothing is waited for.** A comment or a reply is drawn where you wrote it the moment you send it, marked
+  "Posting…", and becomes the real thread when GitHub lists it a few seconds later. If GitHub refuses a comment
+  it stays in place with the reason, and can be sent again, edited or discarded; a refused reply goes back into
+  its box.
+- **Where GitHub takes a comment.** GitHub only has a place for a comment on a line the pull request changes,
+  or within three lines of one, and none for a line the pull request adds and takes away again. On such a line
+  the + is a dimmed violet while Alt is held and says why, and a click does nothing. A line picked from the
+  keyboard says the same beside it while Alt is held.
+- **A comment on a commit** has no thread of its own on GitHub. It is posted under the pull request with a first
+  line that names the commit, `On 37ca3f0 (Fixed the end date.):`, and is shown in that commit's chapter by it,
+  after a rebase too. It can't be answered or resolved from here. In the overview's conversation it has a
+  "Chapter N" link that goes to it in its chapter.
 - **Mentions.** In a box that posts to GitHub, an `@` lists the people who can be mentioned and the
   organization's teams, with their pictures. It narrows as you type, and `Tab` or `Enter` finishes the marked
   name. Everyone is read from GitHub once and kept for twelve hours, or until the server restarts.
 - **A review in progress.** While you have a review started on GitHub and not submitted, GitHub hides a reply
-  inside it. Chapters then posts nothing and says so, with a link to the pull request. Resolve and Reopen still
-  work.
+  inside it and refuses a new comment. Chapters then posts nothing and says so, with a link to the pull
+  request. Resolve and Reopen still work.
 - **A resolved thread** is folded to one line, and opens on a click.
 - **A suggested change** in a comment is drawn as the lines it takes away and the lines it puts in. It cannot be
   applied from here.
@@ -195,6 +209,8 @@ show in the diff under the lines they are on, in violet with GitHub's mark, apar
 | `Shift+M`             | Write a note on the commit                           |
 | `Ctrl+M`              | Ask Claude about the picked line, or else the file   |
 | `Ctrl+Shift+M`        | Ask Claude about the commit                          |
+| `Alt+M`               | Comment on GitHub on the picked line, or the file    |
+| `Alt+Shift+M`         | Comment on GitHub on the commit                      |
 | `T`                   | Notes: copy them for an agent                        |
 | `Ctrl+Enter`          | In Notes: copy the ticked. In Write guides: start    |
 | `G`                   | Write guides                                         |
@@ -241,8 +257,9 @@ beside the search, have a button for the same.
 - **Unchanged lines.** A note can be on any line the diff shows, the unchanged lines you unfold included, and the
   arrows move a picked line over those too. A note on an unchanged line stays in the column you started it in. A place
   in the left column reads "line 17, before": the number the line had before the commit, whether the commit removes the
-  line or leaves it. A place in the right column is the number alone. After a reload the unfolded lines are folded
-  again, and a note on one of them shows above the file's diff with its code until you unfold them.
+  line or leaves it. A place in the right column is the number alone. A comment on GitHub on such a line goes to the
+  right column, since GitHub only knows the line by its new number. After a reload the unfolded lines are folded again,
+  and a note on one of them shows above the file's diff with its code until you unfold them.
 - **Collapsing.** The first line of a note, of a question and of a guide's warning above a file collapses it to
   that line, and opens it again. What you collapse stays so until the page is reloaded.
 - **Ask Claude.** With Ctrl held, the + and the header buttons turn Claude's orange, and a click starts a

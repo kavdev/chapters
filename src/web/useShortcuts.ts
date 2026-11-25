@@ -3,7 +3,8 @@ import { useEffect, useRef } from "react"
 /**
  * Keys to what they do. A key is written as the event reports it (`j`, `ArrowDown`, ` ` for the space bar), with
  * `Control+` in front for a Control or Command combination, written with the letter in lower case (`Control+m`)
- * and with `Shift+` after it when Shift is held too (`Control+Shift+m`).
+ * and with `Shift+` after it when Shift is held too (`Control+Shift+m`). A combination with Alt is written the
+ * same way (`Alt+m`, `Alt+Shift+m`), by the key's letter and not by the character Alt turns it into.
  *
  * Shift with a letter is that letter's capital (`C`), whatever Caps Lock makes the keyboard report. Shift with a
  * key that has a name is written out (`Shift+ArrowUp`), since the event reports the same name with and without
@@ -27,6 +28,18 @@ export function useShortcuts(shortcuts: Shortcuts): void {
             // An open menu has the keyboard too: a key pressed over it is not meant for the page under it.
             const isMenuOpen = document.querySelector('[aria-haspopup][aria-expanded="true"]') !== null
             if (isTyping || isMenuOpen || document.querySelector("dialog[open]")) {
+                return
+            }
+
+            // With Alt, a key may report another character than its letter, so it is named by where it is.
+            if (event.altKey) {
+                const letter = /^Key([A-Z])$/.exec(event.code)?.[1]?.toLowerCase()
+                const withAlt = letter ? latest.current[`Alt+${event.shiftKey ? "Shift+" : ""}${letter}`] : undefined
+                if (withAlt && !event.ctrlKey && !event.metaKey) {
+                    event.preventDefault()
+                    withAlt()
+                }
+
                 return
             }
 

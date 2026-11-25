@@ -684,6 +684,19 @@ summary.commentHeading {
     font-size: 12px;
 }
 
+/* Goes to a comment on a commit in that commit's chapter. */
+.commentChapter {
+    padding: 2px 8px;
+    border-radius: var(--radius);
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.commentChapter:hover {
+    background: var(--hover);
+    color: var(--text);
+}
+
 .commentLink {
     display: inline-flex;
     align-items: center;

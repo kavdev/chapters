@@ -17,7 +17,7 @@ import { withSuggestions } from "./suggestions"
 import { ThreadInput } from "./ThreadInput"
 
 /** Lines of a file's diff in words, as the heading of a thread on them says it. */
-function describeLines(lines: { side: "additions" | "deletions"; start: number; end: number }): string {
+export function describeLines(lines: { side: "additions" | "deletions"; start: number; end: number }): string {
     const range = lines.start === lines.end ? `line ${lines.end}` : `lines ${lines.start}–${lines.end}`
 
     // The left column is the file before the commit. The right one, where most threads are, needs no word.
@@ -106,7 +106,9 @@ export function ThreadCard(props: { thread: ReviewThread }) {
                     </div>
                 </div>
             )}
-            {thread.canReply && context.pendingReviewUrl && <PendingReviewNotice url={context.pendingReviewUrl} />}
+            {thread.canReply && context.pendingReviewUrl && (
+                <PendingReviewNotice url={context.pendingReviewUrl} isShort />
+            )}
             {thread.canReply && !context.pendingReviewUrl && (
                 <ThreadInput
                     tone="github"

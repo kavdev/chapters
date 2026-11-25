@@ -89,6 +89,41 @@ export const DIFF_STYLES = `
             content: none;
         }
     }
+    /*
+     * While Alt is held, a line picked with the keyboard says why GitHub takes no comment on it, when it takes
+     * none. The page gives the reason as a property on the diff, and holds none for a line that takes one.
+     */
+    :host-context(html[data-github-key])
+        :is([data-selected-line="single"], [data-selected-line="first"]):where([data-column-number])::after {
+        content: var(--chapters-no-comment);
+        position: absolute;
+        top: -3px;
+        left: calc(100% + 26px);
+        z-index: 6;
+        width: max-content;
+        max-width: 420px;
+        padding: 2px 8px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: var(--overlay);
+        box-shadow: var(--shadow-low);
+        color: var(--text);
+        font: var(--weight-normal) 12px/1.5 var(--font-sans);
+        white-space: normal;
+        text-align: left;
+        pointer-events: none;
+    }
+    /* In two columns only the column the line is picked in says it. */
+    @container style(--chapters-lit-side: additions) {
+        :host-context(html[data-github-key]) [data-deletions] [data-selected-line]:where([data-column-number])::after {
+            content: none;
+        }
+    }
+    @container style(--chapters-lit-side: deletions) {
+        :host-context(html[data-github-key]) [data-additions] [data-selected-line]:where([data-column-number])::after {
+            content: none;
+        }
+    }
     /* A line picked with the keyboard is brought into view clear of the bars that stay at the top. */
     [data-selected-line] {
         scroll-margin: 96px 0 48px;

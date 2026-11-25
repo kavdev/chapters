@@ -404,6 +404,41 @@ summary.heading {
     color: #fff;
 }
 
+/*
+ * With Alt held the + is GitHub's violet: a click then starts a comment there. On a line GitHub has no place for
+ * a comment on, it is a dimmed violet that cannot be pressed, and says why beside it.
+ */
+:global(html[data-github-key]) .addButton.takesComments {
+    background: var(--github);
+    color: var(--github-text);
+}
+
+:global(html[data-github-key]) .addButton.takesComments.noComment {
+    background: color-mix(in srgb, var(--github) 32%, var(--raised));
+    color: color-mix(in srgb, var(--github-text) 45%, var(--github));
+    cursor: not-allowed;
+}
+
+:global(html[data-github-key]) .addButton.takesComments.noComment::after {
+    position: absolute;
+    top: -3px;
+    left: 22px;
+    z-index: 6;
+    width: max-content;
+    max-width: 420px;
+    padding: 2px 8px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--overlay);
+    box-shadow: var(--shadow-low);
+    color: var(--text);
+    content: attr(data-why);
+    font: var(--weight-normal) 12px/1.5 var(--font-sans);
+    white-space: normal;
+    text-align: left;
+    pointer-events: none;
+}
+
 /* How many lines are being picked, beside the pointer while it drags down the line numbers. */
 .dragCount {
     position: fixed;
@@ -576,6 +611,11 @@ summary.heading {
     color: #fff;
 }
 
+:global(html[data-github-key]) .noteButton.takesComments:hover {
+    background: var(--github);
+    color: var(--github-text);
+}
+
 /*
  * A review thread from GitHub. Its color is GitHub's alone on the page, since what is done with a thread is done
  * there, in front of everyone on the pull request, and not kept here as a note is.
@@ -599,7 +639,7 @@ summary.heading {
     font-size: 12px;
 }
 
-/* A reply that was sent and that GitHub does not list yet. */
+/* A comment or a reply that was sent and that GitHub does not list yet. */
 .onItsWay {
     opacity: 0.6;
 }

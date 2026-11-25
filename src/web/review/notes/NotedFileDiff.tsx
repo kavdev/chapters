@@ -3,12 +3,13 @@ import { FileDiff, type FileDiffOptions } from "@pierre/diffs/react"
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 
 import type { LineSide, Note } from "../../../shared/note"
-import type { ReviewThread } from "../../../shared/reviewThread"
+import type { CommentableLines, ReviewThread } from "../../../shared/reviewThread"
 
 import { heldMode, modeOf } from "./askKey"
-import { isUnchangedOldSide, textOfLines } from "./lines"
+import { commentLines, isUnchangedOldSide, textOfLines } from "./lines"
 import styles from "./Notes.module.css"
 import { NotesAt } from "./NotesAt"
+import { PostingCard } from "./PostingCard"
 import { ThreadCard } from "./ThreadCard"
 import type { ComposerMode, NoteEditing } from "./useNoteEditing"
 
@@ -27,6 +28,10 @@ type NotedFileDiffProps = {
     notes: readonly { note: Note; side: LineSide; line: number }[]
     /** The pull request's GitHub threads whose lines are in this diff. Each is drawn under its last line. */
     threads: readonly ReviewThread[]
+    /** Where GitHub takes a comment in this file. Undefined while that is not known, or for no pull request. */
+    commentable: CommentableLines | undefined
+    /** Whether the review is of a pull request, so that a comment on GitHub can be started at all. */
+    isPullRequest: boolean
     editing: NoteEditing
 }
 
@@ -56,7 +61,8 @@ function DragCount(props: { lines: number }) {
 /**
  * A file's diff with the reader's notes in it. A note is started from the + that follows the pointer down the
  * line numbers, or by dragging across line numbers for a range. With Ctrl held, either starts a question to
- * Claude instead. Notes and the open composer are drawn under the last line they are on.
+ * Claude instead, and with Alt held a comment on GitHub. GitHub has no place for a comment on some lines: on one
+ * of those the + is dimmed while Alt is held and says why, and a click does nothing. Notes and the open composer are drawn under the last line they are on.
  *
  * The lines are lit while they are dragged across. Once the composer is open on a range, the range can still be
  * changed: dragging its first or its last line number moves that end, and Shift+click on a line number moves the
@@ -76,7 +82,19 @@ export function NotedFileDiff(props: NotedFileDiffProps) {
     /** While an end of the composer's range is dragged: the line of its other end, which stays where it is. */
     const heldEnd = useRef<number | null>(null)
 
-    function startOn(lines: LineRange, mode?: ComposerMode): void {
+    /** Why GitHub takes no comment on the line the pointer is on, or null when it does. */
+    const [refusal, setRefusal] = useState<string | null>(null)
+
+    function startOn(range: LineRange, mode?: ComposerMode): void {
+        let lines = range
+        if (mode === "github") {
+            const taken = commentLines(diff, props.commentable, range)
+            if ("reason" in taken) {
+                return
+            }
+            lines = taken
+        }
+
         const text = textOfLines(diff, lines.side, lines.start, lines.end) ?? ""
         // A note in the left column says whether its lines are removed or only numbered as before.
         const isUnchanged = isUnchangedOldSide(diff, lines) || undefined
@@ -93,12 +111,29 @@ export function NotedFileDiff(props: NotedFileDiffProps) {
         return { side, start: Math.min(from, selection.end), end: Math.max(from, selection.end) }
     }
 
+    /** The comments on lines of this file that are on their way to GitHub, or that it refused. */
+    const posting = useMemo(
+        () => editing.posting.filter((entry) => entry.place.path === path && entry.place.lines),
+        [editing.posting, path],
+    )
+
     /** The line of this file that was picked from the keyboard, when one is. */
     const pickedLines = editing.selection?.path === path ? editing.selection.lines : null
 
+    /**
+     * Why GitHub takes no comment on the line picked from the keyboard, when it takes none. The diff's own styles
+     * say it beside that line while Alt is held, as the + does for the line under the pointer.
+     */
+    const pickedTaken =
+        pickedLines && props.isPullRequest && props.commentable
+            ? commentLines(diff, props.commentable, pickedLines)
+            : null
+    const pickedRefusal = pickedTaken && "reason" in pickedTaken ? pickedTaken.reason : null
+
     // The diff's options are built once. They reach the latest state through this.
-    const latest = useRef({ startOn, rangeOf, newNoteLines, diff, setHovered: editing.setHovered })
-    latest.current = { startOn, rangeOf, newNoteLines, diff, setHovered: editing.setHovered }
+    const commentable = props.commentable
+    const latest = useRef({ startOn, rangeOf, newNoteLines, diff, commentable, setHovered: editing.setHovered })
+    latest.current = { startOn, rangeOf, newNoteLines, diff, commentable, setHovered: editing.setHovered }
     // A diff that goes away takes the line the pointer was on with it.
     useEffect(() => () => latest.current.setHovered(null), [])
 
@@ -111,6 +146,13 @@ export function NotedFileDiff(props: NotedFileDiffProps) {
                 const { lineNumber: number, annotationSide: side } = line
                 const text = textOfLines(latest.current.diff, side, number, number) ?? ""
                 latest.current.setHovered({ path, lines: { side, start: number, end: number, text } })
+
+                const taken = commentLines(latest.current.diff, latest.current.commentable, {
+                    side,
+                    start: number,
+                    end: number,
+                })
+                setRefusal("reason" in taken ? taken.reason : null)
             },
             onLineLeave: () => latest.current.setHovered(null),
             onLineSelectionStart: (selection: SelectedLineRange | null) => {
@@ -164,12 +206,17 @@ export function NotedFileDiff(props: NotedFileDiffProps) {
                 add(thread.place.lines.side, thread.place.lines.end)
             }
         }
+        for (const entry of posting) {
+            if (entry.place.lines) {
+                add(entry.place.lines.side, entry.place.lines.end)
+            }
+        }
         if (newNoteLines) {
             add(newNoteLines.side, newNoteLines.end)
         }
 
         return [...places.values()]
-    }, [props.notes, props.threads, newNoteLines])
+    }, [props.notes, props.threads, posting, newNoteLines])
 
     const lit = dragged ?? newNoteLines ?? pickedLines
 
@@ -177,7 +224,16 @@ export function NotedFileDiff(props: NotedFileDiffProps) {
         <>
             <FileDiff
                 // Which column the lit lines are in, for the diff's own styles: in two columns only that one is lit.
-                style={lit ? ({ "--chapters-lit-side": lit.side } as CSSProperties) : undefined}
+                style={
+                    lit
+                        ? ({
+                              "--chapters-lit-side": lit.side,
+                              ...(pickedRefusal && lit === pickedLines
+                                  ? { "--chapters-no-comment": JSON.stringify(pickedRefusal) }
+                                  : {}),
+                          } as CSSProperties)
+                        : undefined
+                }
                 fileDiff={diff}
                 options={options}
                 lineAnnotations={annotations}
@@ -192,11 +248,19 @@ export function NotedFileDiff(props: NotedFileDiffProps) {
                             thread.place?.lines && groupKey(thread.place.lines.side, thread.place.lines.end) === key,
                     )
 
+                    const onTheirWay = posting.filter(
+                        (entry) =>
+                            entry.place.lines && groupKey(entry.place.lines.side, entry.place.lines.end) === key,
+                    )
+
                     // What GitHub's reviewers said about a line comes before the reader's own notes on it.
                     return (
                         <>
                             {threads.map((thread) => (
                                 <ThreadCard key={thread.id} thread={thread} />
+                            ))}
+                            {onTheirWay.map((entry) => (
+                                <PostingCard key={entry.key} entry={entry} editing={editing} />
                             ))}
                             <NotesAt
                                 entries={entries}
@@ -210,9 +274,10 @@ export function NotedFileDiff(props: NotedFileDiffProps) {
                 renderGutterUtility={(getHoveredLine) => (
                     <button
                         type="button"
-                        className={styles.addButton}
-                        aria-label="Write a note on this line. With Ctrl held, ask Claude about it."
-                        title="Note on this line · Ctrl+click: ask Claude"
+                        className={`${styles.addButton} ${props.isPullRequest ? styles.takesComments : ""} ${refusal ? styles.noComment : ""}`}
+                        aria-label={`Write a note on this line. With Ctrl held, ask Claude about it.${props.isPullRequest ? " With Alt held, comment on it on GitHub." : ""}`}
+                        title={`Note on this line · Ctrl+click: ask Claude${props.isPullRequest ? " · Alt+click: comment on GitHub" : ""}`}
+                        data-why={refusal ?? undefined}
                         onClick={(event) => {
                             const hovered = getHoveredLine()
                             if (hovered) {

@@ -51,6 +51,33 @@ const reviewThreadSchema = z.object({
 })
 export type ReviewThread = z.infer<typeof reviewThreadSchema>
 
+/**
+ * Where GitHub takes a comment in one file of a chapter. GitHub only has a place for a comment on a line the
+ * pull request changes, or within a few lines of one.
+ */
+const commentableLinesSchema = z.object({
+    /** The lines of the new side that take a comment, as ranges of line numbers, both ends included. */
+    additions: z.array(z.tuple([z.number(), z.number()])),
+    /**
+     * The lines the chapter removes that take a comment, by their number in the chapter's diff. GitHub numbers
+     * a removed line as it was before the pull request, which is the number given here for each.
+     */
+    deletions: z.record(z.string(), z.number()),
+})
+export type CommentableLines = z.infer<typeof commentableLinesSchema>
+
+/** A new comment on GitHub from a chapter: on lines of a file's diff, or on the whole file (`lines` null). */
+export const newCommentSchema = z.object({
+    /** The chapter's commit. */
+    sha: z.string().regex(/^[0-9a-f]{7,64}$/),
+    path: z.string(),
+    lines: z
+        .object({ side: lineSideSchema, start: z.number().int().positive(), end: z.number().int().positive() })
+        .nullable(),
+    body: z.string().trim().min(1).max(60_000),
+})
+export type NewComment = z.infer<typeof newCommentSchema>
+
 /** Someone, or a team, that can be mentioned in a comment on GitHub. */
 const mentionableSchema = z.object({
     /** What follows the @: a login, or `organization/team`. */

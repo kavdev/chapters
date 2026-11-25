@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest"
 
-import { linesOfHunk, linesOfPatch, matchMentionable, placeThread, threadSummary } from "./reviewThread"
+import {
+    commitCommentBody,
+    linesOfHunk,
+    linesOfPatch,
+    matchMentionable,
+    oldLineOf,
+    parseCommitComment,
+    placeThread,
+    takesComment,
+    threadSummary,
+} from "./reviewThread"
 
 const FIRST = `diff --git a/app.env b/app.env
 --- a/app.env
@@ -94,6 +104,69 @@ describe("threadSummary", () => {
 
     it("says so when the comment is a suggested change", () => {
         expect(threadWith('```suggestion\nID="x"\n```')).toBe("Suggested change")
+    })
+})
+
+describe("oldLineOf", () => {
+    it("finds where an unchanged line was before the patch, inside a hunk and outside one", () => {
+        // FIRST adds two lines after line 1, so what follows moved down by two.
+        expect(oldLineOf(FIRST, 1)).toBe(1)
+        expect(oldLineOf(FIRST, 4)).toBe(2)
+        expect(oldLineOf(FIRST, 40)).toBe(38)
+    })
+
+    it("is null for a line the patch adds", () => {
+        expect(oldLineOf(FIRST, 2)).toBeNull()
+        expect(oldLineOf(FIRST, 3)).toBeNull()
+    })
+
+    it("leaves a line where it is when the patch is empty", () => {
+        expect(oldLineOf("", 12)).toBe(12)
+    })
+
+    it("counts a hunk that only adds, which names the line before it", () => {
+        const onlyAdds = "@@ -5,0 +6,2 @@\n+one\n+two\n"
+
+        expect(oldLineOf(onlyAdds, 5)).toBe(5)
+        expect(oldLineOf(onlyAdds, 6)).toBeNull()
+        expect(oldLineOf(onlyAdds, 8)).toBe(6)
+    })
+})
+
+describe("takesComment", () => {
+    const commentable = { additions: [[18, 25]] as [number, number][], deletions: { "61": 59 } }
+
+    it("takes a line inside a range of the new side, and a removed line that GitHub can number", () => {
+        expect(takesComment(commentable, { side: "additions", start: 21, end: 21 })).toBe(true)
+        expect(takesComment(commentable, { side: "additions", start: 3, end: 3 })).toBe(false)
+        expect(takesComment(commentable, { side: "deletions", start: 61, end: 61 })).toBe(true)
+        expect(takesComment(commentable, { side: "deletions", start: 22, end: 22 })).toBe(false)
+    })
+
+    it("wants both ends of a range, and takes nothing for a file it knows nothing of", () => {
+        expect(takesComment(commentable, { side: "additions", start: 24, end: 27 })).toBe(false)
+        expect(takesComment(undefined, { side: "additions", start: 21, end: 21 })).toBe(false)
+    })
+})
+
+describe("a comment on a commit", () => {
+    it("opens with a line that names the commit, and is read back by it", () => {
+        const body = commitCommentBody(
+            { sha: "37ca3f0abcdef", subject: "Fixed the end date (again). ENG-1" },
+            " Looks right. ",
+        )
+
+        expect(body).toBe("On 37ca3f0 (Fixed the end date (again). ENG-1):\n\nLooks right.")
+        expect(parseCommitComment(body)).toEqual({
+            sha: "37ca3f0",
+            subject: "Fixed the end date (again). ENG-1",
+            words: "Looks right.",
+        })
+    })
+
+    it("is not seen in a comment that only starts alike", () => {
+        expect(parseCommitComment("On second thought, no.")).toBeNull()
+        expect(parseCommitComment("Fine.\n\nOn 37ca3f0 (Fixed the end date.):")).toBeNull()
     })
 })
 

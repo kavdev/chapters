@@ -4,7 +4,7 @@ import { useReducer, useRef, type CSSProperties } from "react"
 
 import { isWaitingToBeSent, type Note } from "../../shared/note"
 import type { Callout, FileChange } from "../../shared/review"
-import type { ReviewThread } from "../../shared/reviewThread"
+import type { CommentableLines, ReviewThread } from "../../shared/reviewThread"
 import type { FileReviewState } from "../../shared/reviewState"
 
 import { Chevron } from "../Chevron"
@@ -19,6 +19,7 @@ import { AddNoteButton } from "./notes/AddNoteButton"
 import { NotedFileDiff } from "./notes/NotedFileDiff"
 import { NotesAt } from "./notes/NotesAt"
 import noteStyles from "./notes/Notes.module.css"
+import { PostingCard } from "./notes/PostingCard"
 import { ThreadCard } from "./notes/ThreadCard"
 import type { ComposerMode, NoteEditing } from "./notes/useNoteEditing"
 
@@ -57,6 +58,9 @@ type FileSectionProps = {
     notes: readonly Note[]
     /** The pull request's GitHub threads on this file that belong in this commit. */
     threads: readonly ReviewThread[]
+    /** Where GitHub takes a comment in this file. Undefined while that is not known, or for no pull request. */
+    commentable: CommentableLines | undefined
+    isPullRequest: boolean
     /** Writing and changing notes in this commit. */
     editing: NoteEditing
     /** Whether this is the file the keyboard acts on. It is marked by a bar at its left. */
@@ -100,6 +104,11 @@ export function FileSection(props: FileSectionProps) {
     // A thread whose lines are in this commit's diff is drawn under them. Any other is drawn above the diff.
     const threadsOnLines = props.diff ? props.threads.filter((thread) => thread.place?.lines) : []
     const threadsOnFile = props.threads.filter((thread) => !threadsOnLines.includes(thread))
+    // The comments on the whole file that are on their way to GitHub. One on lines is drawn in the diff, or here
+    // while there is no diff to draw it in.
+    const postingOnFile = props.editing.posting.filter(
+        (entry) => entry.place.path === file.path && !(entry.place.lines && props.diff),
+    )
     const { composer } = props.editing
     // A new note on the whole file is written between the header and the diff.
     const hasNewFileNote =
@@ -173,7 +182,12 @@ export function FileSection(props: FileSectionProps) {
                     {file.deletions > 0 && <span className={styles.deletions}>−{file.deletions}</span>}
                 </span>
 
-                <AddNoteButton subject="this file" shortcut="M" onAdd={props.onAddNote} />
+                <AddNoteButton
+                    subject="this file"
+                    shortcut="M"
+                    takesComment={props.isPullRequest}
+                    onAdd={props.onAddNote}
+                />
                 <label className={styles.reviewed}>
                     <input type="checkbox" checked={state === "reviewed"} onChange={props.onToggleReviewed} />
                     Reviewed
@@ -187,19 +201,26 @@ export function FileSection(props: FileSectionProps) {
                     ))}
                 </div>
             )}
-            {!props.isFolded && (placedNotes.onFile.length > 0 || hasNewFileNote || threadsOnFile.length > 0) && (
-                <div className={noteStyles.fileNotes}>
-                    {threadsOnFile.map((thread) => (
-                        <ThreadCard key={thread.id} thread={thread} />
-                    ))}
-                    <NotesAt
-                        entries={placedNotes.onFile}
-                        hasNewNote={hasNewFileNote}
-                        fileName={name}
-                        editing={props.editing}
-                    />
-                </div>
-            )}
+            {!props.isFolded &&
+                (placedNotes.onFile.length > 0 ||
+                    hasNewFileNote ||
+                    threadsOnFile.length > 0 ||
+                    postingOnFile.length > 0) && (
+                    <div className={noteStyles.fileNotes}>
+                        {threadsOnFile.map((thread) => (
+                            <ThreadCard key={thread.id} thread={thread} />
+                        ))}
+                        {postingOnFile.map((entry) => (
+                            <PostingCard key={entry.key} entry={entry} editing={props.editing} />
+                        ))}
+                        <NotesAt
+                            entries={placedNotes.onFile}
+                            hasNewNote={hasNewFileNote}
+                            fileName={name}
+                            editing={props.editing}
+                        />
+                    </div>
+                )}
             {!props.isFolded && (
                 <div
                     className={styles.body}
@@ -216,6 +237,8 @@ export function FileSection(props: FileSectionProps) {
                         loadingHeight={estimatedHeight}
                         notes={placedNotes.onLines}
                         threads={threadsOnLines}
+                        commentable={props.commentable}
+                        isPullRequest={props.isPullRequest}
                         editing={props.editing}
                     />
                 </div>
@@ -241,6 +264,8 @@ function FileBody(props: {
     loadingHeight: number
     notes: PlacedNotes["onLines"]
     threads: readonly ReviewThread[]
+    commentable: CommentableLines | undefined
+    isPullRequest: boolean
     editing: NoteEditing
 }) {
     // A diff that was waited for comes in over a moment. One that was there at once, as on a commit opened
@@ -260,6 +285,8 @@ function FileBody(props: {
                     options={props.options}
                     notes={props.notes}
                     threads={props.threads}
+                    commentable={props.commentable}
+                    isPullRequest={props.isPullRequest}
                     editing={props.editing}
                 />
             </div>

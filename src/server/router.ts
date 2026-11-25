@@ -4,6 +4,7 @@ import { z } from "zod"
 import { actionKeySchema, registeredActionSchema } from "../shared/action.schema"
 import type { ServerEvent } from "../shared/events"
 import { noteDraftSchema, noteReplySchema } from "../shared/note.schema"
+import { newCommentSchema } from "../shared/reviewThread.schema"
 import {
     changeSelectionSchema,
     fileMarkSchema,
@@ -221,6 +222,21 @@ export function createAppRouter(services: Services) {
             reply: protectedProcedure
                 .input(reviewInput.extend({ threadId: z.string(), body: z.string().trim().min(1).max(60_000) }))
                 .mutation(({ input }) => threads.reply(input.reviewId, input.threadId, input.body)),
+
+            /** Where GitHub takes a comment in each file of a chapter, by the file's path. */
+            commentable: protectedProcedure
+                .input(commitInput)
+                .query(({ input }) => threads.commentable(input.reviewId, input.sha)),
+
+            /** Starts a thread on GitHub on lines of a chapter's diff or on a whole file, as the signed-in user. */
+            comment: protectedProcedure
+                .input(reviewInput.extend({ comment: newCommentSchema }))
+                .mutation(({ input }) => threads.comment(input.reviewId, input.comment)),
+
+            /** Comments on a commit as a whole, under the pull request, as the signed-in user. */
+            commentOnCommit: protectedProcedure
+                .input(commitInput.extend({ body: z.string().trim().min(1).max(60_000) }))
+                .mutation(({ input }) => threads.commentOnCommit(input.reviewId, input.sha, input.body)),
 
             /** The people and teams whose name matches what was typed after an @ in a comment. */
             mentionable: protectedProcedure

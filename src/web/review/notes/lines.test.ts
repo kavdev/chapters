@@ -5,6 +5,7 @@ import type { NoteLines } from "../../../shared/note"
 
 import {
     asNewLines,
+    commentLines,
     isUnchangedOldSide,
     firstLine,
     lineAcross,
@@ -191,5 +192,18 @@ describe("unchanged lines outside the patch, once the whole files are loaded", (
         expect(isUnchangedOldSide(whole, { side: "deletions", start: 16, end: 17 })).toBe(true)
         expect(isUnchangedOldSide(whole, { side: "deletions", start: 11, end: 11 })).toBe(false)
         expect(isUnchangedOldSide(whole, { side: "additions", start: 16, end: 16 })).toBe(false)
+    })
+
+    it("says an unchanged line far from a change is one GitHub takes no comment on, in either column", () => {
+        const commentable = { additions: [[7, 18]] as [number, number][], deletions: { "11": 11 } }
+        const reasonOf = (side: "additions" | "deletions", line: number): string | null => {
+            const taken = commentLines(whole, commentable, { side, start: line, end: line })
+
+            return "reason" in taken ? taken.reason : null
+        }
+
+        expect(reasonOf("additions", 3)).toMatch(/only takes a comment on a line the pull request changes/)
+        expect(reasonOf("deletions", 3)).toMatch(/only takes a comment on a line the pull request changes/)
+        expect(reasonOf("deletions", 17)).toBeNull()
     })
 })

@@ -2,7 +2,7 @@ import { useMutation, useQuery } from "@tanstack/react-query"
 import { useState } from "react"
 
 import { actionsForRepository } from "../../../shared/action"
-import { approvalBlockers, type PullRequestOverview } from "../../../shared/pullRequest"
+import { approvalBlockers, type ConversationEntry, type PullRequestOverview } from "../../../shared/pullRequest"
 import type { ReviewProjects } from "../../../shared/project"
 import type { Settings, SettingsPatch } from "../../../shared/review"
 import type { Progress } from "../../../shared/reviewState"
@@ -54,6 +54,10 @@ type PullRequestPageProps = {
     chapterNumbers: ReadonlyMap<string, number>
     /** Leaves the overview for a thread in its chapter. */
     onShowThread: (thread: ReviewThread) => void
+    /** The number of the chapter a comment in the conversation is on, when it says which commit it is on. */
+    chapterOfComment: (entry: ConversationEntry) => number | null
+    /** Leaves the overview for such a comment in its chapter. */
+    onShowComment: (entry: ConversationEntry) => void
     /** Shows every chapter's files in the rail, or hides them all when they are all shown. */
     onToggleAllRailFiles: () => void
     /** Opens the dialog that writes guides for the review's commits. */
@@ -255,7 +259,11 @@ export function PullRequestPage(props: PullRequestPageProps) {
                             )}
                         </section>
 
-                        <Conversation entries={overview.conversation} />
+                        <Conversation
+                            entries={overview.conversation}
+                            chapterOfComment={props.chapterOfComment}
+                            onShowComment={props.onShowComment}
+                        />
                     </article>
                 )}
             </div>

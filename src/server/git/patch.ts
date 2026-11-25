@@ -77,6 +77,23 @@ export function splitPatchByFile(patch: string): string[] {
     return sections
 }
 
+/**
+ * The path a section of a patch is about, when both sides name the same one: `diff --git a/<path> b/<path>`.
+ * Null for a section whose sides differ, as a rename's do, and for a path git writes in quotes.
+ */
+export function pathOfSection(section: string): string | null {
+    const header = section.slice("diff --git ".length, section.indexOf("\n"))
+    // Git writes a path with unusual characters in quotes, with escapes. Such a one is not read here.
+    if (!header.startsWith("a/")) {
+        return null
+    }
+
+    const length = (header.length - "a/".length - " b/".length) / 2
+    const path = header.slice("a/".length, "a/".length + length)
+
+    return header === `a/${path} b/${path}` ? path : null
+}
+
 type SectionSummary = {
     additions: number
     deletions: number
