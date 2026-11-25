@@ -5,7 +5,7 @@
 import { z } from "zod"
 
 /** The side of a diff a line is on: what the commit adds, or what it removes. */
-const lineSideSchema = z.enum(["additions", "deletions"])
+export const lineSideSchema = z.enum(["additions", "deletions"])
 export type LineSide = z.infer<typeof lineSideSchema>
 
 /** The lines a note is on, with their text as it was when the note was written. */

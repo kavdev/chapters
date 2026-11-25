@@ -20,6 +20,7 @@ import { createReviewService } from "./reviews"
 import { createAppRouter } from "./router"
 import { createSettingsService } from "./settings"
 import { createStackService } from "./stacks"
+import { createThreadService } from "./threads"
 import { createTicketService } from "./tickets"
 
 /** The token pages must present. Created on first start and kept, so pages opened earlier keep working. */
@@ -82,6 +83,7 @@ async function main(): Promise<void> {
         notes: createNoteService(database, reviews, events),
         asks,
         lookups,
+        threads: createThreadService(reviews),
         marks,
         guides,
         settings: createSettingsService(database, events),

@@ -26,6 +26,7 @@ import type { ProjectService } from "./projects"
 import type { ReviewService } from "./reviews"
 import type { SettingsService } from "./settings"
 import type { StackService } from "./stacks"
+import type { ThreadService } from "./threads"
 import type { TicketService } from "./tickets"
 import { protectedProcedure, publicProcedure, router } from "./trpc"
 
@@ -41,6 +42,7 @@ export type Services = {
     projects: ProjectService
     stacks: StackService
     lookups: LookupService
+    threads: ThreadService
     actions: ActionService
     /** Identifies the built page bundle, so a page can tell that it is older than the one on disk. */
     buildId: () => Promise<string>
@@ -54,8 +56,21 @@ const noteInput = z.object({ noteId: z.string() })
 const commitInput = reviewInput.extend({ sha: z.string().regex(/^[0-9a-f]{7,64}$/) })
 
 export function createAppRouter(services: Services) {
-    const { events, reviews, marks, guides, settings, tickets, notes, asks, projects, stacks, lookups, actions } =
-        services
+    const {
+        events,
+        reviews,
+        marks,
+        guides,
+        settings,
+        tickets,
+        notes,
+        asks,
+        projects,
+        stacks,
+        lookups,
+        threads,
+        actions,
+    } = services
 
     return router({
         /**
@@ -196,6 +211,26 @@ export function createAppRouter(services: Services) {
             dependencies: protectedProcedure
                 .input(reviewInput)
                 .query(({ input }) => stacks.dependencies(input.reviewId)),
+        }),
+
+        threads: router({
+            /** The review threads of the review's pull request on GitHub, each with its place in the chapters. */
+            list: protectedProcedure.input(reviewInput).query(({ input }) => threads.forReview(input.reviewId)),
+
+            /** Posts a comment in a thread on GitHub, as the signed-in user. */
+            reply: protectedProcedure
+                .input(reviewInput.extend({ threadId: z.string(), body: z.string().trim().min(1).max(60_000) }))
+                .mutation(({ input }) => threads.reply(input.reviewId, input.threadId, input.body)),
+
+            /** The people and teams whose name matches what was typed after an @ in a comment. */
+            mentionable: protectedProcedure
+                .input(reviewInput.extend({ typed: z.string().max(40) }))
+                .query(({ input }) => threads.mentionable(input.reviewId, input.typed)),
+
+            /** Resolves a thread on GitHub, or reopens a resolved one. */
+            setResolved: protectedProcedure
+                .input(reviewInput.extend({ threadId: z.string(), isResolved: z.boolean() }))
+                .mutation(({ input }) => threads.setResolved(input.reviewId, input.threadId, input.isResolved)),
         }),
 
         notes: router({
