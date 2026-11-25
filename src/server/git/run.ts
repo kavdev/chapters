@@ -15,6 +15,8 @@ export class CommandError extends Error {
         readonly args: readonly string[],
         readonly exitCode: number | null,
         readonly stderr: string,
+        /** What the command printed before it failed. GitHub's CLI prints what it did find, then fails. */
+        readonly stdout: string = "",
     ) {
         super(`${command} ${args.join(" ")} failed (${exitCode ?? "no exit code"}): ${stderr.trim()}`)
         this.name = "CommandError"
@@ -47,7 +49,7 @@ function run(command: string, args: readonly string[], options: RunOptions): Pro
                     const reason = error.killed
                         ? `It was stopped after ${timeoutMilliseconds / 1000} seconds.`
                         : stderr || error.message
-                    reject(new CommandError(command, args, exitCode, reason))
+                    reject(new CommandError(command, args, exitCode, reason, stdout))
                     return
                 }
 

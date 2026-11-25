@@ -4,7 +4,7 @@
  */
 import { z } from "zod"
 
-const checkStateSchema = z.enum(["passed", "failed", "pending", "skipped"])
+export const checkStateSchema = z.enum(["passed", "failed", "pending", "skipped"])
 export type CheckState = z.infer<typeof checkStateSchema>
 
 const pullRequestCheckSchema = z.object({

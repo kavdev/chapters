@@ -60,7 +60,7 @@ const projectSchema = z.object({
 export type Project = z.infer<typeof projectSchema>
 
 /** How far the reader's review of a pull request is, for one that has a review in Chapters. */
-const chapterReviewSchema = z.object({ reviewId: z.string(), reviewed: z.number(), total: z.number() })
+export const chapterReviewSchema = z.object({ reviewId: z.string(), reviewed: z.number(), total: z.number() })
 export type ChapterReview = z.infer<typeof chapterReviewSchema>
 
 const reviewProjectsSchema = z.object({

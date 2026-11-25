@@ -24,6 +24,7 @@ import type { NoteService } from "./notes"
 import type { ProjectService } from "./projects"
 import type { ReviewService } from "./reviews"
 import type { SettingsService } from "./settings"
+import type { StackService } from "./stacks"
 import type { TicketService } from "./tickets"
 import { protectedProcedure, publicProcedure, router } from "./trpc"
 
@@ -37,6 +38,7 @@ export type Services = {
     notes: NoteService
     asks: AskService
     projects: ProjectService
+    stacks: StackService
     lookups: LookupService
     actions: ActionService
     /** Identifies the built page bundle, so a page can tell that it is older than the one on disk. */
@@ -51,7 +53,8 @@ const noteInput = z.object({ noteId: z.string() })
 const commitInput = reviewInput.extend({ sha: z.string().regex(/^[0-9a-f]{7,64}$/) })
 
 export function createAppRouter(services: Services) {
-    const { events, reviews, marks, guides, settings, tickets, notes, asks, projects, lookups, actions } = services
+    const { events, reviews, marks, guides, settings, tickets, notes, asks, projects, stacks, lookups, actions } =
+        services
 
     return router({
         /**
@@ -181,6 +184,17 @@ export function createAppRouter(services: Services) {
             approve: protectedProcedure
                 .input(reviewInput)
                 .mutation(({ input }) => reviews.approvePullRequest(input.reviewId)),
+
+            /** The GitHub stack the review's pull request is part of, or null when it is in none. */
+            stack: protectedProcedure.input(reviewInput).query(({ input }) => stacks.forReview(input.reviewId)),
+
+            /**
+             * The pull requests this one waits on with no GitHub stack between them: the one whose branch it is
+             * based on, and the ones its description says it depends on.
+             */
+            dependencies: protectedProcedure
+                .input(reviewInput)
+                .query(({ input }) => stacks.dependencies(input.reviewId)),
         }),
 
         notes: router({

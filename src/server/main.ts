@@ -18,6 +18,7 @@ import { createProjectService } from "./projects"
 import { createReviewService } from "./reviews"
 import { createAppRouter } from "./router"
 import { createSettingsService } from "./settings"
+import { createStackService } from "./stacks"
 import { createTicketService } from "./tickets"
 
 /** The token pages must present. Created on first start and kept, so pages opened earlier keep working. */
@@ -75,6 +76,7 @@ async function main(): Promise<void> {
         reviews,
         tickets,
         projects: createProjectService(database, reviews, tickets, marks),
+        stacks: createStackService(database, reviews, marks),
         notes: createNoteService(database, reviews, events),
         asks,
         lookups,
