@@ -1,0 +1,72 @@
+# Later
+
+Things that were talked through and put off on purpose. Each says what it is, why it waits, and what would bring
+it back.
+
+## Sending notes to GitHub as a review
+
+**What:** turn the notes written in Chapters into a GitHub review of the pull request: each note on lines becomes
+a comment on those lines, a note on a file or a commit goes into the review's body, and the whole is posted as
+one review, with a verdict.
+
+Posting a single comment on GitHub from a chapter was built since (hold Alt, or `Alt+M`), and so was answering
+and resolving GitHub's threads. What is left here is the review itself: several comments sent as one, and
+approving or asking for changes with them.
+
+**Why it waits:** notes go to an agent today, by copying them, and that is the use they were
+built for. Posting to GitHub is a second audience with its own rules, and nothing has needed it yet. Put off on
+2026-11-25, when seeing, answering and resolving GitHub's own threads in the diff was taken up instead.
+
+**What would bring it back:** finding yourself retyping notes into GitHub's review box, or tiring of every
+comment notifying on its own, which a review would send as one.
+
+**What was already worked out:**
+
+- A note is on a commit's diff, and GitHub takes a comment on a line of one commit only where the pull
+  request's diff up to that commit shows the line. A note anywhere else would have to go into the review's body
+  with its code quoted. The rule is already in the code, for single comments.
+- GitHub allows one review in progress for each person on a pull request. While one is open it hides a reply
+  inside it and refuses a single comment, which is why Chapters posts nothing then. A review built here would be
+  that one review.
+- A question to Claude would not be sent, or only on request: it is usually answered where it stands.
+- It writes to GitHub as you, so it would post a pending review that is finished on GitHub, or ask before it
+  submits one.
+- A note records when it was last copied. It would have to record that it went to GitHub, too.
+
+## Drawing only the lines of a diff that are on screen
+
+**What:** have the diff library draw only the lines near the window, with the virtualizer it ships
+(`Virtualizer` in `@pierre/diffs`), instead of every line of every file of a commit.
+
+**Why it waits:** a commit of many files was made fast another way, on 2026-11-25: a diff that is off screen is
+skipped by the browser (`content-visibility` on a file's body), which keeps every line in the page. With the
+virtualizer the browser's own find (Ctrl+F) only finds the lines that are drawn, and that was not worth giving
+up.
+
+**What would bring it back:** reading single diffs of thousands of lines often. Moving a picked line through a
+6,000-line diff takes about 160 ms a key press today, and took 19 ms with the virtualizer. Or a commit so large
+that building its page is itself too slow: skipping a diff saves its layout and painting, not its making.
+
+**What was already worked out:**
+
+- It was tried on a commit of 150 files. The page held 12,920 elements in place of 151,604, the heights it
+  works out from each diff's line counts held still, a file far down was jumped to exactly, and picking lines
+  with the keyboard worked.
+- A note box scrolled out of sight kept its words and lost the keyboard.
+- Not tried: going to a note or a GitHub thread deep inside a long file, which the page finds by looking for its
+  card in the page, and the "wrap lines" setting, under which lines are of different heights.
+- It is about fifteen lines in `ChangePane`: one virtualizer set up on the pane's scroller, handed to the diffs
+  through `VirtualizerContext`.
+
+## A lighter read of a Linear project
+
+**What:** ask Linear for fewer attachments with each ticket of a project:
+`attachments(first: 10, filter: { sourceType: { eq: "github" } })` in place of all of them.
+
+**Why it waits:** nothing is refused today. It could not be tried against Linear when it came up, on
+2026-11-25, and a filter Linear does not take would break the project view.
+
+**What would bring it back:** adding to what the project view reads. Linear counts a query's cost from its
+shape and refuses one above 10,000 points. The project's query works out to about 7,190, of which the
+attachments, counted as fifty for each ticket, are nine tenths. With the limit and the filter it works out to
+about 1,990. Linear's answer says what a query cost, in its `X-Complexity` header.

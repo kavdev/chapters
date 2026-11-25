@@ -366,6 +366,10 @@ In a repository, Chapters only adds refs of its own: `refs/chapters/pull/<number
 `refs/chapters/reviewed/<sha>` to keep a commit you reviewed a file in, so what changed since can still be shown
 after the branch is rewritten.
 
+## Put off
+
+[docs/later.md](docs/later.md) keeps what was talked through and left for later, with what would bring each back.
+
 ## Develop
 
 ```sh
