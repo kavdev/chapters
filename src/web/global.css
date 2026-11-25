@@ -256,6 +256,13 @@ kbd {
     }
 }
 
+@keyframes rises-in {
+    from {
+        opacity: 0;
+        transform: translateY(4px);
+    }
+}
+
 @media (prefers-reduced-motion: no-preference) {
     dialog[open] {
         animation: dialog-opens var(--duration) var(--ease-out);
@@ -268,6 +275,11 @@ kbd {
     /* A menu or a list that opens under its button. */
     [data-appears="below"] {
         animation: drops-in var(--duration) var(--ease-out);
+    }
+
+    /* A notice that comes up from the window's lower edge. */
+    [data-appears="above"] {
+        animation: rises-in var(--duration) var(--ease-out);
     }
 
     /* What takes the place of a placeholder, such as a diff that was waited for. */

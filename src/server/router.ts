@@ -18,6 +18,7 @@ import type { ActionService } from "./actions"
 import type { AskService } from "./asks"
 import type { EventBus } from "./events"
 import type { GuideService } from "./guides"
+import { currentLimits } from "./limits"
 import type { LookupService } from "./lookups"
 import type { MarkService } from "./marks"
 import type { NoteService } from "./notes"
@@ -263,6 +264,11 @@ export function createAppRouter(services: Services) {
             run: protectedProcedure
                 .input(reviewInput.extend({ args: z.array(z.string()).max(64) }))
                 .query(({ input }) => lookups.run(input.reviewId, input.args)),
+        }),
+
+        limits: router({
+            /** The services that have refused a request for being asked too often, and are left alone for now. */
+            read: protectedProcedure.query(() => currentLimits()),
         }),
 
         projects: router({

@@ -5,6 +5,8 @@
 
 import { REVIEW_STATE_NAMES, stageOf, type Ticket, type TicketMove, type WorkflowState } from "../../shared/ticket"
 
+import { RateLimitedError } from "../limits"
+
 import { request } from "./api"
 
 /**
@@ -66,8 +68,12 @@ export async function fetchReviewTicket(key: string, identifier: string): Promis
         const raw = await fetchRawReviewTicket(key, identifier)
 
         return raw ? toTicket(raw) : null
-    } catch {
-        // Linear answers an id it has no ticket for with an error.
+    } catch (error) {
+        // Linear answers an id it has no ticket for with an error. A reached limit is not that.
+        if (error instanceof RateLimitedError) {
+            throw error
+        }
+
         return null
     }
 }

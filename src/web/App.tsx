@@ -3,6 +3,7 @@ import { useEffect, useState } from "react"
 
 import { trpc } from "./api"
 import styles from "./App.module.css"
+import { LimitToasts } from "./LimitToasts"
 import { MessagePage } from "./MessagePage"
 import { ReviewScreen } from "./review/ReviewScreen"
 import { ReviewPicker } from "./ReviewPicker"
@@ -110,6 +111,8 @@ export function App() {
             ) : (
                 <ReviewPicker />
             )}
+
+            <LimitToasts />
         </div>
     )
 }

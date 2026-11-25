@@ -10,6 +10,7 @@ import { keepEditorCheckoutsTidy } from "./editor"
 import { EventBus } from "./events"
 import { createGuideService } from "./guides"
 import { createAppServer, readWebBuild } from "./http"
+import { announceLimitsOn } from "./limits"
 import { createLookupService } from "./lookups"
 import { createMarkService } from "./marks"
 import { createNoteService } from "./notes"
@@ -61,6 +62,7 @@ async function main(): Promise<void> {
     // Not awaited: tidying old checkouts should not hold up the start.
     keepEditorCheckoutsTidy()
 
+    announceLimitsOn(events)
     const reviews = createReviewService(database, events)
 
     const lookups = createLookupService(reviews)

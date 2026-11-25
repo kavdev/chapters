@@ -1,5 +1,7 @@
 /** A ticket in full, read and written out as Markdown for a question to Claude. */
 
+import { RateLimitedError } from "../limits"
+
 import { request } from "./api"
 
 const TICKET_IN_FULL_QUERY = `
@@ -39,13 +41,17 @@ export type TicketInFull = {
     }
 }
 
-/** A ticket in full, or null when the key cannot see it or the id is not a ticket. */
+/** A ticket in full, or null when the key cannot see it or the id is not a ticket. Throws when Linear is limited. */
 export async function fetchTicketInFull(key: string, identifier: string): Promise<TicketInFull | null> {
     try {
         const data = await request<{ issue: TicketInFull | null }>(key, TICKET_IN_FULL_QUERY, { id: identifier })
 
         return data.issue
-    } catch {
+    } catch (error) {
+        if (error instanceof RateLimitedError) {
+            throw error
+        }
+
         return null
     }
 }

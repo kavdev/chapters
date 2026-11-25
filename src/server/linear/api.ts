@@ -3,7 +3,10 @@
 import { readFile, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 
+import { noteLimit, refuseWhileLimited } from "../limits"
 import { dataDirectory } from "../paths"
+
+import { ASK_LINEAR_AGAIN_AFTER_MILLISECONDS, isLinearLimit, type LinearAnswer } from "./limit"
 
 /** Where Linear answers. `CHAPTERS_LINEAR_API` names another address, which is how Linear is stood in for. */
 function linearApi(): string {
@@ -31,14 +34,17 @@ export async function removeLinearKey(): Promise<void> {
     await rm(keyFile(), { force: true })
 }
 
-type LinearAnswer<Result> = { data?: Result; errors?: { message: string; extensions?: { code?: string } }[] }
-
-/** Sends one GraphQL request to Linear with a personal API key, and throws when Linear refuses it. */
+/**
+ * Sends one GraphQL request to Linear with a personal API key, and throws when Linear refuses it. Once Linear
+ * says the key's limit is reached, nothing is sent for a minute, and each request in that time fails at once.
+ */
 export async function request<Result>(
     key: string,
     query: string,
     variables: Record<string, unknown>,
 ): Promise<Result> {
+    refuseWhileLimited("linear")
+
     const response = await fetch(linearApi(), {
         method: "POST",
         // A personal API key goes in the header as it is, without the "Bearer" an OAuth token takes.
@@ -48,6 +54,9 @@ export async function request<Result>(
     })
     const payload = (await response.json()) as LinearAnswer<Result>
 
+    if (isLinearLimit(response.status, payload.errors)) {
+        throw noteLimit("linear", Date.now() + ASK_LINEAR_AGAIN_AFTER_MILLISECONDS)
+    }
     if (!response.ok || payload.errors?.length || !payload.data) {
         const detail = payload.errors?.map((error) => error.message).join("; ") ?? `HTTP ${response.status}`
         throw new Error(`Linear refused the request. ${detail}`)

@@ -263,7 +263,9 @@ lists a ticket that only Linear ties to the pull request, as it does from a bran
 `feature/eng-4785-…`, and marks it "per Linear".
 
 The tickets of a review are read together, with one request for each Linear team among them, once a minute while
-the page is open.
+the page is open. When Linear or GitHub refuses a request because the account's limit is reached, the page says
+so in its lower right corner, keeps what it read last, and the server leaves the service alone until it can be
+asked again.
 
 - A ticket in any state ahead of "In Review" has a button beside its chip in the commit's byline that moves it
   there. Nothing moves by itself.

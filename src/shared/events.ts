@@ -22,3 +22,5 @@ export type ServerEvent =
     | { type: "notesChanged" }
     /** A ticket was moved to another state from a page here. */
     | { type: "ticketsChanged" }
+    /** Linear or GitHub started refusing requests because its limit is reached. */
+    | { type: "limitsChanged" }
