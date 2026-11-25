@@ -5,6 +5,7 @@ import {
     type PullRequestCheck,
     type PullRequestOverview,
 } from "../../../shared/pullRequest"
+import type { StackPullRequest } from "../../../shared/stack"
 
 /** Where a pull request stands on GitHub, as the one word its chip shows. */
 export type PullRequestStanding = "draft" | "open" | "merged" | "closed"
@@ -49,4 +50,39 @@ export function describeReviewDecision(overview: PullRequestOverview): string | 
         default:
             return overview.isApprovedByViewer ? "Approved" : null
     }
+}
+
+/**
+ * A pull request of a stack in a few words: what stands out about it on GitHub, then how far the reader's review
+ * of it is. Checks that passed go unsaid. `progress` is the review's own count, which for the pull request on
+ * screen is newer than what came with the stack.
+ */
+export function describeStackEntry(
+    pullRequest: StackPullRequest,
+    isHere: boolean,
+    progress: { reviewed: number; total: number } | null = pullRequest.review,
+): string {
+    const isYetToLand = pullRequest.state === "open" || pullRequest.state === "draft"
+    const parts: (string | null)[] = [isHere ? "this one" : null]
+
+    if (isYetToLand) {
+        parts.push(
+            pullRequest.state === "draft" ? "Draft" : null,
+            pullRequest.hasChangesRequested ? "Changes requested" : pullRequest.isApproved ? "Approved" : null,
+            pullRequest.hasConflicts ? "Conflicts" : null,
+            pullRequest.checks === "failed" ? "Checks failed" : null,
+            pullRequest.checks === "pending" ? "Checks running" : null,
+        )
+    } else {
+        parts.push(pullRequest.state === "merged" ? "Landed" : "Closed")
+    }
+
+    // A review with no files is one whose commits can't be told from its base any more. It has nothing to say.
+    if (progress && progress.total > 0) {
+        parts.push(`${progress.reviewed} of ${progress.total} reviewed`)
+    } else if (isYetToLand && !isHere) {
+        parts.push("not opened yet")
+    }
+
+    return parts.filter((part) => part !== null).join(" · ")
 }

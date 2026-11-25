@@ -392,6 +392,111 @@
     color: var(--muted);
 }
 
+/* A link inside a row's sentence. */
+.inlineLink {
+    color: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-color: var(--faint);
+    text-underline-offset: 2px;
+}
+
+.inlineLink:hover {
+    text-decoration-color: currentcolor;
+}
+
+.stackSummary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 2px 12px;
+}
+
+.stackKeys {
+    color: var(--faint);
+    font-size: 12px;
+}
+
+/* The stack's pull requests, the top one first. Every line has the same four cells, so they line up. */
+.stack {
+    display: grid;
+    gap: 1px;
+    margin: 6px -8px 2px;
+    padding: 0;
+    list-style: none;
+}
+
+.stackEntry {
+    display: grid;
+    grid-template-columns: 12px max-content minmax(0, 1fr) max-content;
+    align-items: center;
+    gap: 9px;
+    padding: 4px 8px;
+    border-radius: var(--radius);
+    color: inherit;
+    text-decoration: none;
+}
+
+/* A pull request this one waits on with no stack between them: under the Base line, or in a row of its own. */
+.dependency {
+    margin: 6px -8px 2px;
+}
+
+/* In a row of their own they are the row's first line, so they start where its words would. */
+.dependencies .dependency {
+    margin-top: -4px;
+}
+
+.dependencies .dependency + .dependency {
+    margin-top: 1px;
+}
+
+a.stackEntry:hover {
+    background: var(--hover);
+}
+
+/* The pull request on screen, marked the way the open chapter is in the rail. */
+.stackHere {
+    background: var(--selected);
+    box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.stackNumber {
+    font-variant-numeric: tabular-nums;
+}
+
+.stackTitle {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.stackHere .stackTitle {
+    color: var(--text-strong);
+    font-weight: var(--weight-medium);
+}
+
+.stackState {
+    color: var(--muted);
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.stackMore {
+    margin-left: 29px;
+    padding: 2px 8px;
+    border-radius: var(--radius);
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.stackMore:hover {
+    background: var(--hover);
+    color: var(--text);
+}
+
 .projects {
     display: grid;
     gap: 4px;

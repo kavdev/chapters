@@ -6,6 +6,7 @@ import { approvalBlockers, type PullRequestOverview } from "../../../shared/pull
 import type { ReviewProjects } from "../../../shared/project"
 import type { Settings, SettingsPatch } from "../../../shared/review"
 import type { Progress } from "../../../shared/reviewState"
+import { placeIn, type Dependency, type PullRequestStack } from "../../../shared/stack"
 import { canMove, REVIEW_STATE_NAMES, type ReviewTicket } from "../../../shared/ticket"
 import { client, queryClient, trpc } from "../../api"
 import { GitHubMarkdown } from "../../GitHubMarkdown"
@@ -24,6 +25,7 @@ import styles from "./PullRequestPage.module.css"
 import { StandingChip } from "./PullRequestStatus"
 import { Readiness } from "./Readiness"
 import { ReadinessRow } from "./ReadinessRow"
+import { NextInStack } from "./StackRows"
 
 type PullRequestPageProps = {
     reviewId: string
@@ -39,6 +41,12 @@ type PullRequestPageProps = {
     progress: Progress
     /** The Linear tickets the pull request and its commits are tied to. */
     tickets: readonly ReviewTicket[]
+    /** The GitHub stack the pull request is part of. Null when it is in none, or GitHub has not said yet. */
+    stack: PullRequestStack | null
+    /** False until GitHub has said whether there is a stack. What comes next depends on it. */
+    isStackKnown: boolean
+    /** The pull requests this one waits on with no GitHub stack: its base branch's, and those its body names. */
+    dependencies: readonly Dependency[]
     /** Shows every chapter's files in the rail, or hides them all when they are all shown. */
     onToggleAllRailFiles: () => void
     /** Opens the dialog that writes guides for the review's commits. */
@@ -95,6 +103,7 @@ export function PullRequestPage(props: PullRequestPageProps) {
     const unmovedTickets = approve.data ?? []
     const approval = overview ? approvalStateOf(overview, approve.isSuccess, props.isStale) : null
     const blockers = overview ? approvalBlockers(overview, progress.reviewed, progress.total) : []
+    const place = overview && props.stack ? placeIn(props.stack, overview.number) : null
     // The actions registered with `chapters action add`. If they can't be read, the menu goes on without them.
     const registeredQuery = useQuery(trpc.actions.list.queryOptions())
     const registered = registeredQuery.data ?? (registeredQuery.isError ? [] : null)
@@ -106,6 +115,8 @@ export function PullRequestPage(props: PullRequestPageProps) {
                   registered: actionsForRepository(registered, overview.repository),
                   reviewed: progress.reviewed,
                   total: progress.total,
+                  place,
+                  dependencies: props.dependencies,
                   isStale: props.isStale,
               })
             : null
@@ -190,7 +201,7 @@ export function PullRequestPage(props: PullRequestPageProps) {
                     <article className={styles.overview}>
                         <header className={styles.heading}>
                             <Heading overview={overview} />
-                            {overview.state === "open" && actions && (
+                            {overview.state === "open" && actions && props.isStackKnown && (
                                 <Actions
                                     actions={actions}
                                     isReadyToApprove={blockers.length === 0}
@@ -198,6 +209,15 @@ export function PullRequestPage(props: PullRequestPageProps) {
                                     onSetMenuOpen={setIsActionMenuOpen}
                                     onAskToApprove={() => setIsApproveOpen(true)}
                                 />
+                            )}
+                            {/* What comes next depends on the stack and the registered actions, so the button waits for them. */}
+                            {overview.state === "open" && (!props.isStackKnown || !actions) && (
+                                <div className={styles.actions}>
+                                    <Skeleton width={132} height={31} />
+                                </div>
+                            )}
+                            {overview.state === "merged" && place?.next && (
+                                <NextInStack pullRequest={place.next} reviewId={reviewId} />
                             )}
                         </header>
 
@@ -208,6 +228,9 @@ export function PullRequestPage(props: PullRequestPageProps) {
                                 tickets={props.tickets}
                                 projects={props.projects}
                                 onShowProject={props.onShowProject}
+                                stack={props.stack}
+                                dependencies={props.dependencies}
+                                reviewId={reviewId}
                                 isCheckListOpen={isCheckListOpen}
                                 onSetCheckListOpen={setIsCheckListOpen}
                             />

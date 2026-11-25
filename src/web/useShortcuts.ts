@@ -5,7 +5,9 @@ import { useEffect, useRef } from "react"
  * `Control+` in front for a Control or Command combination, written with the letter in lower case (`Control+m`)
  * and with `Shift+` after it when Shift is held too (`Control+Shift+m`).
  *
- * Shift with a letter is that letter's capital (`C`), whatever Caps Lock makes the keyboard report.
+ * Shift with a letter is that letter's capital (`C`), whatever Caps Lock makes the keyboard report. Shift with a
+ * key that has a name is written out (`Shift+ArrowUp`), since the event reports the same name with and without
+ * it.
  */
 type Shortcuts = Record<string, () => void>
 
@@ -32,8 +34,9 @@ export function useShortcuts(shortcuts: Shortcuts): void {
             // the keys would stop working or do what their capitals do.
             const isLetter = /^[a-zA-Z]$/.test(event.key)
             const pressed = isLetter ? (event.shiftKey ? event.key.toUpperCase() : event.key.toLowerCase()) : event.key
+            const plain = event.shiftKey && pressed.length > 1 ? `Shift+${pressed}` : pressed
             const combined = `Control+${event.shiftKey ? "Shift+" : ""}${event.key.toLowerCase()}`
-            const key = event.ctrlKey || event.metaKey ? combined : pressed
+            const key = event.ctrlKey || event.metaKey ? combined : plain
             const action = latest.current[key]
             if (action) {
                 event.preventDefault()

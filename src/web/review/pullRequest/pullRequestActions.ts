@@ -1,5 +1,6 @@
 import { fillCommand, type ActionStage, type RegisteredAction } from "../../../shared/action"
 import { approvalBlockers, areChecksGreen, isApproved, type PullRequestOverview } from "../../../shared/pullRequest"
+import type { Dependency, StackPlace } from "../../../shared/stack"
 
 /**
  * Where approving stands: what the button says, and why it can't be pressed when it can't. A null reason means
@@ -41,8 +42,14 @@ export function approvalStateOf(
     return { label: "Approve", isDone: false, reason: null }
 }
 
-/** Why the branch can't be landed yet, or null when it can. It needs the approval and green checks. */
-export function landBlocker(overview: PullRequestOverview): string | null {
+/**
+ * Why the branch can't be landed yet, or null when it can. In a stack the pull request below lands first. Then
+ * it needs the approval and green checks.
+ */
+export function landBlocker(overview: PullRequestOverview, place: StackPlace | null): string | null {
+    if (place?.waitsOn) {
+        return `#${place.waitsOn.number} is below it in the stack and lands first.`
+    }
     if (!isApproved(overview)) {
         return "Not approved yet."
     }
@@ -116,27 +123,47 @@ export function actionsOf(input: {
     /** How many of the review's files are marked as reviewed. */
     reviewed: number
     total: number
+    /** Where the pull request is in its GitHub stack. Null for one that is in none. */
+    place: StackPlace | null
+    /**
+     * The pull requests this one waits on with no GitHub stack between them. Landing is not held back for them,
+     * since nothing but a branch or a line of the description ties them together. The menu says what landing
+     * does while one of them has yet to land.
+     */
+    dependencies?: readonly Dependency[]
     isStale: boolean
 }): PullRequestActions {
-    const { overview, approval, registered, isStale } = input
+    const { overview, approval, registered, place, isStale } = input
+    const dependencies = input.dependencies ?? []
+    const builtOn = dependencies.find((each) => each.isBase)?.pullRequest ?? null
+    const awaited = dependencies.filter((each) => each.isNamed).map((each) => `#${each.pullRequest.number}`)
     const needsCatchUp = overview.isBehindBase || overview.hasConflicts
     const blockers = approvalBlockers(overview, input.reviewed, input.total)
+    // In a stack the base is the branch of the pull request below, which is better known by its number.
+    const below = place?.below ?? builtOn
+    const base = below?.headBranch === overview.baseBranch ? `#${below.number}` : overview.baseBranch
     const values = {
         number: String(overview.number),
         branch: overview.headBranch,
         base: overview.baseBranch,
         url: overview.url,
     }
+    // What landing does while a pull request this one waits on has yet to land.
+    const landingNote = builtOn
+        ? `#${builtOn.number} has not landed, so this lands on its branch, not past it.`
+        : awaited.length > 0
+          ? `${awaited.join(", ")}, which it depends on, ${awaited.length === 1 ? "has" : "have"} not landed.`
+          : null
 
     function reasonFor(stage: ActionStage | null): string | null {
         if (isStale) {
             return STALE_REASON
         }
         if (stage === "catch-up") {
-            return needsCatchUp ? null : `Already up to date with ${overview.baseBranch}.`
+            return needsCatchUp ? null : `Already up to date with ${base}.`
         }
 
-        return stage === "land" ? landBlocker(overview) : null
+        return stage === "land" ? landBlocker(overview, place) : null
     }
 
     function actionOf(action: RegisteredAction): PullRequestAction {
@@ -149,7 +176,7 @@ export function actionsOf(input: {
             command,
             isDone: false,
             reason: reasonFor(action.stage),
-            note,
+            note: action.stage === "land" && landingNote ? `${asSentence(note)} ${landingNote}` : note,
         }
     }
 

@@ -42,7 +42,7 @@ function PullRequestOpener(props: { number: number; fromReviewId: string }) {
 export function App() {
     const [reviewId, setReviewId] = useState(runtime.reviewId)
     const [openRequest, setOpenRequest] = useState(readOpenRequest)
-    // True once a link inside the page has led from one review to another.
+    // True once a link inside the page has led from one review to another, as a stack's pull requests do.
     const [hasFollowedLink, setHasFollowedLink] = useState(false)
 
     // The page starts out not connected and connects within a moment. Only a page that stays unconnected says

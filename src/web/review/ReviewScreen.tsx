@@ -15,12 +15,14 @@ import {
     type ViewState,
 } from "../../shared/review"
 import { buildMarkIndex, commitProgress, fileReviewState, reviewProgress } from "../../shared/reviewState"
+import { placeIn, type Dependency } from "../../shared/stack"
 import type { ReviewTicket } from "../../shared/ticket"
 import type { Note } from "../../shared/note"
 import { queryClient, trpc } from "../api"
 import { shortRef } from "../format"
 import { MessagePage } from "../MessagePage"
 import { LoadingArea } from "../Skeleton"
+import { useShortcuts } from "../useShortcuts"
 
 import { ChangePane } from "./ChangePane"
 import { CommitRail } from "./CommitRail"
@@ -41,6 +43,7 @@ import { NotesProvider, type NotesContextValue } from "./notes/NotesContext"
 import { watchAskKey } from "./notes/askKey"
 import { NotesDialog } from "./notes/NotesDialog"
 import { ReadyToMergeDialog } from "./tickets/ReadyToMergeDialog"
+import { stackLink } from "./pullRequest/stackLink"
 import { ticketsCompletedBy, ticketsOfCommit } from "./tickets/tickets"
 import styles from "./ReviewScreen.module.css"
 
@@ -58,6 +61,7 @@ const READ_TICKETS_EVERY_MILLISECONDS = 60_000
 
 const NO_TICKETS: readonly ReviewTicket[] = []
 const NO_NOTES: readonly Note[] = []
+const NO_DEPENDENCIES: readonly Dependency[] = []
 
 /**
  * Whether the page is on screen because it was reloaded, or returned to with Back, and not because a link to it
@@ -93,6 +97,9 @@ export function ReviewScreen(props: { reviewId: string; wasLinkedTo: boolean }) 
     // Asked for together with the review itself, so the last reading of a pull request is already here when the
     // review is drawn, and its overview never starts out as placeholders on a reload.
     useQuery(trpc.pullRequest.lastOverview.queryOptions({ reviewId }, { staleTime: Infinity }))
+    // The pull request's stack takes GitHub a few seconds, and what the overview offers to do next waits for it.
+    // Asked for now, it is on its way while the review itself is still being read.
+    useQuery(trpc.pullRequest.stack.queryOptions({ reviewId }, { staleTime: 10_000 }))
 
     const failure = snapshotQuery.error ?? marksQuery.error ?? viewStateQuery.error
     if (failure) {
@@ -194,6 +201,46 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
     /** True while what is shown of the pull request is the last reading, and not what GitHub says now. */
     const isPullRequestStale = pullRequest !== undefined && pullRequestQuery.data == null
     const pullRequestError = pullRequestQuery.error?.message ?? null
+    // The GitHub stack the pull request is part of. Asked as often as the pull request itself.
+    const stackQuery = useQuery(
+        trpc.pullRequest.stack.queryOptions(
+            { reviewId },
+            { enabled: isPullRequest, refetchInterval: READ_PULL_REQUEST_EVERY_MILLISECONDS, staleTime: 10_000 },
+        ),
+    )
+    const stack = stackQuery.data ?? null
+    // A stack that could not be read counts as none, so the pull request's actions are not held back by it.
+    const isStackKnown = stackQuery.data !== undefined || stackQuery.isError
+    const stackPlace = stack && pullRequestNumber !== null ? placeIn(stack, pullRequestNumber) : null
+    // The pull request may wait on others outside of any GitHub stack: the ones its description says it depends
+    // on, and, when it is in no stack, the one whose branch it is built on. They are asked for once GitHub has
+    // said whether there is a stack, since the server's answer goes by that.
+    const dependenciesQuery = useQuery(
+        trpc.pullRequest.dependencies.queryOptions(
+            { reviewId },
+            {
+                enabled: isPullRequest && isStackKnown,
+                refetchInterval: READ_PULL_REQUEST_EVERY_MILLISECONDS,
+                staleTime: 10_000,
+            },
+        ),
+    )
+    const dependencies = dependenciesQuery.data ?? NO_DEPENDENCIES
+    // Shift with an arrow goes up or down the stack, from the overview and from a commit alike.
+    useShortcuts({
+        "Shift+ArrowUp": () => {
+            if (stackPlace?.above) {
+                window.location.hash = stackLink(stackPlace.above, reviewId)
+            }
+        },
+        "Shift+ArrowDown": () => {
+            // Without a stack, down is the pull request this one's branch is built on.
+            const below = stackPlace?.below ?? dependencies.find((each) => each.isBase)?.pullRequest
+            if (below) {
+                window.location.hash = stackLink(below, reviewId)
+            }
+        },
+    })
     const ticketsQuery = useQuery(
         trpc.tickets.list.queryOptions({ reviewId }, { refetchInterval: READ_TICKETS_EVERY_MILLISECONDS }),
     )
@@ -566,6 +613,9 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
                         title={snapshot.review.title}
                         progress={reviewProgress(markIndex, snapshot)}
                         tickets={tickets}
+                        stack={stack}
+                        isStackKnown={isStackKnown}
+                        dependencies={dependencies}
                         projects={projects}
                         onToggleAllRailFiles={toggleAllRailFiles}
                         onAskForGuides={askForAllGuides}

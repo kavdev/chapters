@@ -89,6 +89,29 @@ recording plays large over the page too: by a click on its thumbnail (Ctrl+click
   file reviewed and no approval starts with your start action, one that is behind its base or in conflict is
   caught up, one that is not approved is approved, and an approved one is landed.
 
+A pull request that is part of a GitHub stack shows the stack as a row of the overview, the pull request that
+lands last on top. Each line says where that pull request stands and how far your review of it is, and opens it
+in Chapters in the same tab (Ctrl+click for a new one). `Shift+↑` and `Shift+↓` go to the one above and the one
+below, from a commit too.
+
+- The row's mark has three layers: the pull requests above, this one, and those below. A layer is green when
+  all of it has landed or is approved with no check failed or running, amber while a review or a check is
+  waited on, and red on a failed check, a conflict or requested changes.
+- The Base line names the pull request below instead of its branch.
+- Land waits until the pull request below has landed, and a landed pull request offers the next one up.
+
+A pull request can also wait on another outside of any GitHub stack. The overview shows that too:
+
+- **"Depends on" in the description.** A line that starts with "Depends on" and names pull requests (`#6812`,
+  or their address) puts each one that has not landed in a "Depends on" row. The row is there whenever the
+  description names one, in a stack or out of one.
+- **Built on another's branch.** For a pull request in no stack, when the base branch is the branch of an open
+  pull request, that pull request is shown under the Base line, which still names the branch. `Shift+↓` goes to
+  it. In a stack the Base line names the pull request below instead.
+- Only these are looked at: not what they are built on in turn, nor what is built on this one.
+- Land is not held back for them, since nothing ties the two together but a branch or a line of text. Its line
+  in the menu says what landing does while one of them has yet to land.
+
 ### Actions
 
 An action copies a command for a pull request, such as one of your agent's skills, to paste wherever that agent
@@ -106,12 +129,12 @@ chapters action remove land
   request.
 - `--stage` says when the action can be used and when it is the button beside the title:
 
-    | Stage      | Can be used                                                | Is the button                                   |
-    | ---------- | ---------------------------------------------------------- | ----------------------------------------------- |
-    | `start`    | always                                                     | while no file is reviewed and it isn't approved |
-    | `catch-up` | while the branch is behind its base or in conflict with it | then                                            |
-    | `land`     | once it is approved and its checks are green               | once it is approved                             |
-    | none       | always                                                     | never                                           |
+    | Stage      | Can be used                                                                    | Is the button                                   |
+    | ---------- | ------------------------------------------------------------------------------ | ----------------------------------------------- |
+    | `start`    | always                                                                         | while no file is reviewed and it isn't approved |
+    | `catch-up` | while the branch is behind its base or in conflict with it                     | then                                            |
+    | `land`     | once it is approved, its checks are green and nothing below it has yet to land | once it is approved                             |
+    | none       | always                                                                         | never                                           |
 
 - `--label` names it in the menu, `catch-up` being "Catch up" when none is given. `--description` is the line
   under it, which otherwise says what it copies.
@@ -149,6 +172,7 @@ chapters action remove land
 | `Ctrl+Enter`          | In Notes: copy the ticked. In Write guides: start    |
 | `G`                   | Write guides                                         |
 | `O`                   | Pull request overview, and back (`A` in it: approve) |
+| `Shift+↑` / `Shift+↓` | The pull request above / below in the stack          |
 | `?`                   | The display settings, with this list of keys         |
 
 A key is told from its capital by `Shift` alone, so the keys work the same with Caps Lock on.

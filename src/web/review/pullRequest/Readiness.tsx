@@ -7,6 +7,7 @@ import {
 } from "../../../shared/pullRequest"
 import type { ReviewProjects } from "../../../shared/project"
 import type { Progress } from "../../../shared/reviewState"
+import type { Dependency, PullRequestStack, StackPullRequest } from "../../../shared/stack"
 import type { ReviewTicket } from "../../../shared/ticket"
 import { StateIcon } from "../StateIcon"
 
@@ -16,6 +17,8 @@ import { ProjectRow } from "./ProjectRow"
 import styles from "./PullRequestPage.module.css"
 import { describeReviewDecision } from "./pullRequestText"
 import { ReadinessRow } from "./ReadinessRow"
+import { stackLink } from "./stackLink"
+import { DependencyEntry, DependsOnRow, StackRow } from "./StackRows"
 import { TicketsRow } from "./TicketsRow"
 
 const REVIEW_VERBS: Record<PullRequestReview["state"], string | null> = {
@@ -53,13 +56,19 @@ function reviewsState(overview: PullRequestOverview): CheckState {
     return overview.reviewDecision === "reviewRequired" ? "pending" : "skipped"
 }
 
-/** What decides whether a pull request can go in: your review, the checks, the reviews and the base. */
+/**
+ * What decides whether a pull request can go in: your review, the checks, the reviews, the base and, for one in
+ * a GitHub stack, the pull requests under it.
+ */
 export function Readiness(props: {
     overview: PullRequestOverview
     progress: Progress
     tickets: readonly ReviewTicket[]
     projects: ReviewProjects | undefined
     onShowProject: (() => void) | undefined
+    stack: PullRequestStack | null
+    dependencies: readonly Dependency[]
+    reviewId: string
     isCheckListOpen: boolean
     onSetCheckListOpen: (isOpen: boolean) => void
 }) {
@@ -88,7 +97,26 @@ export function Readiness(props: {
             <ReadinessRow label="Reviews" icon={<CheckStateIcon state={reviewsState(overview)} label="Reviews" />}>
                 {describeReviews(overview)}
             </ReadinessRow>
-            {overview.state === "open" && <BaseRow overview={overview} />}
+            {overview.state === "open" && (
+                <BaseRow
+                    overview={overview}
+                    stack={props.stack}
+                    builtOn={
+                        // In a stack the Base line already names the pull request below.
+                        props.stack ? null : (props.dependencies.find((each) => each.isBase)?.pullRequest ?? null)
+                    }
+                    reviewId={props.reviewId}
+                />
+            )}
+            {overview.state === "open" && props.dependencies.some((each) => each.isNamed) && (
+                <DependsOnRow
+                    pullRequests={props.dependencies.filter((each) => each.isNamed).map((each) => each.pullRequest)}
+                    reviewId={props.reviewId}
+                />
+            )}
+            {props.stack && (
+                <StackRow stack={props.stack} number={overview.number} progress={progress} reviewId={props.reviewId} />
+            )}
             {props.tickets.length > 0 && <TicketsRow tickets={props.tickets} />}
             {props.projects && props.onShowProject && props.projects.projects.length > 0 && (
                 <ProjectRow projects={props.projects} onShowProject={props.onShowProject} />
@@ -97,15 +125,43 @@ export function Readiness(props: {
     )
 }
 
-/** Where the branch stands against its base. */
-function BaseRow(props: { overview: PullRequestOverview }) {
-    const { overview } = props
-    const base = <code>{overview.baseBranch}</code>
+/**
+ * Where the branch stands against its base. In a GitHub stack the base is named as the pull request below.
+ *
+ * A pull request can also be built on another one's branch with no stack between them. The base is then still
+ * named as the branch it is, and the pull request that branch belongs to is shown under it.
+ */
+function BaseRow(props: {
+    overview: PullRequestOverview
+    stack: PullRequestStack | null
+    builtOn: StackPullRequest | null
+    reviewId: string
+}) {
+    const { overview, builtOn } = props
+    const builtOnEntry = builtOn && (
+        <DependencyEntry
+            pullRequest={builtOn}
+            reviewId={props.reviewId}
+            title={`This pull request is built on #${builtOn.number}'s branch. They are not a GitHub stack.`}
+        />
+    )
+    const below = props.stack?.pullRequests.find((pullRequest) => pullRequest.headBranch === overview.baseBranch)
+    const base = below ? (
+        <>
+            <a className={styles.inlineLink} href={stackLink(below, props.reviewId)} title={below.title}>
+                #{below.number}
+            </a>
+            , the pull request below it
+        </>
+    ) : (
+        <code>{overview.baseBranch}</code>
+    )
 
     if (overview.hasConflicts) {
         return (
             <ReadinessRow label="Base" icon={<CheckStateIcon state="failed" label="Conflicts" />}>
                 Conflicts with {base}
+                {builtOnEntry}
             </ReadinessRow>
         )
     }
@@ -113,6 +169,7 @@ function BaseRow(props: { overview: PullRequestOverview }) {
         return (
             <ReadinessRow label="Base" icon={<CheckStateIcon state="pending" label="Behind" />}>
                 Behind {base}
+                {builtOnEntry}
             </ReadinessRow>
         )
     }
@@ -120,6 +177,7 @@ function BaseRow(props: { overview: PullRequestOverview }) {
     return (
         <ReadinessRow label="Base" icon={<CheckStateIcon state="passed" label="Up to date" />}>
             Up to date with {base}
+            {builtOnEntry}
         </ReadinessRow>
     )
 }

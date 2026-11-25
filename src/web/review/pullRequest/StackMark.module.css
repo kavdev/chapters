@@ -1,0 +1,29 @@
+.mark {
+    flex: none;
+    align-self: center;
+    width: 14px;
+    height: 14px;
+    margin: 0 -1px;
+    fill: none;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vertical-align: -2px;
+}
+
+.good {
+    stroke: var(--success);
+}
+
+.waiting {
+    stroke: var(--warning);
+}
+
+.trouble {
+    stroke: var(--danger);
+}
+
+.none {
+    stroke: var(--faint);
+    opacity: 0.6;
+}

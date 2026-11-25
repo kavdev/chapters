@@ -15,6 +15,8 @@ const url = `${runtime.serverUrl}/trpc`
  */
 const SLOW_REQUESTS = new Set([
     "pullRequest.overview",
+    "pullRequest.stack",
+    "pullRequest.dependencies",
     "pullRequest.approve",
     "projects.forReview",
     "tickets.list",
