@@ -31,7 +31,7 @@ const REVIEW_TICKET_QUERY = `
             title
             url
             state { id name type position color }
-            team { states { nodes { id name type position } } }
+            team { states { nodes { id name type position color } } }
         }
     }
 `
@@ -42,7 +42,8 @@ type RawReviewTicket = {
     title: string
     url: string
     state: WorkflowState & { color: string }
-    team: { states: { nodes: WorkflowState[] } }
+    // The states come with their color so that a moved ticket is shown in its new state's color.
+    team: { states: { nodes: (WorkflowState & { color: string })[] } }
 }
 
 function toTicket(raw: RawReviewTicket): Ticket {
@@ -240,5 +241,5 @@ export async function moveTicket(key: string, identifier: string, move: TicketMo
 
     await request<{ issueUpdate: { success: boolean } }>(key, MOVE_TICKET_MUTATION, { id: raw.id, stateId: target.id })
 
-    return toTicket({ ...raw, state: { ...target, color: raw.state.color } })
+    return toTicket({ ...raw, state: target })
 }
