@@ -333,9 +333,17 @@ function CommitRow(props: {
     onToggleExpanded: () => void
 }) {
     const { progress } = props
+    // A chapter with every file reviewed and nothing of the reader's waiting in it steps back, so that in a long
+    // review the chapters still to read stand out. The open one is left as it is.
+    const isSettled =
+        !props.isOpen &&
+        progress.total > 0 &&
+        progress.reviewed === progress.total &&
+        props.unsentNotes === 0 &&
+        props.openThreads === 0
 
     return (
-        <div className={`${styles.row} ${props.isOpen ? styles.open : ""}`}>
+        <div className={`${styles.row} ${props.isOpen ? styles.open : ""} ${isSettled ? styles.settled : ""}`}>
             <button
                 type="button"
                 className={styles.expander}
@@ -357,7 +365,12 @@ function CommitRow(props: {
             >
                 <span className={styles.number}>{props.number}</span>
                 <span className={styles.subject}>
-                    <SubjectWithTickets subject={props.subject} tickets={props.tickets} saidAbove={props.saidAbove} />
+                    <SubjectWithTickets
+                        subject={props.subject}
+                        tickets={props.tickets}
+                        saidAbove={props.saidAbove}
+                        leavesOutTickets={isSettled}
+                    />
                     {progress.changed > 0 && (
                         <span className={styles.changedNote}>
                             {progress.changed} {progress.changed === 1 ? "file" : "files"} changed since you reviewed
@@ -400,25 +413,32 @@ function CommitRow(props: {
  * names only in its body is added after the subject, so no ticket goes unseen in the rail. Where a ticket
  * stands is not said here: it is the color of the line down the row's edge.
  */
-function SubjectWithTickets(props: { subject: string; tickets: readonly Ticket[]; saidAbove: Ticket | null }) {
+function SubjectWithTickets(props: {
+    subject: string
+    tickets: readonly Ticket[]
+    saidAbove: Ticket | null
+    /** True for a settled chapter, whose ticket ids are all left out so that it reads as quietly as it looks. */
+    leavesOutTickets: boolean
+}) {
     const mark = (ticket: Ticket) => (
         <span className={styles.ticket} title={`${ticket.stateName}: ${ticket.title}`}>
             {ticket.identifier}
         </span>
     )
     // A ticket the heading above already names is left out of the row, with the space that led up to it.
-    const isSaidAbove = (piece: string | Ticket): boolean => typeof piece !== "string" && piece === props.saidAbove
+    const isLeftOut = (piece: string | Ticket): boolean =>
+        typeof piece !== "string" && (props.leavesOutTickets || piece === props.saidAbove)
     const allPieces = splitAtTickets(props.subject, props.tickets)
     const pieces = allPieces
         .map((piece, position) =>
             typeof piece === "string" &&
             allPieces[position + 1] !== undefined &&
-            isSaidAbove(allPieces[position + 1] ?? "")
+            isLeftOut(allPieces[position + 1] ?? "")
                 ? piece.trimEnd()
                 : piece,
         )
-        .filter((piece) => !isSaidAbove(piece))
-    const namedOnlyInBody = props.tickets.filter((ticket) => !allPieces.includes(ticket) && ticket !== props.saidAbove)
+        .filter((piece) => !isLeftOut(piece))
+    const namedOnlyInBody = props.tickets.filter((ticket) => !allPieces.includes(ticket) && !isLeftOut(ticket))
 
     return (
         <>

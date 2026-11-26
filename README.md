@@ -57,7 +57,9 @@ instead of as a service.
 
 In the rail, opening a chapter shows its files, and they stay shown until hidden. The rail's right edge can be dragged
 to make it wider (double-click sets it back), and "Group chapters by ticket" in the display settings puts
-neighbouring chapters about the same Linear ticket under one heading. The chapter list is one stop for `Tab`:
+neighbouring chapters about the same Linear ticket under one heading. A chapter with every file reviewed, and no
+note of yours waiting to be sent or GitHub thread open in it, is dimmed and leaves out its ticket ids, so what is
+left to read stands out. The chapter list is one stop for `Tab`:
 once the keyboard is in it, `↓` and `↑` move over its rows and files, `→` shows a chapter's files and `←` hides
 them.
 

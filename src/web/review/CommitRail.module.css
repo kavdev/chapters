@@ -180,6 +180,18 @@
     font-weight: var(--weight-medium);
 }
 
+/*
+ * A settled chapter, every file reviewed and nothing of the reader's waiting in it, is said in the faint gray of
+ * its number, so the chapters left to read stand out. Its words come back under the pointer.
+ */
+.settled .subject {
+    color: var(--faint);
+}
+
+.settled:hover .subject {
+    color: var(--text);
+}
+
 /* A ticket id in a subject, with the dot of its state. The two stay together on one line. */
 .ticket {
     /* The id is said more quietly than the subject around it, as a pull request's number is beside its title. */
