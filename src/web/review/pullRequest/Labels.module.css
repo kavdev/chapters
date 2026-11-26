@@ -1,0 +1,294 @@
+/* The pull request's labels and the button that opens the picker, which hangs from this. */
+.labels {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+/* A label is the ticket chip, with a dot in the label's own color. */
+.pill {
+    cursor: default;
+}
+
+/* Being written to GitHub: faded, with a spinner, until the pull request is read again with it. */
+.pill[data-state="writing"] {
+    opacity: 0.55;
+}
+
+.pill [role="img"] {
+    width: 10px;
+    height: 10px;
+}
+
+/* Refused by GitHub. Why is said under the labels. */
+.pill[data-state="refused"] {
+    border-color: var(--danger);
+}
+
+/*
+ * The × that takes a label off. It has no width until the label is pointed at, or the × has the keyboard, so
+ * the labels sit as close as chips do. Its margin cancels the chip's gap while it is closed.
+ */
+.remove {
+    display: inline-grid;
+    place-items: center;
+    width: 0;
+    height: 14px;
+    margin-left: -5px;
+    overflow: hidden;
+    border-radius: var(--radius-full);
+    color: var(--muted);
+}
+
+.pill:hover .remove,
+.remove:focus-visible {
+    width: 14px;
+    margin: 0 -4px 0 0;
+}
+
+.remove:hover {
+    background: var(--selected);
+    color: var(--text);
+}
+
+.remove svg {
+    flex: none;
+    width: 12px;
+    height: 12px;
+}
+
+/* The button that opens the picker: the note button of a file's header, with a tag where the bubble is. */
+.addLabel {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: var(--radius-sm);
+    color: var(--muted);
+}
+
+.addLabel:hover,
+.addLabel[aria-expanded="true"] {
+    background: var(--hover);
+    color: var(--text);
+}
+
+.refusals {
+    display: grid;
+    gap: 4px;
+    margin-top: 8px;
+    color: var(--danger);
+    font-size: 12px;
+}
+
+.refusals button {
+    margin-left: 10px;
+    font-weight: var(--weight-medium);
+}
+
+.refusals button:hover {
+    text-decoration: underline;
+}
+
+.retry {
+    color: var(--text);
+}
+
+.dismiss {
+    color: var(--muted);
+}
+
+/* The picker, a menu of the page's own kind. It is placed under its button when it opens. */
+.picker {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    width: min(340px, calc(100vw - 32px));
+    max-height: min(460px, 70vh);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--overlay);
+    box-shadow: var(--shadow-high);
+    color: var(--text);
+    font-size: 13px;
+}
+
+.filter {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+}
+
+.filter input {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text);
+    font: inherit;
+}
+
+.filter input:focus-visible {
+    outline: none;
+}
+
+.filter input::placeholder {
+    color: var(--faint);
+}
+
+.list {
+    flex: 1;
+    min-height: 0;
+    padding: 4px;
+    overflow-y: auto;
+}
+
+.section + .section {
+    margin-top: 4px;
+}
+
+.sectionTitle {
+    padding: 6px 8px 4px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: var(--weight-medium);
+}
+
+.status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+/* A group's labels as the settings' switch: the one that is on is the raised tile. */
+.choices {
+    margin: 0 4px 4px;
+}
+
+.choices button {
+    display: inline-flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-width: 0;
+    padding: 0 8px;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.choices button[data-marked]:not([aria-selected="true"]) {
+    background: var(--menu-hover);
+    color: var(--text);
+}
+
+.choices button[data-marked][aria-selected="true"] {
+    outline: 1px solid var(--border-strong);
+    outline-offset: -1px;
+}
+
+.choices button[aria-disabled="true"] {
+    opacity: 0.55;
+    cursor: default;
+}
+
+/* A label's row: the mark, the dot and the name with its description, and a workflow's button at the end. */
+.row {
+    display: grid;
+    grid-template-columns: 16px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 1px 8px;
+    padding: 5px 8px;
+    border-radius: var(--radius);
+    cursor: pointer;
+}
+
+/* The row the keyboard is on, which the pointer moves too. Its highlight takes in the line under the name. */
+.row[data-marked] {
+    background: var(--menu-hover);
+}
+
+.row[aria-disabled="true"] {
+    cursor: default;
+}
+
+.row[aria-disabled="true"] .rowName {
+    opacity: 0.55;
+}
+
+.mark {
+    display: grid;
+    place-items: center;
+    color: var(--text);
+}
+
+.mark svg {
+    width: 14px;
+    height: 14px;
+}
+
+.radio {
+    width: 12px;
+    height: 12px;
+    border: 1.5px solid var(--border-strong);
+    border-radius: 50%;
+}
+
+.radio[data-on] {
+    border: 4px solid var(--accent);
+}
+
+.rowName {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.name {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.description {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* What adding a workflow's label runs, under its name. */
+.workflowLine {
+    grid-column: 2 / -1;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    padding: 6px 10px;
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 12px;
+}

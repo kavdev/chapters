@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, type ReactNode } from "react"
 
 import { CHECK_STATES_BY_WEIGHT, type PullRequestCheck } from "../../../shared/pullRequest"
 import { ChevronDownIcon, ExternalLinkIcon } from "../../icons"
@@ -9,12 +9,16 @@ import { describeChecks } from "./pullRequestText"
 
 /**
  * The checks in a few words, as a button that drops the list of them down. Each check in the list is a link to
- * its page on GitHub. The ones that matter most come first: failed, then running, passed and skipped.
+ * its page on GitHub. The ones that matter most come first: failed, then running, passed and skipped. What the
+ * list is given besides, the workflows that labels start, comes after them.
  */
 export function CheckList(props: {
     checks: readonly PullRequestCheck[]
     isOpen: boolean
     onSetOpen: (isOpen: boolean) => void
+    /** Says the list is about to be opened, so what comes after the checks is read while the pointer gets there. */
+    onWant?: () => void
+    children?: ReactNode
 }) {
     const { isOpen, onSetOpen } = props
     const container = useRef<HTMLSpanElement>(null)
@@ -46,6 +50,8 @@ export function CheckList(props: {
                 type="button"
                 className={styles.checkListButton}
                 aria-expanded={isOpen}
+                onPointerEnter={props.onWant}
+                onFocus={props.onWant}
                 onClick={() => onSetOpen(!isOpen)}
             >
                 {describeChecks(props.checks)} <ChevronDownIcon />
@@ -76,6 +82,7 @@ export function CheckList(props: {
                             </li>
                         )
                     })}
+                    {props.children}
                 </ul>
             )}
         </span>

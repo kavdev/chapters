@@ -95,14 +95,6 @@
     font-weight: 600;
 }
 
-.label {
-    padding: 0 7px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-full);
-    font-size: 12px;
-    line-height: 16px;
-}
-
 .readiness {
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
@@ -634,6 +626,38 @@ a.check:hover {
 .check > svg:last-child {
     margin-left: auto;
     color: var(--faint);
+}
+
+/* The workflows that labels start, under the checks, each with a button that runs it. */
+.workflowRunsTitle {
+    margin-top: 4px;
+    padding: 8px 8px 4px;
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: var(--weight-medium);
+}
+
+/* With no checks above it there is nothing to part it from. */
+.workflowRunsTitle:first-child {
+    margin-top: 0;
+    border-top: 0;
+}
+
+.workflowRun {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 4px 8px;
+}
+
+.workflowRunsNote {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    color: var(--muted);
+    font-size: 12px;
 }
 
 .comment {

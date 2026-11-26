@@ -163,6 +163,17 @@ export function NoteIcon() {
     )
 }
 
+/** A tag with a plus at its corner, as the note's bubble has, for putting a label on a pull request. */
+export function AddLabelIcon() {
+    return (
+        <Icon>
+            <path d="M13.75 6.75v-2a2 2 0 0 0-2-2H7.6a2 2 0 0 0-1.4.57L2.3 6.2a1.1 1.1 0 0 0 0 1.6l3.9 2.88a2 2 0 0 0 1.4.57h.9" />
+            <path d="M6.5 7h.01" />
+            <path d="M12.25 9.25v4.5M10 11.5h4.5" />
+        </Icon>
+    )
+}
+
 /** GitHub's mark, for what comes from GitHub and what is done there. */
 export function GitHubIcon() {
     return (

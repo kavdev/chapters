@@ -1,3 +1,5 @@
+import type { ReactNode } from "react"
+
 import {
     isApproved,
     worstCheckState,
@@ -76,6 +78,11 @@ export function Readiness(props: {
     reviewId: string
     isCheckListOpen: boolean
     onSetCheckListOpen: (isOpen: boolean) => void
+    /** The workflows that labels start, each with a button that runs it, for the foot of the list of checks. */
+    workflowRuns: ReactNode
+    /** Whether the repository has such workflows, which opens the list on a pull request with no checks too. */
+    hasWorkflowRuns: boolean
+    onWantWorkflowRuns: () => void
 }) {
     const { overview, progress } = props
     const changedNote = progress.changed > 0 ? `, ${progress.changed} changed since you reviewed` : ""
@@ -89,14 +96,17 @@ export function Readiness(props: {
                 label="Checks"
                 icon={<CheckStateIcon state={worstCheckState(overview.checks) ?? "skipped"} label="Checks" />}
             >
-                {overview.checks.length === 0 ? (
+                {overview.checks.length === 0 && !props.hasWorkflowRuns ? (
                     "No checks"
                 ) : (
                     <CheckList
                         checks={overview.checks}
                         isOpen={props.isCheckListOpen}
                         onSetOpen={props.onSetCheckListOpen}
-                    />
+                        onWant={props.onWantWorkflowRuns}
+                    >
+                        {props.workflowRuns}
+                    </CheckList>
                 )}
             </ReadinessRow>
             <ReadinessRow label="Reviews" icon={<CheckStateIcon state={reviewsState(overview)} label="Reviews" />}>

@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query"
-import { useState } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 
 import { actionsForRepository } from "../../../shared/action"
 import { approvalBlockers, type ConversationEntry, type PullRequestOverview } from "../../../shared/pullRequest"
@@ -21,12 +21,18 @@ import { StateIcon } from "../StateIcon"
 import { ApproveDialog } from "./ApproveDialog"
 import { Actions } from "./Actions"
 import { Conversation } from "./Conversation"
+import { LabelList, LabelRefusals } from "./Labels"
 import { actionsOf, approvalStateOf } from "./pullRequestActions"
 import styles from "./PullRequestPage.module.css"
 import { StandingChip } from "./PullRequestStatus"
 import { Readiness } from "./Readiness"
 import { ReadinessRow } from "./ReadinessRow"
 import { NextInStack } from "./StackRows"
+import { useLabelEdits, type LabelEdits } from "./useLabelEdits"
+import { WorkflowRuns } from "./WorkflowRuns"
+
+/** How old the repository's labels can be when the picker opens before they are read from GitHub again. */
+const LABELS_FRESH_ON_OPEN_MILLISECONDS = 60_000
 
 type PullRequestPageProps = {
     reviewId: string
@@ -80,13 +86,44 @@ type PullRequestPageProps = {
  * The pull request overview, shown in place of a commit: the title with what can be done beside it, where the
  * pull request stands, then its description and the conversation under it.
  *
- * `O` or Escape returns to the commit that was open, and `A` asks to approve.
+ * `O` or Escape returns to the commit that was open, `A` asks to approve, and `Shift+L` opens the labels.
  */
 export function PullRequestPage(props: PullRequestPageProps) {
     const { reviewId, overview, progress, settings } = props
     const [isApproveOpen, setIsApproveOpen] = useState(false)
     const [isCheckListOpen, setIsCheckListOpen] = useState(false)
     const [isActionMenuOpen, setIsActionMenuOpen] = useState(false)
+    const [isLabelPickerOpen, setIsLabelPickerOpen] = useState(false)
+    // The repository's labels, for the picker and for the workflows they start at the foot of the list of checks.
+    // They are read once one of those is wanted, when its button is pointed at or opened, and not with every
+    // overview: most readings of a pull request open neither. A pull request with no checks reads them at once,
+    // to know whether its list has anything to open. The server keeps them for ten minutes, and nothing asks for
+    // them on a timer.
+    const [areLabelsWanted, setAreLabelsWanted] = useState(false)
+    const wantLabels = () => setAreLabelsWanted(true)
+    const labelsQuery = useQuery(
+        trpc.pullRequest.labels.queryOptions(
+            { reviewId },
+            {
+                enabled: areLabelsWanted || isLabelPickerOpen || isCheckListOpen || overview?.checks.length === 0,
+                staleTime: 10 * 60_000,
+            },
+        ),
+    )
+    const labelEdits = useLabelEdits(reviewId, overview?.labels, labelsQuery.data)
+    // Opening the picker asks for the labels again, so one made or renamed on GitHub is in it. The server reads
+    // them anew when its reading is more than a minute old, and the picker shows what it had until they come.
+    useEffect(() => {
+        if (!isLabelPickerOpen) {
+            return
+        }
+
+        client.pullRequest.labels
+            .query({ reviewId, maxAge: LABELS_FRESH_ON_OPEN_MILLISECONDS })
+            .then((labels) => queryClient.setQueryData(trpc.pullRequest.labels.queryKey({ reviewId }), labels))
+            // The labels it had stay. The next opening asks again.
+            .catch(() => undefined)
+    }, [isLabelPickerOpen, reviewId])
 
     /**
      * Approves the pull request, then moves the tickets picked in the dialog to "Ready to Merge". A ticket that
@@ -154,6 +191,7 @@ export function PullRequestPage(props: PullRequestPageProps) {
             }
         },
         a: () => overview?.canApprove && approval?.reason === null && setIsApproveOpen(true),
+        L: () => overview && setIsLabelPickerOpen(true),
         "[": () => props.onChangeSettings({ showRail: !settings.showRail }),
         ...chapterKeys,
     })
@@ -211,7 +249,20 @@ export function PullRequestPage(props: PullRequestPageProps) {
                 {overview && (
                     <article className={styles.overview}>
                         <header className={styles.heading}>
-                            <Heading overview={overview} />
+                            <Heading
+                                overview={overview}
+                                labels={
+                                    <LabelList
+                                        edits={labelEdits}
+                                        repositoryLabels={labelsQuery.data}
+                                        labelsError={labelsQuery.error?.message ?? null}
+                                        isPickerOpen={isLabelPickerOpen}
+                                        onSetPickerOpen={setIsLabelPickerOpen}
+                                        onWantPicker={wantLabels}
+                                    />
+                                }
+                                labelEdits={labelEdits}
+                            />
                             {overview.state === "open" && actions && props.isStackKnown && (
                                 <Actions
                                     actions={actions}
@@ -247,6 +298,16 @@ export function PullRequestPage(props: PullRequestPageProps) {
                                 reviewId={reviewId}
                                 isCheckListOpen={isCheckListOpen}
                                 onSetCheckListOpen={setIsCheckListOpen}
+                                workflowRuns={
+                                    <WorkflowRuns
+                                        checks={overview.checks}
+                                        labels={labelsQuery.data}
+                                        error={labelsQuery.error?.message ?? null}
+                                        edits={labelEdits}
+                                    />
+                                }
+                                hasWorkflowRuns={labelsQuery.data?.some((label) => label.workflows !== null) ?? false}
+                                onWantWorkflowRuns={wantLabels}
                             />
                         </section>
 
@@ -344,7 +405,8 @@ const MERGE_VERBS: Record<PullRequestOverview["state"], string> = {
     closed: "wanted to merge",
 }
 
-function Heading(props: { overview: PullRequestOverview }) {
+/** The title, then a line with where the pull request stands, who wants to merge what, and its labels. */
+function Heading(props: { overview: PullRequestOverview; labels: ReactNode; labelEdits: LabelEdits }) {
     const { overview } = props
 
     return (
@@ -352,18 +414,15 @@ function Heading(props: { overview: PullRequestOverview }) {
             <h2 className={styles.title}>
                 {overview.title} <span className={styles.number}>#{overview.number}</span>
             </h2>
-            <p className={styles.meta}>
+            <div className={styles.meta}>
                 <StandingChip overview={overview} />
                 <span>
                     <strong>{overview.author}</strong> {MERGE_VERBS[overview.state]} <code>{overview.headBranch}</code>{" "}
                     into <code>{overview.baseBranch}</code>
                 </span>
-                {overview.labels.map((label) => (
-                    <span key={label.name} className={styles.label}>
-                        {label.name}
-                    </span>
-                ))}
-            </p>
+                {props.labels}
+            </div>
+            <LabelRefusals edits={props.labelEdits} />
         </div>
     )
 }

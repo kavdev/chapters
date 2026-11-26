@@ -94,6 +94,37 @@ recording plays large over the page too: by a click on its thumbnail (Ctrl+click
   file reviewed and no approval starts with your start action, one that is behind its base or in conflict is
   caught up, one that is not approved is approved, and an approved one is landed.
 
+The labels are on the line under the title, each with a dot in its color on GitHub. The tag button after them,
+or `Shift+L`, opens the repository's labels, and a press puts one on or takes it off on GitHub at once, as you.
+
+- **A group.** Labels whose names share a prefix, such as `review: safe` and `review: not safe`, are one switch,
+  since one of them is on at a time: picking one takes the others off.
+- **Labels that start a workflow.** A label the repository's workflows run on when it is added is listed apart,
+  with what it runs. Chapters finds these in the workflow files at the base, by GitHub's own tests for a label:
+  `github.event.label.name == '…'` in a workflow on `labeled`, and
+  `contains(github.event.pull_request.labels.*.name, '…')` for one that is read while it is on. A label whose
+  workflow takes it off again as it starts, as `agentic review` does, is not in the picker: putting it on is
+  running the workflow, which is done from the checks.
+- **Running a workflow.** The list of checks ends with the workflows that labels start, one row each, with how its
+  checks on the last commit went and a Run button, or Run again once it has run. Run puts the label on. For a label
+  that stays on and is on already, Run again takes it off and puts it back, since its workflow only answers a
+  label being added. A workflow's checks are told by the workflow GitHub files them under, or by its name. A label
+  a workflow tests for that the repository doesn't have is left out, so renaming a label is a way to switch its
+  workflow off.
+- **Nothing is waited for.** A label being put on, taken off or changed is drawn faded with a spinner until GitHub
+  has taken it. Its tooltip says what it waits on. If GitHub refuses, the label keeps a red edge and the reason is
+  said under the labels, with Retry and Dismiss.
+- **Typing** in the picker narrows the labels to one list. `↑` and `↓` move over it, `Enter` puts the marked label
+  on or takes it off, and `Esc` closes it.
+- **What it asks of GitHub.** The repository's labels are read once the picker or the list of checks is about to
+  open, or at once for a pull request with no checks, and kept for ten minutes. Opening the picker reads them again
+  when they are more than a minute old. A change is one request for each label it puts on or takes off, made one at a time, and GitHub's answer
+  says what labels the pull request has then; a change that ends with one put on asks for them in one more small
+  request. The pull request is not read again for a change of labels, and nothing about labels is asked on a timer.
+  The workflow files are read from git, once for each version of the folder.
+- Only the repository's own labels are put on. A label made or renamed on GitHub is in the picker the next time
+  it is opened, a minute later at most.
+
 A pull request that is part of a GitHub stack shows the stack as a row of the overview, the pull request that
 lands last on top. Each line says where that pull request stands and how far your review of it is, and opens it
 in Chapters in the same tab (Ctrl+click for a new one). `Shift+↑` and `Shift+↓` go to the one above and the one
@@ -220,6 +251,7 @@ show in the diff under the lines they are on, in violet with GitHub's mark, apar
 | `Ctrl+Enter`          | In Notes: copy the ticked. In Write guides: start    |
 | `G`                   | Write guides                                         |
 | `O`                   | Pull request overview, and back (`A` in it: approve) |
+| `Shift+L`             | In the overview: the pull request's labels           |
 | `Shift+↑` / `Shift+↓` | The pull request above / below in the stack          |
 | `?`                   | The display settings, with this list of keys         |
 
