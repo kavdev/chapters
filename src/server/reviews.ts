@@ -306,6 +306,20 @@ export function createReviewService(database: Database, events: EventBus) {
         },
 
         /**
+         * Puts the labels GitHub answered a change of them with into the reading kept of the pull request, so a
+         * tab that asks while the reading is fresh gets them. A change of labels is all that changed, and reading
+         * the whole pull request again for it would cost GitHub two large queries.
+         */
+        keepPullRequestLabels(reviewId: string, labels: PullRequestOverview["labels"]): void {
+            const cached = pullRequestReadings.get(reviewId)
+            if (cached) {
+                const overview = cached.overview.then((kept) => ({ ...kept, labels }))
+                overview.catch(() => undefined)
+                pullRequestReadings.set(reviewId, { readAt: cached.readAt, overview })
+            }
+        },
+
+        /**
          * The review's pull request as GitHub had it the last time it was read, or null when it never was. It is
          * what the page shows in the seconds a fresh reading takes.
          */
@@ -450,6 +464,11 @@ export function createReviewService(database: Database, events: EventBus) {
 
         async repositoryKey(reviewId: string): Promise<string> {
             return (await requireReview(reviewId)).repositoryKey
+        },
+
+        /** The commit the review's base is at now: for an open pull request, its base branch as last fetched. */
+        async baseSha(reviewId: string): Promise<string | null> {
+            return (await readRefStateShared(await requireReview(reviewId))).baseSha
         },
 
         /**

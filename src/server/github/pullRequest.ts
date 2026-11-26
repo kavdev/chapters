@@ -51,7 +51,7 @@ type RawPullRequest = {
     reviewRequests: { login?: string; name?: string; slug?: string }[]
     comments: RawComment[]
     reviews: RawReview[]
-    labels: { name: string }[]
+    labels: { name: string; color: string; description: string | null }[]
 }
 
 const PULL_REQUEST_FIELDS = [
@@ -382,7 +382,11 @@ export async function readPullRequest(url: string): Promise<PullRequestReading> 
         requestedReviewers: raw.reviewRequests.map((request) => request.login ?? request.name ?? request.slug ?? ""),
         checks,
         conversation: conversationOf(raw.comments, raw.reviews, botLogins),
-        labels: raw.labels.map((label) => label.name),
+        labels: raw.labels.map((label) => ({
+            name: label.name,
+            color: label.color,
+            description: label.description ?? "",
+        })),
     }
 
     return {

@@ -10,6 +10,7 @@ import { keepEditorCheckoutsTidy } from "./editor"
 import { EventBus } from "./events"
 import { createGuideService } from "./guides"
 import { createAppServer, readWebBuild } from "./http"
+import { createLabelService } from "./labels"
 import { announceLimitsOn } from "./limits"
 import { createLookupService } from "./lookups"
 import { createMarkService } from "./marks"
@@ -84,6 +85,7 @@ async function main(): Promise<void> {
         asks,
         lookups,
         threads: createThreadService(reviews),
+        labels: createLabelService(reviews),
         marks,
         guides,
         settings: createSettingsService(database, events),

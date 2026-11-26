@@ -36,6 +36,9 @@ const conversationEntrySchema = z.object({
 })
 export type ConversationEntry = z.infer<typeof conversationEntrySchema>
 
+/** A label on the pull request. Its color is six hex digits, without the `#`. */
+const pullRequestLabelSchema = z.object({ name: z.string(), color: z.string(), description: z.string() })
+
 /** A pull request as GitHub has it right now: what the overview shows beside the commits git already gives. */
 export const pullRequestOverviewSchema = z.object({
     number: z.number(),
@@ -81,6 +84,6 @@ export const pullRequestOverviewSchema = z.object({
      * changes or say something. Comments on lines of the diff are not part of it.
      */
     conversation: z.array(conversationEntrySchema),
-    labels: z.array(z.string()),
+    labels: z.array(pullRequestLabelSchema),
 })
 export type PullRequestOverview = z.infer<typeof pullRequestOverviewSchema>

@@ -359,8 +359,8 @@ function Heading(props: { overview: PullRequestOverview }) {
                     into <code>{overview.baseBranch}</code>
                 </span>
                 {overview.labels.map((label) => (
-                    <span key={label} className={styles.label}>
-                        {label}
+                    <span key={label.name} className={styles.label}>
+                        {label.name}
                     </span>
                 ))}
             </p>

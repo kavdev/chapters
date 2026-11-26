@@ -19,6 +19,7 @@ import type { ActionService } from "./actions"
 import type { AskService } from "./asks"
 import type { EventBus } from "./events"
 import type { GuideService } from "./guides"
+import type { LabelService } from "./labels"
 import { currentLimits } from "./limits"
 import type { LookupService } from "./lookups"
 import type { MarkService } from "./marks"
@@ -44,6 +45,7 @@ export type Services = {
     stacks: StackService
     lookups: LookupService
     threads: ThreadService
+    labels: LabelService
     actions: ActionService
     /** Identifies the built page bundle, so a page can tell that it is older than the one on disk. */
     buildId: () => Promise<string>
@@ -55,6 +57,8 @@ const reviewInput = z.object({ reviewId: z.string() })
 const noteInput = z.object({ noteId: z.string() })
 /** A commit named by its SHA. Nothing else is accepted, so a page can't pass git an option in its place. */
 const commitInput = reviewInput.extend({ sha: z.string().regex(/^[0-9a-f]{7,64}$/) })
+/** A label by its name. GitHub allows names of up to 50 characters. */
+const labelName = z.string().min(1).max(100)
 
 export function createAppRouter(services: Services) {
     const {
@@ -70,6 +74,7 @@ export function createAppRouter(services: Services) {
         stacks,
         lookups,
         threads,
+        labels,
         actions,
     } = services
 
@@ -212,6 +217,24 @@ export function createAppRouter(services: Services) {
             dependencies: protectedProcedure
                 .input(reviewInput)
                 .query(({ input }) => stacks.dependencies(input.reviewId)),
+
+            /**
+             * The labels of the pull request's repository, each with what its workflows do when it is added. With
+             * `maxAge`, in milliseconds, they are read again from GitHub when the server's reading is older.
+             */
+            labels: protectedProcedure
+                .input(reviewInput.extend({ maxAge: z.number().int().positive().optional() }))
+                .query(({ input }) => labels.forReview(input.reviewId, input.maxAge)),
+
+            /** Puts labels on the pull request and takes others off, as the signed-in user. */
+            editLabels: protectedProcedure
+                .input(reviewInput.extend({ add: z.array(labelName).max(20), remove: z.array(labelName).max(20) }))
+                .mutation(({ input }) => labels.edit(input.reviewId, { add: input.add, remove: input.remove })),
+
+            /** Takes a label off and puts it back on, which runs again a workflow that runs on it being added. */
+            addLabelAgain: protectedProcedure
+                .input(reviewInput.extend({ name: labelName }))
+                .mutation(({ input }) => labels.addAgain(input.reviewId, input.name)),
         }),
 
         threads: router({
