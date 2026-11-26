@@ -205,6 +205,8 @@ const settingsFields = {
     groupByGuide: z.boolean(),
     /** Whether the rail puts neighbouring chapters that name the same Linear ticket under one heading. */
     groupByTicket: z.boolean(),
+    /** Whether neighbouring chapters with every file reviewed are folded into one row in the rail. */
+    foldReviewed: z.boolean(),
     /** How wide the rail was dragged, in pixels. Null leaves it at its usual share of the window. */
     railWidth: z.number().int().min(MIN_RAIL_WIDTH).max(MAX_RAIL_WIDTH).nullable(),
     /** The Claude model that writes guides, and how hard it thinks. */

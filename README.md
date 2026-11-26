@@ -59,9 +59,11 @@ In the rail, opening a chapter shows its files, and they stay shown until hidden
 to make it wider (double-click sets it back), and "Group chapters by ticket" in the display settings puts
 neighbouring chapters about the same Linear ticket under one heading. A chapter with every file reviewed, and no
 note of yours waiting to be sent or GitHub thread open in it, is dimmed and leaves out its ticket ids, so what is
-left to read stands out. The chapter list is one stop for `Tab`:
-once the keyboard is in it, `↓` and `↑` move over its rows and files, `→` shows a chapter's files and `←` hides
-them.
+left to read stands out. "Fold reviewed chapters" goes further: two or more such chapters next to each other fold
+into one row, "1–8 reviewed", that shows them again when clicked. The open chapter stays out of a fold, and joins
+it once another is opened. Grouped by ticket, a fold takes in whole tickets, headings and all, and ends at the
+heading of a ticket with a chapter left to read. The chapter list is one stop for `Tab`: once the keyboard is in it,
+`↓` and `↑` move over its rows and files, `→` shows a chapter's files, or a fold's chapters, and `←` hides them.
 
 ### A pull request
 

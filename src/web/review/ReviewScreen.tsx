@@ -619,6 +619,7 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
                         guideStates={guideStates}
                         groupByGuide={settings.groupByGuide}
                         groupByTicket={settings.groupByTicket}
+                        foldsReviewed={settings.foldReviewed}
                         expansion={railExpansion}
                         tickets={tickets}
                         notes={notes}

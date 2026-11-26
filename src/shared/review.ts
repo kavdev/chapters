@@ -57,6 +57,7 @@ export const DEFAULT_SETTINGS: Settings = {
     showRail: true,
     groupByGuide: true,
     groupByTicket: false,
+    foldReviewed: false,
     railWidth: null,
     guideModel: "opus-5.5",
     guideEffort: "high",

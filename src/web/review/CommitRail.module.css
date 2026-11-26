@@ -237,6 +237,66 @@
     border-top: 1px solid var(--border);
 }
 
+/*
+ * Settled chapters next to each other, folded into one row with a check where a chapter has its arrow. It has no
+ * arrow, since the arrow beside a chapter shows its files. Its words start where a chapter's number does.
+ */
+.fold {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+    padding: 6px 8px 6px 0;
+    border-radius: var(--radius);
+    color: var(--faint);
+    font-size: 12px;
+    line-height: 18px;
+}
+
+.fold:hover {
+    background: var(--hover);
+}
+
+.fold:hover,
+.fold:focus-visible {
+    color: var(--text);
+}
+
+.foldMark {
+    display: inline-flex;
+    flex: none;
+    justify-content: center;
+    width: 22px;
+}
+
+.foldText {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+}
+
+.foldSize,
+.foldAction {
+    flex: none;
+    margin-left: 8px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+}
+
+/* How much a fold holds, and in its place under the pointer or once it is open, what a click does. */
+.foldAction,
+.fold:hover .foldSize,
+.fold:focus-visible .foldSize,
+.unfolded .foldSize {
+    display: none;
+}
+
+.fold:hover .foldAction,
+.fold:focus-visible .foldAction,
+.unfolded .foldAction {
+    display: inline;
+}
+
 .changedNote {
     display: block;
     margin-top: 2px;

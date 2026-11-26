@@ -1,4 +1,13 @@
-import { Fragment, useEffect, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent } from "react"
+import {
+    Fragment,
+    useEffect,
+    useRef,
+    useState,
+    type CSSProperties,
+    type FocusEvent,
+    type KeyboardEvent,
+    type ReactNode,
+} from "react"
 
 import { isWaitingToBeSent, type Note } from "../../shared/note"
 import type { PullRequestOverview } from "../../shared/pullRequest"
@@ -20,6 +29,7 @@ import { Keys } from "../Keys"
 import { PathText } from "../PathText"
 
 import styles from "./CommitRail.module.css"
+import { chaptersOf, foldRail, type RailChapter, type RailGroup, type RailPiece } from "./folds"
 import { groupFiles } from "./guides/fileGroups"
 import { splitPath } from "./fileRules"
 import type { PinnedCommit } from "./pinnedCommit"
@@ -39,6 +49,8 @@ type CommitRailProps = {
     groupByGuide: boolean
     /** Whether neighbouring chapters about the same Linear ticket are put under one heading. */
     groupByTicket: boolean
+    /** Whether neighbouring settled chapters are folded into one row. */
+    foldsReviewed: boolean
     /** Rows whose file list was opened or closed by hand. A row not listed shows its files while it is open. */
     expansion: Record<string, boolean>
     /** The Linear tickets the review's commits name, with where each stands. */
@@ -74,6 +86,8 @@ export function CommitRail(props: CommitRailProps) {
     const { review } = snapshot
     const isCommitOpen = (commit: CommitSummary): boolean => isPinnedCurrent && pinned.commit.sha === commit.sha
     const isCommitExpanded = (commit: CommitSummary): boolean => expansion[commit.changeKey] ?? isCommitOpen(commit)
+    /** The change keys of folded chapters shown again by a click. A fold that holds any of them is open. */
+    const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(() => new Set())
 
     // The open chapter is kept in sight. In a long review it is otherwise far out of the list after a key, a
     // reload or "Back to commit". Only a change of chapter does this, so scrolling the list by hand is left alone.
@@ -98,8 +112,6 @@ export function CommitRail(props: CommitRailProps) {
      */
     const [focusedSha, setFocusedSha] = useState<string | null>(null)
     const hasKeyboardInList = useRef(false)
-    const tabStopSha =
-        snapshot.commits.find((commit) => commit.sha === focusedSha)?.sha ?? openSha ?? snapshot.commits[0]?.sha
 
     function followFocus(event: FocusEvent<HTMLOListElement>): void {
         hasKeyboardInList.current = event.target.matches(":focus-visible")
@@ -108,7 +120,9 @@ export function CommitRail(props: CommitRailProps) {
 
     function moveInList(event: KeyboardEvent<HTMLOListElement>): void {
         const focused = document.activeElement as HTMLElement | null
-        const stops = [...event.currentTarget.querySelectorAll<HTMLElement>(`.${styles.rowMain}, .${styles.file}`)]
+        const stops = [
+            ...event.currentTarget.querySelectorAll<HTMLElement>(`.${styles.rowMain}, .${styles.file}, [data-fold]`),
+        ]
         const position = focused ? stops.indexOf(focused) : -1
         const hasModifier = event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
         if (!hasKeyboardInList.current || !focused || position < 0 || hasModifier) {
@@ -118,6 +132,8 @@ export function CommitRail(props: CommitRailProps) {
         const chapter = focused.closest<HTMLElement>("li[data-sha]")
         const commit = snapshot.commits.find((candidate) => candidate.sha === chapter?.dataset.sha)
         const isRow = focused.classList.contains(styles.rowMain ?? "")
+        // On a fold, right shows its chapters and left folds them again.
+        const fold = focused.dataset.fold === undefined ? undefined : pieces[Number(focused.dataset.fold)]
         const moves: Record<string, number> = {
             ArrowDown: position + 1,
             ArrowUp: position - 1,
@@ -127,6 +143,8 @@ export function CommitRail(props: CommitRailProps) {
         const destination = moves[event.key]
         if (destination !== undefined) {
             stops[destination]?.focus()
+        } else if ((event.key === "ArrowRight" || event.key === "ArrowLeft") && fold) {
+            setPieceUnfolded(fold, event.key === "ArrowRight")
         } else if (event.key === "ArrowRight" && isRow && commit) {
             props.onSetExpanded([commit.changeKey], true)
         } else if (event.key === "ArrowLeft" && isRow && commit) {
@@ -158,11 +176,10 @@ export function CommitRail(props: CommitRailProps) {
             return {}
         }
 
-        const isSame = (other: Ticket | undefined): boolean => other?.identifier === ticket.identifier
-        const joins = [
-            isSame(ticketOfChapter[number - 2]) ? styles.joinsAbove : "",
-            isSame(ticketOfChapter[number]) ? styles.joinsBelow : "",
-        ]
+        // A neighbour folded away is not there for the line to run on to.
+        const isSame = (neighbour: number): boolean =>
+            shownNumbers.has(neighbour) && ticketOfChapter[neighbour - 1]?.identifier === ticket.identifier
+        const joins = [isSame(number - 1) ? styles.joinsAbove : "", isSame(number + 1) ? styles.joinsBelow : ""]
 
         return {
             className: [styles.ofTicket, ...joins].join(" "),
@@ -170,11 +187,149 @@ export function CommitRail(props: CommitRailProps) {
         }
     }
 
+    /** What the rail says of a chapter beside its subject. */
+    function factsOf(commit: CommitSummary): ChapterFacts {
+        return {
+            progress: commitProgress(markIndex, commit),
+            unsentNotes: props.notes.filter(
+                (note) => note.commit.changeKey === commit.changeKey && isWaitingToBeSent(note),
+            ).length,
+            openThreads: props.threads.filter(
+                (thread) => !thread.isResolved && thread.place?.changeKey === commit.changeKey,
+            ).length,
+        }
+    }
+
     // Ungrouped, the chapters are one run with no heading.
     const runs = props.groupByTicket
         ? runsByTicket(snapshot.commits, props.tickets)
         : [{ ticket: null, chapters: snapshot.commits.map((commit, position) => ({ commit, number: position + 1 })) }]
+    const groups: RailGroup[] = runs.map((run) => ({
+        ticket: run.ticket,
+        chapters: run.chapters.map(({ commit, number }) => ({
+            commit,
+            number,
+            // The open chapter stays out of a fold, and joins one once another chapter is opened.
+            isFoldable: !isCommitOpen(commit) && isChapterSettled(factsOf(commit)),
+        })),
+    }))
+    const pieces = foldRail(groups, { hasHeadings: props.groupByTicket, isFolding: props.foldsReviewed })
+    const isUnfolded = (piece: RailPiece): boolean =>
+        chaptersOf(piece).some((chapter) => unfolded.has(chapter.commit.changeKey))
+    const shownChapters = pieces.flatMap((piece) =>
+        piece.kind === "chapter" || isUnfolded(piece) ? chaptersOf(piece) : [],
+    )
+    const shownNumbers = new Set(shownChapters.map((chapter) => chapter.number))
+    const shownShas = shownChapters.map((chapter) => chapter.commit.sha)
+    const tabStopSha = [focusedSha, openSha].find((sha) => sha !== null && shownShas.includes(sha)) ?? shownShas[0]
+    // With every chapter folded away, Tab lands on the first fold instead.
+    const foldTabStop = tabStopSha === undefined ? pieces.findIndex((piece) => piece.kind === "fold") : -1
     const hasEveryGuide = snapshot.commits.every((commit) => props.guideStates[commit.changeKey]?.status === "ready")
+
+    function setPieceUnfolded(piece: RailPiece, isShown: boolean): void {
+        const keys = chaptersOf(piece).map((chapter) => chapter.commit.changeKey)
+        setUnfolded((current) => {
+            const next = new Set(current)
+            for (const key of keys) {
+                if (isShown) {
+                    next.add(key)
+                } else {
+                    next.delete(key)
+                }
+            }
+
+            return next
+        })
+    }
+
+    function renderHeading(group: RailGroup): ReactNode {
+        // A run about no ticket has no heading, only a line that sets it off from the last one.
+        return (
+            <li
+                key={`heading-${group.chapters[0]?.commit.sha}`}
+                className={group.ticket ? styles.ticketHeading : styles.ticketBreak}
+            >
+                {group.ticket && (
+                    <>
+                        <TicketDot ticket={group.ticket} />
+                        <span className={styles.ticketId}>{group.ticket.identifier}</span>
+                        <span className={styles.ticketTitle} title={group.ticket.title}>
+                            {group.ticket.title}
+                        </span>
+                    </>
+                )}
+            </li>
+        )
+    }
+
+    function renderChapter(chapter: RailChapter, group: RailGroup): ReactNode {
+        const { commit, number } = chapter
+        const facts = factsOf(commit)
+
+        return (
+            <li key={commit.sha} data-sha={commit.sha} {...stripeOf(number)}>
+                <CommitRow
+                    number={number}
+                    isTabStop={commit.sha === tabStopSha}
+                    subject={commit.subject}
+                    tickets={ticketsOfCommit(commit, props.tickets)}
+                    saidAbove={props.groupByTicket ? group.ticket : null}
+                    openThreads={facts.openThreads}
+                    unsentNotes={facts.unsentNotes}
+                    progress={facts.progress}
+                    guideStatus={props.guideStates[commit.changeKey]?.status}
+                    isOpen={isCommitOpen(commit) && !props.isOverviewOpen}
+                    isExpanded={isCommitExpanded(commit)}
+                    onOpen={() => props.onPinCommit(commit.sha)}
+                    onToggleExpanded={() => props.onSetExpanded([commit.changeKey], !isCommitExpanded(commit))}
+                />
+                {isCommitExpanded(commit) && (
+                    <FileList
+                        files={commit.files}
+                        guideState={props.guideStates[commit.changeKey]}
+                        groupByGuide={props.groupByGuide}
+                        stateOf={(file) => fileReviewState(markIndex, file, commit.subject)}
+                        onShow={(path) => props.onShowFile(commit.sha, path)}
+                    />
+                )}
+            </li>
+        )
+    }
+
+    function renderPiece(piece: RailPiece, index: number): ReactNode {
+        if (piece.kind === "heading") {
+            return renderHeading(piece.group)
+        }
+        if (piece.kind === "chapter") {
+            return renderChapter(piece.chapter, piece.group)
+        }
+
+        const isShown = isUnfolded(piece)
+        const chapters = chaptersOf(piece)
+
+        return (
+            <Fragment key={`fold-${chapters[0]?.commit.sha}`}>
+                <li>
+                    <FoldRow
+                        chapters={chapters}
+                        tickets={
+                            piece.entries.filter((entry) => entry.kind === "heading" && entry.group.ticket).length
+                        }
+                        index={index}
+                        isUnfolded={isShown}
+                        isTabStop={index === foldTabStop}
+                        onToggle={() => setPieceUnfolded(piece, !isShown)}
+                    />
+                </li>
+                {isShown &&
+                    piece.entries.map((entry) =>
+                        entry.kind === "heading"
+                            ? renderHeading(entry.group)
+                            : renderChapter(entry.chapter, entry.group),
+                    )}
+            </Fragment>
+        )
+    }
 
     return (
         <nav className={styles.rail} aria-label="Chapters">
@@ -247,66 +402,74 @@ export function CommitRail(props: CommitRailProps) {
                 onKeyDown={moveInList}
                 style={{ "--number-width": `${String(snapshot.commits.length).length}ch` } as CSSProperties}
             >
-                {runs.map((run) => (
-                    <Fragment key={run.chapters[0]?.commit.sha}>
-                        {props.groupByTicket && (
-                            // A run about no ticket has no heading, only a line that sets it off from the last one.
-                            <li className={run.ticket ? styles.ticketHeading : styles.ticketBreak}>
-                                {run.ticket && (
-                                    <>
-                                        <TicketDot ticket={run.ticket} />
-                                        <span className={styles.ticketId}>{run.ticket.identifier}</span>
-                                        <span className={styles.ticketTitle} title={run.ticket.title}>
-                                            {run.ticket.title}
-                                        </span>
-                                    </>
-                                )}
-                            </li>
-                        )}
-                        {run.chapters.map(({ commit, number }) => (
-                            <li key={commit.sha} data-sha={commit.sha} {...stripeOf(number)}>
-                                <CommitRow
-                                    number={number}
-                                    isTabStop={commit.sha === tabStopSha}
-                                    subject={commit.subject}
-                                    tickets={ticketsOfCommit(commit, props.tickets)}
-                                    saidAbove={props.groupByTicket ? run.ticket : null}
-                                    openThreads={
-                                        props.threads.filter(
-                                            (thread) =>
-                                                !thread.isResolved && thread.place?.changeKey === commit.changeKey,
-                                        ).length
-                                    }
-                                    unsentNotes={
-                                        props.notes.filter(
-                                            (note) =>
-                                                note.commit.changeKey === commit.changeKey && isWaitingToBeSent(note),
-                                        ).length
-                                    }
-                                    progress={commitProgress(markIndex, commit)}
-                                    guideStatus={props.guideStates[commit.changeKey]?.status}
-                                    isOpen={isCommitOpen(commit) && !props.isOverviewOpen}
-                                    isExpanded={isCommitExpanded(commit)}
-                                    onOpen={() => props.onPinCommit(commit.sha)}
-                                    onToggleExpanded={() =>
-                                        props.onSetExpanded([commit.changeKey], !isCommitExpanded(commit))
-                                    }
-                                />
-                                {isCommitExpanded(commit) && (
-                                    <FileList
-                                        files={commit.files}
-                                        guideState={props.guideStates[commit.changeKey]}
-                                        groupByGuide={props.groupByGuide}
-                                        stateOf={(file) => fileReviewState(markIndex, file, commit.subject)}
-                                        onShow={(path) => props.onShowFile(commit.sha, path)}
-                                    />
-                                )}
-                            </li>
-                        ))}
-                    </Fragment>
-                ))}
+                {pieces.map(renderPiece)}
             </ol>
         </nav>
+    )
+}
+
+/** What the rail says of a chapter beside its subject. */
+type ChapterFacts = { progress: Progress; unsentNotes: number; openThreads: number }
+
+/**
+ * Whether a chapter is done with: every file reviewed, and nothing of the reader's waiting in it, no note not
+ * sent yet and no thread on GitHub open.
+ */
+function isChapterSettled(facts: ChapterFacts): boolean {
+    const { progress } = facts
+
+    return (
+        progress.total > 0 &&
+        progress.reviewed === progress.total &&
+        facts.unsentNotes === 0 &&
+        facts.openThreads === 0
+    )
+}
+
+/** Progress that draws the filled check, for a fold of reviewed chapters. */
+const ALL_REVIEWED: Progress = { reviewed: 1, changed: 0, total: 1 }
+
+/**
+ * Settled chapters next to each other, folded into one row that shows them again. It has a check where a chapter
+ * has its arrow, and no arrow: the arrow beside a chapter shows its files, and one here would read as the same.
+ */
+function FoldRow(props: {
+    chapters: RailChapter[]
+    /** How many tickets' headings the fold took in, when it runs on over whole tickets. */
+    tickets: number
+    /** The fold's place among the rail's pieces, by which the keys of the list find it. */
+    index: number
+    isUnfolded: boolean
+    /** True when every chapter is folded away, and Tab lands on the first fold instead. */
+    isTabStop: boolean
+    onToggle: () => void
+}) {
+    const first = props.chapters[0]?.number ?? 0
+    const last = props.chapters.at(-1)?.number ?? first
+    const range = first === last ? String(first) : `${first}–${last}`
+    const files = props.chapters.reduce((sum, chapter) => sum + chapter.commit.files.length, 0)
+    const size =
+        props.tickets > 0
+            ? `${props.tickets} ${props.tickets === 1 ? "ticket" : "tickets"}`
+            : `${files} ${files === 1 ? "file" : "files"}`
+
+    return (
+        <button
+            type="button"
+            className={`${styles.fold} ${props.isUnfolded ? styles.unfolded : ""}`}
+            data-fold={props.index}
+            tabIndex={props.isTabStop ? 0 : -1}
+            aria-expanded={props.isUnfolded}
+            aria-label={`${props.isUnfolded ? "Fold" : "Show"} chapters ${range}, reviewed`}
+            onClick={props.onToggle}
+        >
+            <span className={styles.foldMark}>
+                <StateIcon progress={ALL_REVIEWED} />
+            </span>
+            <span className={styles.foldText}>{range} reviewed</span>
+            <span className={styles.foldSize}>{size}</span>
+            <span className={styles.foldAction}>{props.isUnfolded ? "Fold" : "Show"}</span>
+        </button>
     )
 }
 
@@ -333,14 +496,9 @@ function CommitRow(props: {
     onToggleExpanded: () => void
 }) {
     const { progress } = props
-    // A chapter with every file reviewed and nothing of the reader's waiting in it steps back, so that in a long
-    // review the chapters still to read stand out. The open one is left as it is.
-    const isSettled =
-        !props.isOpen &&
-        progress.total > 0 &&
-        progress.reviewed === progress.total &&
-        props.unsentNotes === 0 &&
-        props.openThreads === 0
+    // A settled chapter steps back, so that in a long review the chapters still to read stand out. The open one is
+    // left as it is.
+    const isSettled = !props.isOpen && isChapterSettled(props)
 
     return (
         <div className={`${styles.row} ${props.isOpen ? styles.open : ""} ${isSettled ? styles.settled : ""}`}>

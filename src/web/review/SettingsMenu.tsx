@@ -14,11 +14,19 @@ type SettingsMenuProps = {
 }
 
 type ToggleKey =
-    "groupByGuide" | "groupByTicket" | "wrapLines" | "hideReviewed" | "foldTests" | "foldStories" | "foldGenerated"
+    | "groupByGuide"
+    | "groupByTicket"
+    | "foldReviewed"
+    | "wrapLines"
+    | "hideReviewed"
+    | "foldTests"
+    | "foldStories"
+    | "foldGenerated"
 
 const TOGGLES: { key: ToggleKey; label: string }[] = [
     { key: "groupByGuide", label: "Group files by guide" },
     { key: "groupByTicket", label: "Group chapters by ticket" },
+    { key: "foldReviewed", label: "Fold reviewed chapters" },
     { key: "wrapLines", label: "Wrap lines" },
     { key: "hideReviewed", label: "Hide reviewed files" },
     { key: "foldTests", label: "Fold tests" },
