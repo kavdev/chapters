@@ -45,9 +45,9 @@ import { commitCommentId } from "./notes/CommitCommentCard"
 import { NotesProvider, type NotesContextValue } from "./notes/NotesContext"
 import { watchAskKey } from "./notes/askKey"
 import { NotesDialog } from "./notes/NotesDialog"
-import { ReadyToMergeDialog } from "./tickets/ReadyToMergeDialog"
 import { stackLink } from "./pullRequest/stackLink"
-import { ticketsCompletedBy, ticketsOfCommit } from "./tickets/tickets"
+import { offersOfMark, ticketsOfCommit, type TicketOffer } from "./tickets/tickets"
+import { TicketMoveDialog } from "./tickets/TicketMoveDialog"
 import styles from "./ReviewScreen.module.css"
 
 /** How long the selection and folds sit unchanged before they are saved. */
@@ -331,12 +331,12 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
         () => new Map(snapshot.commits.map((commit, position) => [commit.changeKey, position + 1])),
         [snapshot.commits],
     )
-    /**
-     * Tickets whose chapters were just reviewed to the last file, waiting to be offered a move to "Ready to
-     * Merge". They are offered one at a time.
-     */
-    const [completedTickets, setCompletedTickets] = useState<string[]>([])
-    const offeredTicket = tickets.find((ticket) => ticket.identifier === completedTickets[0])
+    /** Moves that marking files as reviewed offered, waiting for their dialog. They are offered one at a time. */
+    const [ticketOffers, setTicketOffers] = useState<TicketOffer[]>([])
+    const offer = ticketOffers[0]
+    const offeredTicket = offer && tickets.find((ticket) => ticket.identifier === offer.identifier)
+    /** The tickets offered "In Review" since the page loaded, which are not offered it again. */
+    const offeredInReview = useRef(new Set<string>())
 
     /** Whether the pull request overview is shown in place of the open commit. */
     const [isOverviewOpen, setIsOverviewOpen] = useState(
@@ -586,13 +586,21 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
         const isBecomingReviewed = stateOfFile(file) !== "reviewed"
         setMarks([mark], isBecomingReviewed)
 
-        // The last file of a ticket's chapters is the moment to offer moving the ticket on.
+        // Marking a file of a ticket's chapters is the moment to offer moving the ticket on.
         if (isBecomingReviewed && isPinnedCurrent) {
-            const completed = ticketsCompletedBy(snapshot, tickets, markIndex, {
-                commitSha: pinned.commit.sha,
-                path: file.path,
-            })
-            setCompletedTickets((current) => [...current, ...completed.map((ticket) => ticket.identifier)])
+            const offers = offersOfMark(
+                snapshot,
+                tickets,
+                markIndex,
+                { commitSha: pinned.commit.sha, path: file.path },
+                offeredInReview.current,
+            )
+            for (const offered of offers) {
+                if (offered.move === "inReview") {
+                    offeredInReview.current.add(offered.identifier)
+                }
+            }
+            setTicketOffers((current) => [...current, ...offers])
         }
 
         // Let the file follow its new state: reviewed files fold, unreviewed ones open.
@@ -754,12 +762,13 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
                     />
                 )}
 
-                {offeredTicket && (
-                    <ReadyToMergeDialog
-                        // One dialog per ticket: the next one offered starts fresh.
-                        key={offeredTicket.identifier}
+                {offer && offeredTicket && (
+                    <TicketMoveDialog
+                        // One dialog per offer: the next one starts fresh.
+                        key={`${offer.identifier}-${offer.move}`}
                         ticket={offeredTicket}
-                        onClose={() => setCompletedTickets((current) => current.slice(1))}
+                        move={offer.move}
+                        onClose={() => setTicketOffers((current) => current.slice(1))}
                     />
                 )}
 

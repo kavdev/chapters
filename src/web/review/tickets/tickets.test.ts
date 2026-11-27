@@ -4,7 +4,7 @@ import type { CommitSummary, FileChange, FileMark, ReadyReviewSnapshot } from ".
 import { buildMarkIndex } from "../../../shared/reviewState"
 import type { Ticket } from "../../../shared/ticket"
 
-import { runsByTicket, splitAtTickets, ticketsCompletedBy, ticketsOfCommit } from "./tickets"
+import { offersOfMark, runsByTicket, splitAtTickets, ticketsCompletedBy, ticketsOfCommit } from "./tickets"
 
 function file(path: string): FileChange {
     return { path, previousPath: null, status: "modified", additions: 1, deletions: 0, isBinary: false, diffKey: path }
@@ -77,6 +77,41 @@ describe("ticketsCompletedBy", () => {
         expect(ticketsCompletedBy(snapshot, moved, buildMarkIndex([]), { commitSha: "d", path: "utils.py" })).toEqual(
             [],
         )
+    })
+})
+
+describe("offersOfMark", () => {
+    const waiting = [ticket("ENG-1", "beforeReview"), ticket("ENG-2", "beforeReview")]
+
+    it("offers In Review for a ticket still ahead of it", () => {
+        const offers = offersOfMark(
+            snapshot,
+            waiting,
+            buildMarkIndex([]),
+            { commitSha: "c", path: "create.ts" },
+            new Set(),
+        )
+
+        expect(offers).toEqual([{ identifier: "ENG-1", move: "inReview" }])
+    })
+
+    it("offers only Ready to Merge when the mark also completes the ticket", () => {
+        const offers = offersOfMark(
+            snapshot,
+            waiting,
+            buildMarkIndex([]),
+            { commitSha: "d", path: "utils.py" },
+            new Set(),
+        )
+
+        expect(offers).toEqual([{ identifier: "ENG-2", move: "readyToMerge" }])
+    })
+
+    it("does not offer In Review again, or for a ticket already in review", () => {
+        const marked = { commitSha: "c", path: "create.ts" }
+
+        expect(offersOfMark(snapshot, waiting, buildMarkIndex([]), marked, new Set(["ENG-1"]))).toEqual([])
+        expect(offersOfMark(snapshot, tickets, buildMarkIndex([]), marked, new Set())).toEqual([])
     })
 })
 

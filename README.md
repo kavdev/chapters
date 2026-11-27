@@ -354,7 +354,8 @@ so in its lower right corner, keeps what it read last, and the server leaves the
 asked again.
 
 - A ticket in any state ahead of "In Review" has a button beside its chip in the commit's byline that moves it
-  there. Nothing moves by itself.
+  there. The move is also offered when a file of the chapters that name it is marked as reviewed, once per ticket
+  until the page is reloaded. Nothing moves by itself.
 - Moving a ticket to "Ready to Merge" is offered twice: when the last file of the chapters that name it is marked
   as reviewed, and in the Approve dialog, where each ticket of the pull request is ticked to begin with.
 

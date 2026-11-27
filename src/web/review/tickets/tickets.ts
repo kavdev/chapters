@@ -1,6 +1,6 @@
 import type { CommitSummary, ReadyReviewSnapshot } from "../../../shared/review"
 import { fileReviewState, type MarkIndex } from "../../../shared/reviewState"
-import { canMove, linkedTicketIdentifiers, type Ticket } from "../../../shared/ticket"
+import { canMove, linkedTicketIdentifiers, type Ticket, type TicketMove } from "../../../shared/ticket"
 
 /**
  * The tickets a commit is about, in the order its message names them: the ids in its subject, and the ids its
@@ -82,4 +82,41 @@ export function ticketsCompletedBy(
             canMove(ticket, "readyToMerge") &&
             snapshot.commits.filter((commit) => ticketsOfCommit(commit, [ticket]).length > 0).every(isReviewed),
     )
+}
+
+/** A move the page offers for one ticket, in a dialog of its own. */
+export type TicketOffer = { identifier: string; move: TicketMove }
+
+/**
+ * The moves that marking one file as reviewed offers, for the tickets the file's commit names: "Ready to Merge" for
+ * a ticket the mark completes (see `ticketsCompletedBy`), and "In Review" for one still ahead of it. A ticket in
+ * `offeredInReview` was offered "In Review" before and is not offered it again, so "Not now" holds until the page
+ * is reloaded.
+ */
+export function offersOfMark(
+    snapshot: ReadyReviewSnapshot,
+    tickets: readonly Ticket[],
+    markIndex: MarkIndex,
+    marked: { commitSha: string; path: string },
+    offeredInReview: ReadonlySet<string>,
+): TicketOffer[] {
+    const markedCommit = snapshot.commits.find((commit) => commit.sha === marked.commitSha)
+    if (!markedCommit) {
+        return []
+    }
+
+    const completed = new Set(
+        ticketsCompletedBy(snapshot, tickets, markIndex, marked).map((ticket) => ticket.identifier),
+    )
+
+    return ticketsOfCommit(markedCommit, tickets).flatMap((ticket): TicketOffer[] => {
+        if (completed.has(ticket.identifier)) {
+            return [{ identifier: ticket.identifier, move: "readyToMerge" }]
+        }
+        if (canMove(ticket, "inReview") && !offeredInReview.has(ticket.identifier)) {
+            return [{ identifier: ticket.identifier, move: "inReview" }]
+        }
+
+        return []
+    })
 }
