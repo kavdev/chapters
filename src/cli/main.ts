@@ -6,6 +6,7 @@ import { parseArgs } from "node:util"
 import { signInLink } from "../server/browserAccess"
 import { linearAccountName, readLinearKey, removeLinearKey, saveLinearKey } from "../server/linear/api"
 import { dataDirectory, serverLogFile, webBuildDirectory } from "../server/paths"
+import { hubMachineUrl, readTunnelSettings } from "../server/tunnel"
 import { ROOT_BASE } from "../shared/review"
 
 import { action } from "./actions"
@@ -85,13 +86,20 @@ async function open(args: string[]): Promise<void> {
         title: values.title,
     })
     const link = signInLink(linkUrl, token, `review=${review.id}`)
+    const tunnel = await readTunnelSettings()
 
     console.log(`Review:  ${review.title}`)
     console.log(`Open:    ${link}`)
+    if (tunnel) {
+        console.log(`Away:    ${hubMachineUrl(tunnel)}/#review=${review.id}`)
+    }
     console.log("")
     console.log(
         "Open is the link to the review, for a browser on this machine. Opened within a day, it lets that browser in.",
     )
+    if (tunnel) {
+        console.log("Away is the same review through the hub, for your phone or any other browser you sign in on.")
+    }
 }
 
 /** Puts an agent's answer under a note it was sent, and prints the link to it. */
@@ -120,6 +128,10 @@ async function note(action: string | undefined, args: string[]): Promise<void> {
     console.log("Replied under the note. The reader sees it there now.")
     if (reviewId) {
         console.log(`Open:    ${signInLink(linkUrl, token, `review=${reviewId}&note=${noteId}`)}`)
+        const tunnel = await readTunnelSettings()
+        if (tunnel) {
+            console.log(`Away:    ${hubMachineUrl(tunnel)}/#review=${reviewId}&note=${noteId}`)
+        }
     }
 }
 

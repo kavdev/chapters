@@ -9,10 +9,12 @@ import { WebSocketServer } from "ws"
 
 import { GITHUB_ATTACHMENT_PATH } from "../shared/pullRequest"
 
+import { createAccessCheck } from "./access"
 import { hasBrowserCookie, hasToken, isValidSignInCode, SIGN_IN_PATH, signInCookie } from "./browserAccess"
 import { serveGitHubAttachment } from "./githubAttachments"
 import { LINK_HOST, webBuildDirectory } from "./paths"
 import type { AppRouter } from "./router"
+import type { TunnelSettings } from "./tunnel"
 
 /** The most one message on the event stream's socket may hold. A page only sends what it subscribes to. */
 const MAX_SOCKET_MESSAGE_BYTES = 64 * 1024
@@ -46,11 +48,13 @@ export async function readWebBuild(): Promise<{ script: string; styles: string[]
 
 /**
  * The script a page loads to start the app. It works out the server's address from its own URL, then adds the
- * built stylesheets and the entry module to the page.
+ * built stylesheets and the entry module to the page. The address keeps the script's folder, because from away
+ * the server sits under the machine's path on the hub (`/boat/boot.js`).
  */
 function bootScript(build: { script: string; styles: string[] }): string {
     return `(() => {
-    const serverUrl = new URL(document.currentScript.src).origin
+    // The folder's address, without the slash it ends in.
+    const serverUrl = new URL(".", document.currentScript.src).href.slice(0, -1)
     window.__CHAPTERS__ = { ...(window.__CHAPTERS__ ?? {}), serverUrl, buildId: ${JSON.stringify(build.script)} }
 
     for (const style of ${JSON.stringify(build.styles)}) {
@@ -69,19 +73,22 @@ function bootScript(build: { script: string; styles: string[] }): string {
 `
 }
 
-/** The page served to a browser tab. */
+/**
+ * The page served to a browser tab. Its addresses are relative, so they also work under the machine's path on the
+ * hub.
+ */
 const BROWSER_PAGE = `<!doctype html>
 <html lang="en">
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>Chapters</title>
-        <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png" />
-        <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+        <link rel="icon" type="image/png" sizes="64x64" href="favicon.png" />
+        <link rel="icon" type="image/svg+xml" href="logo.svg" />
     </head>
     <body>
         <div id="root"></div>
-        <script src="/boot.js"></script>
+        <script src="boot.js"></script>
     </body>
 </html>
 `
@@ -147,31 +154,47 @@ export type AppServerOptions = {
     router: AppRouter
     token: string
     port: number
+    /**
+     * Set for the server the tunnel reaches, on its own port. Every request to it comes from the hub, and it lets
+     * one in only with the owner's Access sign-in and only from a page of the hub. Requests from this machine go
+     * to the other server, so nothing that arrives here passes for one of them.
+     */
+    tunnel?: TunnelSettings
 }
 
 export function createAppServer(options: AppServerOptions): Server {
-    const allowedHosts = new Set(
-        ["127.0.0.1", "localhost", LINK_HOST].map((hostName) => `${hostName}:${options.port}`),
-    )
+    const tunnel = options.tunnel
+    const checkAccess = tunnel ? createAccessCheck(tunnel) : null
+    const hubOrigin = tunnel ? new URL(tunnel.hubUrl).origin : null
+
+    // The hub reaches the server by its address, and only a browser on this machine uses the link name.
+    const hostNames = tunnel ? ["127.0.0.1", "localhost"] : ["127.0.0.1", "localhost", LINK_HOST]
+    const allowedHosts = new Set(hostNames.map((hostName) => `${hostName}:${options.port}`))
 
     /**
      * Whether a request comes from the page's own scripts. A browser marks a request a page makes to its own
      * origin, and a page can't set or fake these headers, so another site's page can't pass for this one. Only
      * a script's fetch is let in: an <img> in a pull request's text is marked as an image, not as a fetch. A
-     * program that isn't a browser can send any header, which is why the page also needs the browser's cookie.
+     * program that isn't a browser can send any header, which is why a page on this machine also needs the
+     * browser's cookie. Through the tunnel, the owner's Access sign-in has already been checked.
      */
     function isFromOwnPage(request: IncomingMessage): boolean {
         const isPageFetch =
             request.headers["sec-fetch-site"] === "same-origin" && request.headers["sec-fetch-dest"] === "empty"
 
-        return isPageFetch && hasBrowserCookie(request, options.token, options.port)
+        return isPageFetch && (tunnel !== undefined || hasBrowserCookie(request, options.token, options.port))
     }
 
     /**
      * Whether a socket comes from the page. A browser states the origin of the page that opens a socket, and a
-     * page can't fake it.
+     * page can't fake it. From the tunnel, the page's origin is the hub's, not the address the hub reached the
+     * server by.
      */
     function isSocketFromOwnPage(request: IncomingMessage): boolean {
+        if (tunnel) {
+            return request.headers.origin === hubOrigin
+        }
+
         return (
             request.headers.origin === `http://${request.headers.host ?? ""}` &&
             hasBrowserCookie(request, options.token, options.port)
@@ -182,8 +205,8 @@ export function createAppServer(options: AppServerOptions): Server {
         router: options.router,
         basePath: "/trpc/",
         createContext: ({ req }) => ({
-            // The command line is no page, and presents the access token instead.
-            isAuthorized: isFromOwnPage(req) || hasToken(req, options.token),
+            // The command line is no page, and presents the access token instead. The tunnel doesn't take it.
+            isAuthorized: isFromOwnPage(req) || (tunnel === undefined && hasToken(req, options.token)),
         }),
         onError: ({ error, path }) => {
             if (error.code === "INTERNAL_SERVER_ERROR") {
@@ -213,22 +236,7 @@ export function createAppServer(options: AppServerOptions): Server {
         },
     })
 
-    const server = createServer((request: IncomingMessage, response: ServerResponse) => {
-        // Nothing the server answers may be shown inside another site's frame, where that site could lead the
-        // user into clicking things in it. Nor does a page tell another site where it was.
-        response.setHeader("Content-Security-Policy", "frame-ancestors 'none'")
-        response.setHeader("X-Frame-Options", "DENY")
-        response.setHeader("Referrer-Policy", "no-referrer")
-        // Nor may another site load anything from it, such as boot.js as a script of its own.
-        response.setHeader("Cross-Origin-Resource-Policy", "same-origin")
-
-        // The server only listens on the loopback address. Checking the Host header as well stops a website from
-        // reaching it through a domain name it has pointed at 127.0.0.1.
-        if (!allowedHosts.has(request.headers.host ?? "")) {
-            send(response, 403, "text/plain", "Forbidden")
-            return
-        }
-
+    function handle(request: IncomingMessage, response: ServerResponse): void {
         // No header lets another origin read an answer: the only pages are the server's own, at its origin.
         const url = new URL(request.url ?? "/", "http://localhost")
         let path: string
@@ -246,14 +254,14 @@ export function createAppServer(options: AppServerOptions): Server {
             // vouches for it, with the browser's cookie on this machine.
             const isFromPage =
                 request.headers["sec-fetch-site"] === "same-origin" &&
-                hasBrowserCookie(request, options.token, options.port)
+                (tunnel !== undefined || hasBrowserCookie(request, options.token, options.port))
             if (!isFromPage) {
                 send(response, 403, "text/plain", "Forbidden")
                 return
             }
 
             void serveGitHubAttachment(url.searchParams.get("url") ?? "", request, response)
-        } else if (path === SIGN_IN_PATH) {
+        } else if (path === SIGN_IN_PATH && !tunnel) {
             // A link's code gives the browser its cookie, and the browser goes on to the page, keeping the
             // review named after the `#`. A code that has expired gives nothing, and the page says what to do.
             if (isValidSignInCode(options.token, url.searchParams.get("code") ?? "")) {
@@ -266,7 +274,8 @@ export function createAppServer(options: AppServerOptions): Server {
                 send(response, 200, CONTENT_TYPES[".js"] as string, build ? bootScript(build) : NOT_BUILT_SCRIPT)
             })
         } else if (path === "/" || path === "/index.html") {
-            response.setHeader("Content-Security-Policy", pagePolicy(`ws://${request.headers.host ?? ""}`))
+            const socketOrigin = hubOrigin ? hubOrigin.replace(/^http/, "ws") : `ws://${request.headers.host ?? ""}`
+            response.setHeader("Content-Security-Policy", pagePolicy(socketOrigin))
             send(response, 200, CONTENT_TYPES[".html"] as string, BROWSER_PAGE)
         } else if (path === "/favicon.ico") {
             // Browsers ask for this path by themselves. The icon is a PNG, which they accept under this name.
@@ -274,6 +283,37 @@ export function createAppServer(options: AppServerOptions): Server {
         } else {
             void serveBuiltFile(path, response)
         }
+    }
+
+    const server = createServer((request: IncomingMessage, response: ServerResponse) => {
+        // Nothing the server answers may be shown inside another site's frame, where that site could lead the
+        // user into clicking things in it. Nor does a page tell another site where it was.
+        response.setHeader("Content-Security-Policy", "frame-ancestors 'none'")
+        response.setHeader("X-Frame-Options", "DENY")
+        response.setHeader("Referrer-Policy", "no-referrer")
+        // Nor may another site load anything from it, such as boot.js as a script of its own.
+        response.setHeader("Cross-Origin-Resource-Policy", "same-origin")
+
+        // The server only listens on the loopback address. Checking the Host header as well stops a website from
+        // reaching it through a domain name it has pointed at 127.0.0.1.
+        if (!allowedHosts.has(request.headers.host ?? "")) {
+            send(response, 403, "text/plain", "Forbidden")
+            return
+        }
+
+        if (!checkAccess) {
+            handle(request, response)
+            return
+        }
+
+        void checkAccess(request).then((refusal) => {
+            if (refusal) {
+                console.warn(`Refused ${request.method} ${request.url} from the tunnel: ${refusal}.`)
+                send(response, 403, "text/plain", "Forbidden")
+            } else {
+                handle(request, response)
+            }
+        })
     })
 
     server.on("upgrade", (request, socket, head) => {
@@ -285,12 +325,27 @@ export function createAppServer(options: AppServerOptions): Server {
         }
 
         // A socket that isn't the page's is turned away before it is opened.
-        if (!isSocketFromOwnPage(request)) {
-            socket.end("HTTP/1.1 403 Forbidden\r\n\r\n")
+        const accept = (): void => {
+            if (!isSocketFromOwnPage(request)) {
+                socket.end("HTTP/1.1 403 Forbidden\r\n\r\n")
+                return
+            }
+
+            sockets.handleUpgrade(request, socket, head, (webSocket) => sockets.emit("connection", webSocket, request))
+        }
+        if (!checkAccess) {
+            accept()
             return
         }
 
-        sockets.handleUpgrade(request, socket, head, (webSocket) => sockets.emit("connection", webSocket, request))
+        void checkAccess(request).then((refusal) => {
+            if (refusal) {
+                console.warn(`Refused a socket from the tunnel: ${refusal}.`)
+                socket.end("HTTP/1.1 403 Forbidden\r\n\r\n")
+            } else {
+                accept()
+            }
+        })
     })
 
     return server

@@ -36,6 +36,16 @@ export function serverLogFile(): string {
     return join(dataDirectory(), "server.log")
 }
 
+/** What `chapters tunnel` saved: this machine's name on the hub, and whose sign-in it lets in. */
+export function tunnelSettingsFile(): string {
+    return join(dataDirectory(), "tunnel.json")
+}
+
+/** The token cloudflared connects this machine's tunnel with. */
+export function tunnelTokenFile(): string {
+    return join(dataDirectory(), "tunnel-token")
+}
+
 const DEFAULT_PORT = 4517
 
 /**

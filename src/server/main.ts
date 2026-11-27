@@ -23,6 +23,7 @@ import { createSettingsService } from "./settings"
 import { createStackService } from "./stacks"
 import { createThreadService } from "./threads"
 import { createTicketService } from "./tickets"
+import { readTunnelSettings } from "./tunnel"
 
 /** The token pages must present. Created on first start and kept, so pages opened earlier keep working. */
 async function loadOrCreateToken(): Promise<string> {
@@ -119,6 +120,18 @@ async function main(): Promise<void> {
         }
     })
     ipv6Server.listen(port, "::1")
+
+    // A machine linked to the hub also answers the tunnel, on a port of its own (see AppServerOptions.tunnel).
+    const tunnel = await readTunnelSettings()
+    if (tunnel) {
+        const tunnelServer = createAppServer({ router, token, port: tunnel.port, tunnel })
+        tunnelServer.on("error", stopOnError(`127.0.0.1:${tunnel.port}`))
+        tunnelServer.listen(tunnel.port, "127.0.0.1", () => {
+            console.log(
+                `Chapters answers the tunnel on 127.0.0.1:${tunnel.port}, for ${tunnel.hubUrl}/${tunnel.machine}/`,
+            )
+        })
+    }
 
     const shutDown = (): void => {
         void rm(pidFile, { force: true }).finally(() => process.exit(0))
