@@ -34,6 +34,7 @@ import { CommitCommentCard } from "./notes/CommitCommentCard"
 import { PostingCard } from "./notes/PostingCard"
 import noteStyles from "./notes/Notes.module.css"
 import { NotesAt } from "./notes/NotesAt"
+import { NoteWalkBar, type NoteWalkControls } from "./notes/NoteWalkBar"
 import {
     commentLines,
     firstLine,
@@ -76,6 +77,8 @@ type ChangePaneProps = {
     shownNote: { noteId: string; request: number } | null
     /** Called once the note is in view, or can't be found, so that it is not shown again on the next draw. */
     onNoteShown: () => void
+    /** Going through the review's notes one by one, with a bar along the foot of the pane while it lasts. */
+    noteWalk: NoteWalkControls
     /** Opens the dialog that sends notes to an agent. */
     onSendNotes: () => void
     /** Opens the view of the tickets' Linear project. Missing when the review's tickets are in no project. */
@@ -486,19 +489,33 @@ export function ChangePane(props: ChangePaneProps) {
         g: props.onAskForGuide,
         o: () => props.onOpenOverview?.(),
         x: pickLine,
-        // Escape outside a box closes the box that is open, after a question when words are in it, and with none
-        // open lets go of the picked line.
-        Escape: () => (editing.composer ? editing.dismiss() : editing.pick(null)),
+        // Escape outside a box closes the box that is open, after a question when words are in it. With none open
+        // it lets go of the picked line, and with no line picked it stops going through the notes.
+        Escape: () => {
+            if (editing.composer) {
+                editing.dismiss()
+            } else if (editing.selection) {
+                editing.pick(null)
+            } else {
+                props.noteWalk.onStop()
+            }
+        },
         m: () => startNote("note"),
         "Control+m": () => startNote("ask"),
         "Control+Shift+m": () => startCommitNote("ask"),
         "Alt+m": () => startNote("github"),
         "Alt+Shift+m": () => startCommitNote("github"),
         t: props.onSendNotes,
+        T: props.noteWalk.onStart,
         l: () => props.onShowProject?.(),
         M: () => startCommitNote("note"),
         n: () => setIsGoToOpen(true),
         ...chapterKeys,
+        // The keys that step through the notes do nothing until the bar is open, so a slip can't jump the page.
+        ...(props.noteWalk.walk && {
+            ".": () => props.noteWalk.onStep(1),
+            ",": () => props.noteWalk.onStep(-1),
+        }),
     })
 
     return (
@@ -718,6 +735,16 @@ export function ChangePane(props: ChangePaneProps) {
                     )}
                 </footer>
             </div>
+
+            {props.noteWalk.walk && (
+                <NoteWalkBar
+                    walk={props.noteWalk.walk}
+                    onStep={props.noteWalk.onStep}
+                    onShowAgain={props.noteWalk.onShowAgain}
+                    onDelete={props.noteWalk.onDelete}
+                    onStop={props.noteWalk.onStop}
+                />
+            )}
 
             {isSearchOpen && (
                 <SearchDialog

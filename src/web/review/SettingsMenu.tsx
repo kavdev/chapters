@@ -61,6 +61,8 @@ const SHORTCUTS: [keys: string, action: string][] = [
     ["Alt M", "Comment on GitHub on the picked line, or the file"],
     ["Alt Shift M", "Comment on GitHub on the commit"],
     ["T", "Notes: copy them for an agent"],
+    ["Shift T", "Go through the notes one by one"],
+    [". / ,", "Going through the notes: next / previous"],
     ["Ctrl ↵", "In Notes: copy the ticked. In Write guides: start"],
     ["L", "The tickets' Linear project"],
     ["G", "Write guides"],

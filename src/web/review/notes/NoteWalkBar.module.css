@@ -1,0 +1,115 @@
+/* Along the foot of the diff pane, under the part that scrolls, so it never covers a line of the diff. */
+.bar {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    padding: 6px 12px 6px 16px;
+    border-top: 1px solid var(--border);
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+    background: var(--panel);
+    font-size: 12px;
+    /* The key hints go when the bar is too narrow to hold them on its last line. */
+    container-type: inline-size;
+}
+
+.position {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.title {
+    color: var(--text);
+    font-weight: 600;
+}
+
+.steps {
+    display: inline-flex;
+}
+
+.iconButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--control-height);
+    height: var(--control-height);
+    border-radius: var(--radius);
+    color: var(--muted);
+}
+
+.iconButton:hover:not(:disabled) {
+    background: var(--hover);
+    color: var(--text);
+}
+
+.iconButton:disabled {
+    color: var(--faint);
+    cursor: default;
+}
+
+/* The words the Notes dialog tags its rows with, in its colors. */
+.tag {
+    padding: 0 7px;
+    border-radius: var(--radius-full);
+    background: var(--hover);
+    color: var(--muted);
+    line-height: 17px;
+    white-space: nowrap;
+}
+
+.tag.replied {
+    background: var(--info-surface);
+    color: var(--info);
+}
+
+.tag.ask {
+    background: color-mix(in srgb, var(--claude) 12%, transparent);
+    color: var(--claude);
+}
+
+.place {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--muted);
+    font: 11px var(--font-mono);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.place:hover {
+    color: var(--text);
+    text-decoration: underline;
+}
+
+.spacer {
+    flex: 1;
+}
+
+.keys {
+    display: inline-flex;
+    gap: 5px;
+    align-items: center;
+    color: var(--muted);
+    white-space: nowrap;
+}
+
+.end {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+}
+
+/* On a screen without a keyboard the keys say nothing, and in a narrow pane they would not fit. */
+@media (hover: none) {
+    .keys {
+        display: none;
+    }
+}
+
+@container (max-width: 640px) {
+    .keys {
+        display: none;
+    }
+}

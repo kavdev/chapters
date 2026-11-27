@@ -14,19 +14,63 @@ import { queryClient, trpc } from "../../api"
 import { copyText } from "../../copyText"
 import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "../../Dialog"
 import { count, formatDate } from "../../format"
+import { GitHubMarkdown } from "../../GitHubMarkdown"
 import { CopyIcon, SparkIcon } from "../../icons"
 import { Keys } from "../../Keys"
+import { useCollapsed } from "../useCollapsed"
 
+import { Reply } from "./NoteCard"
+import noteStyles from "./Notes.module.css"
 import styles from "./NotesDialog.module.css"
 
 type NotesDialogProps = {
     reviewId: string
     reviewTitle: string
     chapters: readonly MessageChapter[]
+    /** The review's notes, in the order they sit in it. */
     notes: readonly Note[]
-    /** Closes the dialog and brings a note into view where it sits in the diff. */
+    /** Closes the dialog and brings a note into view where it sits in the diff, as the one being gone through. */
     onShowNote: (note: Note) => void
+    /** Closes the dialog to go through the notes one by one from the first. */
+    onGoThrough: () => void
     onClose: () => void
+}
+
+/** What a row shows when it is unfolded: the code the note is on and everything said in it, as its card has it. */
+function NoteThread(props: { note: Note }) {
+    const { note } = props
+    const sentAt = note.sentAt
+
+    return (
+        <div className={styles.thread}>
+            {note.lines && note.lines.text.trim() !== "" && (
+                <pre className={noteStyles.oldLines}>{note.lines.text}</pre>
+            )}
+            {note.kind === "ask" ? (
+                note.exchanges.map((exchange, position) => (
+                    <div key={position} className={noteStyles.exchange}>
+                        <p className={noteStyles.question}>{exchange.question}</p>
+                        {exchange.answer && (
+                            <div className={noteStyles.answer}>
+                                <GitHubMarkdown text={exchange.answer} />
+                            </div>
+                        )}
+                    </div>
+                ))
+            ) : (
+                <>
+                    {note.body && <div className={`${noteStyles.body} ${noteStyles.typed}`}>{note.body}</div>}
+                    {note.replies.map((reply, position) => (
+                        <Reply
+                            key={position}
+                            reply={reply}
+                            isWaiting={reply.author === "reader" && (sentAt === null || reply.createdAt > sentAt)}
+                        />
+                    ))}
+                </>
+            )}
+        </div>
+    )
 }
 
 /** What is ticked, in words: "2 notes", "1 ask", "2 notes and 1 ask". */
@@ -50,11 +94,15 @@ const SAY_COPIED_FOR_MILLISECONDS = 2400
  *   answered already, and is marked in Claude's orange so it is not taken for a note.
  * - The button copies the ticked ones as one message, to paste into an agent's thread.
  * - The ticked ones can be deleted, after one question.
- * - A row's place (its file and line) is a link that leaves the dialog for the note in the diff.
+ * - Each row unfolds to the code it is on and everything said in it, so the notes can be read here. Fold all
+ *   folds them to one line each, until the page is reloaded.
+ * - A row's place (its file and line) is a link that leaves the dialog for the note in the diff, and goes through
+ *   the notes from there. "Go through" does the same from the first note.
  */
 export function NotesDialog(props: NotesDialogProps) {
     const { notes, chapters } = props
     const dialog = useRef<HTMLDialogElement>(null)
+    const [isFolded, toggleFolded] = useCollapsed("notesDialog")
     const [chosen, setChosen] = useState<ReadonlySet<string>>(
         () => new Set(notes.filter(isWaitingToBeSent).map((note) => note.id)),
     )
@@ -129,6 +177,24 @@ export function NotesDialog(props: NotesDialogProps) {
         >
             <DialogHeader className={styles.header}>
                 <DialogTitle>Notes</DialogTitle>
+                {notes.length > 0 && (
+                    <span className={styles.headerActions}>
+                        <button type="button" className={styles.button} onClick={toggleFolded}>
+                            {isFolded ? "Unfold all" : "Fold all"}
+                        </button>
+                        <button
+                            type="button"
+                            className={styles.button}
+                            title="Shows the notes in the diff one by one, from the first, with a bar to step through them."
+                            onClick={() => {
+                                dialog.current?.close()
+                                props.onGoThrough()
+                            }}
+                        >
+                            Go through {notes.length} › <Keys>⇧T</Keys>
+                        </button>
+                    </span>
+                )}
             </DialogHeader>
 
             <div className={styles.list}>
@@ -155,47 +221,57 @@ export function NotesDialog(props: NotesDialogProps) {
                                 const isSent = note.sentAt !== null && !isWaitingToBeSent(note)
 
                                 return (
-                                    <label
+                                    <div
                                         key={note.id}
                                         className={`${styles.row} ${isAsk ? styles.ask : ""} ${chosen.has(note.id) ? styles.chosen : ""}`}
                                     >
-                                        <input
-                                            type="checkbox"
-                                            checked={chosen.has(note.id)}
-                                            onChange={() => toggle(note.id)}
-                                        />
-                                        {isAsk && (
-                                            <span className={styles.askMark}>
-                                                <SparkIcon /> Ask
-                                            </span>
-                                        )}
-                                        <button
-                                            type="button"
-                                            className={styles.location}
-                                            title={
-                                                isAsk ? "Show this question in the diff" : "Show this note in the diff"
-                                            }
-                                            onClick={() => {
-                                                dialog.current?.close()
-                                                props.onShowNote(note)
-                                            }}
-                                        >
-                                            {noteLocation(note) ?? "commit"}
-                                            {note.lines?.side === "deletions" ? ", before" : ""}
-                                        </button>
-                                        <span className={styles.summary}>{noteSummary(note)}</span>
-                                        {isAsk && (
-                                            <span className={styles.tag}>{count(answers, "answer", "answers")}</span>
-                                        )}
-                                        {hasUnansweredReply(note) && (
-                                            <span className={`${styles.tag} ${styles.replied}`}>agent replied</span>
-                                        )}
-                                        {isSent && note.sentAt && (
-                                            <span className={styles.tag} title={formatDate(note.sentAt)}>
-                                                copied
-                                            </span>
-                                        )}
-                                    </label>
+                                        <label className={styles.rowHead}>
+                                            <input
+                                                type="checkbox"
+                                                checked={chosen.has(note.id)}
+                                                onChange={() => toggle(note.id)}
+                                            />
+                                            {isAsk && (
+                                                <span className={styles.askMark}>
+                                                    <SparkIcon /> Ask
+                                                </span>
+                                            )}
+                                            <button
+                                                type="button"
+                                                className={styles.location}
+                                                title={
+                                                    isAsk
+                                                        ? "Show this question in the diff"
+                                                        : "Show this note in the diff"
+                                                }
+                                                onClick={() => {
+                                                    dialog.current?.close()
+                                                    props.onShowNote(note)
+                                                }}
+                                            >
+                                                {noteLocation(note) ?? "commit"}
+                                                {note.lines?.side === "deletions" ? ", before" : ""}
+                                            </button>
+                                            {/* Unfolded, the words are in full under the row. */}
+                                            <span className={styles.summary}>{isFolded ? noteSummary(note) : ""}</span>
+                                            {isAsk && (
+                                                <span className={styles.tag}>
+                                                    {count(answers, "answer", "answers")}
+                                                </span>
+                                            )}
+                                            {hasUnansweredReply(note) && (
+                                                <span className={`${styles.tag} ${styles.replied}`}>
+                                                    agent replied
+                                                </span>
+                                            )}
+                                            {isSent && note.sentAt && (
+                                                <span className={styles.tag} title={formatDate(note.sentAt)}>
+                                                    copied
+                                                </span>
+                                            )}
+                                        </label>
+                                        {!isFolded && <NoteThread note={note} />}
+                                    </div>
                                 )
                             })}
                         </section>

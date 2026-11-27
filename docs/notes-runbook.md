@@ -70,15 +70,19 @@ and a real lookup are still to be seen.
 
 1. **Defaults:** notes not sent yet are ticked. Questions are marked orange, say how many answers they have, and
    are unticked.
-2. **Jump:** click a row's file and line. The dialog closes, the chapter opens, the file unfolds, and the note
-   scrolls into view with a ring for a moment.
-3. **Copy:** the button copies the ticked ones. Paste it somewhere and read it. It should carry the review title,
+2. **Order and reading:** the rows are in the order the notes sit in the review: by chapter, the commit's own
+   first, then by file as the pane shows them, then by line. Each row is unfolded to its code, its words and
+   everything replied under it. "Fold all" folds them to a line each, and they stay folded after closing and
+   opening the dialog again.
+3. **Jump:** click a row's file and line. The dialog closes, the chapter opens, the file unfolds, the note opens
+   if it was folded, and it scrolls into view with a ring for a moment. The bar of part 8 opens on that note.
+4. **Copy:** the button copies the ticked ones. Paste it somewhere and read it. It should carry the review title,
    how to reply, each chapter, and each note's file and lines with the code and its id in brackets.
-4. **A chapter you name:** write "fold this into chapter N" on a chapter other than N, where N has no notes.
+5. **A chapter you name:** write "fold this into chapter N" on a chapter other than N, where N has no notes.
    The copied message should list chapter N with its SHA and subject.
-5. **After copying:** the notes fold to "✓ Copied · date", can be unfolded or deleted, and show as "copied" in
+6. **After copying:** the notes fold to "✓ Copied · date", can be unfolded or deleted, and show as "copied" in
    the dialog, where they can be ticked to copy again.
-6. **Delete ticked:** tick some, press "Delete N ticked…", and answer the question. Only those are gone.
+7. **Delete ticked:** tick some, press "Delete N ticked…", and answer the question. Only those are gone.
    "Tick all" then "Delete" clears a review when you are done with it.
 
 ## 6. Replies from an agent
@@ -98,3 +102,18 @@ and a real lookup are still to be seen.
    ones this diff shows" and shows the old code.
 3. **Other reviews:** a note shows in any other review of the same repository that contains the commit.
 4. **Two tabs:** a note written in one tab appears in another tab of the same review without a reload.
+
+## 8. Going through the notes
+
+1. **Start:** press `Shift+T`, or "Go through N" in the dialog. The first note of the review comes into view with
+   a bar along the foot of the diff: "Notes · 1 of N", the note's state ("agent replied", "not sent", "copied",
+   "Ask"), and its chapter and file.
+2. **Stepping:** `.` and `,` go to the next and previous note, across chapters. The arrows in the bar do the same,
+   and are off at the first and the last note. With the bar closed, `.` and `,` do nothing.
+3. **Back to it:** scroll away, then click the bar's chapter and file: the note comes back into view. `Shift+T`
+   while the bar is open does the same, and does not go back to the first note.
+4. **Deleting:** press Delete in the bar and answer the question. The note after it comes into view and takes its
+   number ("3 of 4" becomes "3 of 3"); on the last note, the one before it does. Deleting the note in view from
+   its own card does the same. Deleting the only note closes the bar.
+5. **Stopping:** `Esc` closes the bar, once no box is open and no line is picked. So does ✕.
+6. **From the overview:** `Shift+T` in the pull request overview leaves it for the first note.

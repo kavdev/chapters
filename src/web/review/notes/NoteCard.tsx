@@ -113,7 +113,7 @@ export function CollapseButton(props: { label: string; isCollapsed: boolean; onT
 }
 
 /** One reply under a note. An agent writes Markdown; the reader's own words are shown as typed. */
-function Reply(props: { reply: NoteReply; isWaiting: boolean }) {
+export function Reply(props: { reply: NoteReply; isWaiting: boolean }) {
     const { reply } = props
 
     return (
@@ -164,6 +164,17 @@ export function NoteCard(props: NoteCardProps) {
             setIsOpen(true)
         }
     }, [isAnswered, note.replies.length])
+
+    // A note brought into view, from the Notes dialog or while going through them, is shown in full.
+    const isShown = context.shownNoteId === note.id
+    useEffect(() => {
+        if (isShown) {
+            setIsOpen(true)
+            if (isCollapsed) {
+                toggleCollapsed()
+            }
+        }
+    }, [isShown])
 
     const reply = useMutation(
         trpc.notes.reply.mutationOptions({

@@ -45,6 +45,8 @@ import { commitCommentId } from "./notes/CommitCommentCard"
 import { NotesProvider, type NotesContextValue } from "./notes/NotesContext"
 import { watchAskKey } from "./notes/askKey"
 import { NotesDialog } from "./notes/NotesDialog"
+import { orderNotes } from "./notes/noteOrder"
+import type { NoteWalk, NoteWalkControls } from "./notes/NoteWalkBar"
 import { stackLink } from "./pullRequest/stackLink"
 import { offersOfMark, ticketsOfCommit, type TicketOffer } from "./tickets/tickets"
 import { TicketMoveDialog } from "./tickets/TicketMoveDialog"
@@ -294,8 +296,11 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
             })),
         [snapshot.commits],
     )
+    /** A note to bring into view in the diff, as a row of the send dialog asks. The pane says when it has. */
+    const [shownNote, setShownNote] = useState<{ noteId: string; request: number } | null>(null)
     const notesContext: NotesContextValue = {
         reviewId,
+        shownNoteId: shownNote?.noteId ?? null,
         chapters: messageChapters,
         pendingReviewUrl,
         viewer: threadsQuery.data?.viewer ?? null,
@@ -316,8 +321,6 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
     }
     const [isSendingNotes, setIsSendingNotes] = useState(false)
     const openSendNotes = (): void => setIsSendingNotes(true)
-    /** A note to bring into view in the diff, as a row of the send dialog asks. The pane says when it has. */
-    const [shownNote, setShownNote] = useState<{ noteId: string; request: number } | null>(null)
     const pinnedNotes = useMemo(
         () => notes.filter((note) => note.commit.changeKey === pinned.commit.changeKey),
         [notes, pinned],
@@ -462,6 +465,80 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
             window.history.replaceState(null, "", `#review=${reviewId}`)
         }
     }, [notes, linkedNoteId, reviewId])
+
+    /** The review's notes in the order they sit in it: the order they are gone through in, and listed in. */
+    const orderedNotes = useMemo(
+        () =>
+            orderNotes(
+                notes,
+                snapshot.commits.map((commit) => ({
+                    changeKey: commit.changeKey,
+                    files: groupFiles(commit.files, guideStates[commit.changeKey], settings.groupByGuide).flatMap(
+                        (group) => group.files,
+                    ),
+                })),
+            ),
+        [notes, snapshot.commits, guideStates, settings.groupByGuide],
+    )
+
+    /** The note in view while the reader goes through the notes one by one (`Shift+T`), or null while not. */
+    const [walkNoteId, setWalkNoteId] = useState<string | null>(null)
+    const walkIndex = walkNoteId === null ? -1 : orderedNotes.findIndex((note) => note.id === walkNoteId)
+    const walkNote = orderedNotes[walkIndex]
+    /** Where the note in view was among the notes, so that the one after it is known once it is deleted. */
+    const walkPosition = useRef(0)
+    useEffect(() => {
+        if (walkNoteId === null) {
+            return
+        }
+
+        const position = orderedNotes.findIndex((note) => note.id === walkNoteId)
+        if (position >= 0) {
+            walkPosition.current = position
+
+            return
+        }
+
+        // The note in view is gone, deleted from the bar or from its card: the one after it takes its place, or
+        // the one before it when it was the last. With none left, going through them is over.
+        const next = orderedNotes[Math.min(walkPosition.current, orderedNotes.length - 1)]
+        setWalkNoteId(next?.id ?? null)
+        if (next) {
+            latestShowNote.current(next)
+        }
+    }, [orderedNotes, walkNoteId])
+
+    const removeNote = useMutation(
+        trpc.notes.remove.mutationOptions({
+            onSuccess: () => queryClient.invalidateQueries(trpc.notes.list.queryFilter({ reviewId })),
+        }),
+    )
+
+    /** Brings a note into view as the one being gone through, which opens the bar when it isn't open. */
+    function walkTo(note: Note | undefined): void {
+        if (note) {
+            setWalkNoteId(note.id)
+            showNote(note)
+        }
+    }
+
+    const walk: NoteWalk | null = walkNote
+        ? {
+              note: walkNote,
+              position: walkIndex + 1,
+              total: orderedNotes.length,
+              chapterNumber: chapterNumbers.get(walkNote.commit.changeKey) ?? 0,
+          }
+        : null
+    const noteWalk: NoteWalkControls = {
+        walk,
+        // Pressed again while going through them, the key only brings back the note in view: it never jumps.
+        onStart: () => walkTo(walkNote ?? orderedNotes[0]),
+        onStep: (step) => walkIndex >= 0 && walkTo(orderedNotes[walkIndex + step]),
+        onShowAgain: () => walkNote && showNote(walkNote),
+        onDelete: () => walkNote && removeNote.mutate({ noteIds: [walkNote.id] }),
+        onStop: () => setWalkNoteId(null),
+    }
 
     const { mutate: saveViewState } = useMutation(trpc.reviews.setViewState.mutationOptions())
     useEffect(() => {
@@ -704,6 +781,7 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
                         onToggleAllRailFiles={toggleAllRailFiles}
                         onAskForGuides={askForAllGuides}
                         onSendNotes={openSendNotes}
+                        onGoThroughNotes={noteWalk.onStart}
                         onShowProject={hasProject ? openProject : undefined}
                         settings={settings}
                         commitNumber={pinned.position + 1}
@@ -733,6 +811,7 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
                         isPullRequest={isPullRequest}
                         shownNote={shownNote}
                         onNoteShown={() => setShownNote(null)}
+                        noteWalk={noteWalk}
                         onSendNotes={openSendNotes}
                         onShowProject={hasProject ? openProject : undefined}
                         currentPath={currentPath}
@@ -786,8 +865,9 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
                         reviewId={reviewId}
                         reviewTitle={snapshot.review.title}
                         chapters={messageChapters}
-                        notes={notes}
-                        onShowNote={showNote}
+                        notes={orderedNotes}
+                        onShowNote={walkTo}
+                        onGoThrough={() => walkTo(orderedNotes[0])}
                         onClose={() => setIsSendingNotes(false)}
                     />
                 )}

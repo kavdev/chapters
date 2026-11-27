@@ -70,6 +70,8 @@ type PullRequestPageProps = {
     onAskForGuides: () => void
     /** Opens the dialog that sends notes to an agent. */
     onSendNotes: () => void
+    /** Leaves the overview for the review's first note, to go through the notes one by one. */
+    onGoThroughNotes: () => void
     /** The Linear projects the review's tickets are in, once Linear has answered. */
     projects: ReviewProjects | undefined
     /** Opens the view of the tickets' Linear project. Missing when the review's tickets are in no project. */
@@ -180,6 +182,7 @@ export function PullRequestPage(props: PullRequestPageProps) {
         C: props.onToggleAllRailFiles,
         g: props.onAskForGuides,
         t: props.onSendNotes,
+        T: props.onGoThroughNotes,
         l: () => props.onShowProject?.(),
         // Escape closes the innermost thing that is open: the list of checks first, then the overview. The menu
         // of actions closes itself on it, since these keys rest while a menu is open.

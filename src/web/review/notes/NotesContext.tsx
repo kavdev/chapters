@@ -6,6 +6,8 @@ import type { GuideEffort, GuideModel } from "../../../shared/review"
 /** What every note of a review needs to know about the review around it. */
 export type NotesContextValue = {
     reviewId: string
+    /** The note being brought into view, which opens its card if it is folded. Null once it is in view. */
+    shownNoteId: string | null
     /** Every chapter of the review, in order. */
     chapters: readonly MessageChapter[]
     /**

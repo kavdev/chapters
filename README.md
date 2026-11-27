@@ -253,6 +253,8 @@ show in the diff under the lines they are on, in violet with GitHub's mark, apar
 | `Alt+M`               | Comment on GitHub on the picked line, or the file    |
 | `Alt+Shift+M`         | Comment on GitHub on the commit                      |
 | `T`                   | Notes: copy them for an agent                        |
+| `Shift+T`             | Go through the notes one by one, from the first      |
+| `.` / `,`             | Going through the notes: next / previous note        |
 | `Ctrl+Enter`          | In Notes: copy the ticked. In Write guides: start    |
 | `G`                   | Write guides                                         |
 | `O`                   | Pull request overview, and back (`A` in it: approve) |
@@ -320,10 +322,16 @@ beside the search, have a button for the same.
   commit's files, and it opens only the web pages its searches returned or the question names. A pull request's
   text can tell Claude to do things, and so can't have it read your other files or send them to an address of its
   own.
-- **The notes dialog** (`T`) lists every note and question under its chapter. Notes that wait to be sent start
-  ticked; a question is marked in orange and starts unticked. The button copies the ticked ones as one Markdown
-  message, to paste into the thread of the agent that works on the branch. "Delete N ticked" removes them
-  after one question. A row's file and line is a link to the note in the diff.
+- **The notes dialog** (`T`) lists every note and question under its chapter, in the order they sit in the
+  review, each unfolded to its code and everything said in it ("Fold all" folds them to a line each). Notes that
+  wait to be sent start ticked; a question is marked in orange and starts unticked. The button copies the ticked
+  ones as one Markdown message, to paste into the thread of the agent that works on the branch. "Delete N
+  ticked" removes them after one question. A row's file and line is a link to the note in the diff.
+- **Going through the notes** (`Shift+T`, or "Go through" in the dialog) brings the first note into view with a
+  bar along the foot of the diff: which note of how many, where it is, and what state it is in. `.` and `,` step
+  to the next and previous note across chapters, Delete in the bar deletes the one in view and brings up the one
+  after it, and `Esc` or ✕ closes the bar. Following a row's link from the dialog goes through them from that
+  note. The two keys do nothing while the bar is closed.
 - **Replies.** Each note in the message carries its id. An agent answers a note with
   `chapters note reply <id>`, its answer on standard input, and the answer shows under the note in the diff,
   where a box takes your reply. Your reply waits to be sent like a note, and goes out with the whole thread.

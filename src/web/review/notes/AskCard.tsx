@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query"
-import { useState, type ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 
 import { noteSummary, type AskExchange, type Note } from "../../../shared/note"
 import { queryClient, trpc } from "../../api"
@@ -51,6 +51,13 @@ export function AskCard(props: { note: Note; onDelete: () => void }) {
     const [model, setModel] = useState(context.askModel)
     const [effort, setEffort] = useState(context.askEffort)
     const [isCollapsed, toggleCollapsed] = useCollapsed(`note:${note.id}`)
+    // A question brought into view, from the Notes dialog or while going through the notes, is shown in full.
+    const isShown = context.shownNoteId === note.id
+    useEffect(() => {
+        if (isShown && isCollapsed) {
+            toggleCollapsed()
+        }
+    }, [isShown])
     const last = note.exchanges.at(-1)
     const isRunning = last?.status === "running"
 
