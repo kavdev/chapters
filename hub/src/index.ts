@@ -20,7 +20,8 @@ type Machine = {
 /** A Workers VPC service binding: fetch() goes through the machine's tunnel to the service's host and port. */
 type VpcBinding = { fetch(request: Request): Promise<Response> }
 
-type Env = { MACHINES: Machine[] } & Record<string, unknown>
+/** `LOGO` is Chapters' logo, `src/web/public/logo.svg`, read when the hub is deployed. */
+type Env = { MACHINES: Machine[]; LOGO: string } & Record<string, unknown>
 
 /** How long the list waits for a machine to answer before showing it as offline. */
 const HEALTH_TIMEOUT_MILLISECONDS = 3_000
@@ -87,24 +88,55 @@ const HEALTH_TEXT: Record<Health, string> = {
     offline: "Offline",
 }
 
+/** What to do about a machine that can't be opened, under its name. */
+const HEALTH_DETAILS: Record<Health, string> = {
+    online: "",
+    refused: "Its Chapters server doesn't accept your Access sign-in. Run chapters tunnel status on it.",
+    offline: "Its tunnel or its Chapters server is stopped. Run chapters tunnel status on it.",
+}
+
+/** The review list's look, with its colors from `src/web/global.css`. */
 const PAGE_STYLE = `
-:root { color-scheme: light dark; --bg: #fff; --fg: #1b1b1b; --soft: #6b6b6b; --line: #e4e4e4; --online: #15803d; --off: #9a9a9a; --warn: #b45309 }
-@media (prefers-color-scheme: dark) { :root { --bg: #161616; --fg: #ececec; --soft: #9a9a9a; --line: #2c2c2c; --online: #4ade80; --off: #6b6b6b; --warn: #fbbf24 } }
+:root {
+    color-scheme: light dark;
+    --chrome: #efeff0; --raised: #ffffff; --hover: #e9e9eb; --border: #e0e0e2;
+    --text-strong: #1b1b1b; --text: #2f2f31; --muted: #5b5c5e; --success: #1d8a3d; --warning: #a35f00;
+    --shadow-low: 0 3px 6px -2px rgb(0 0 0 / 2%), 0 1px 1px rgb(0 0 0 / 4%);
+    --font-sans: "Inter Variable", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+    :root {
+        --chrome: #09090a; --raised: #151617; --hover: #1a1b1d; --border: #232325;
+        --text-strong: #fefffe; --text: #e2e3e5; --muted: #949597; --success: #26a544; --warning: #f2a33c;
+    }
+}
 * { box-sizing: border-box }
-body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, sans-serif }
-main { max-width: 560px; margin: 0 auto; padding: 32px 16px }
-h1 { font-size: 22px; margin: 0 0 4px }
-p { margin: 0; color: var(--soft) }
-ul { list-style: none; margin: 24px 0 0; padding: 0; border-top: 1px solid var(--line) }
-li { border-bottom: 1px solid var(--line) }
-a { display: flex; align-items: center; gap: 12px; padding: 14px 4px; color: inherit; text-decoration: none }
-a:active { background: var(--line) }
-.name { font-weight: 600; flex: 1 }
-.state { font-size: 14px; color: var(--soft); display: flex; align-items: center; gap: 8px }
-.dot { width: 8px; height: 8px; border-radius: 50% }
-.online .dot { background: var(--online) }
-.offline .dot { background: var(--off) }
-.refused .dot { background: var(--warn) }
+body {
+    margin: 0; background: var(--chrome); color: var(--text); font: 450 13px/1.5 var(--font-sans);
+    -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+}
+main { width: 100%; max-width: 760px; margin: 0 auto; padding: 32px 20px }
+.logomark {
+    display: inline-flex; align-items: center; gap: 8px; color: var(--text);
+    font-size: 15px; font-weight: 600; letter-spacing: -0.01em; text-decoration: none;
+}
+.logomark img { display: block; border-radius: 5px }
+h1 { margin: 28px 0 16px; color: var(--text-strong); font-size: 18px; font-weight: 600; letter-spacing: -0.012em }
+ul { margin: 0; padding: 0; list-style: none }
+li + li { margin-top: 6px }
+.machine {
+    display: flex; align-items: center; gap: 12px; padding: 12px 14px; color: inherit; text-decoration: none;
+    border: 1px solid var(--border); border-radius: 8px; background: var(--raised); box-shadow: var(--shadow-low);
+}
+.machine:hover { background: var(--hover) }
+.text { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0 }
+.name { font-weight: 600 }
+.details, .notice { color: var(--muted); font-size: 12px }
+.state { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; white-space: nowrap }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted) }
+.online .dot { background: var(--success) }
+.refused .dot { background: var(--warning) }
+code { font-family: "SF Mono", Consolas, "Liberation Mono", monospace }
 `
 
 async function listPage(env: Env, request: Request): Promise<Response> {
@@ -113,28 +145,32 @@ async function listPage(env: Env, request: Request): Promise<Response> {
 
     const rows = machines.map((machine, index) => {
         const health = healths[index] ?? "offline"
-        const state = `<span class="state"><span class="dot"></span>${HEALTH_TEXT[health]}</span>`
-        const name = `<span class="name">${escapeHtml(machine.name)}</span>`
+        const details = HEALTH_DETAILS[health] ? `<span class="details">${HEALTH_DETAILS[health]}</span>` : ""
 
-        return `<li class="${health}"><a href="/${encodeURIComponent(machine.name)}/">${name}${state}</a></li>`
+        return `<li><a class="machine ${health}" href="/${encodeURIComponent(machine.name)}/">
+<span class="text"><span class="name">${escapeHtml(machine.name)}</span>${details}</span>
+<span class="state"><span class="dot"></span>${HEALTH_TEXT[health]}</span>
+</a></li>`
     })
 
-    const body = machines.length
+    const list = machines.length
         ? `<ul>${rows.join("")}</ul>`
-        : "<p>No machine is linked yet. Run <code>chapters tunnel</code> on one.</p>"
+        : '<p class="notice">No machine is linked yet. Run <code>chapters tunnel</code> on one.</p>'
+    const logo = `data:image/svg+xml,${encodeURIComponent(env.LOGO)}`
     const page = `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Chapters</title>
+<link rel="icon" type="image/svg+xml" href="${logo}" />
 <style>${PAGE_STYLE}</style>
 </head>
 <body>
 <main>
-<h1>Chapters</h1>
-<p>Your machines. An offline one has its tunnel or its server stopped.</p>
-${body}
+<a class="logomark" href="/"><img src="${logo}" alt="" width="22" height="22" />Chapters</a>
+<h1>Machines</h1>
+${list}
 </main>
 </body>
 </html>

@@ -22,6 +22,7 @@ type Deploy = {
 
 // `cf deploy` runs from this folder, and `import.meta.url` doesn't name this file once the config is bundled.
 const deploy = JSON.parse(readFileSync(join(process.cwd(), "deploy.json"), "utf8")) as Deploy
+const logo = readFileSync(join(process.cwd(), "..", "src", "web", "public", "logo.svg"), "utf8")
 
 export default defineConfig({
     accountId: deploy.accountId,
@@ -34,6 +35,7 @@ export default defineConfig({
         workersDev: false,
         previewUrls: false,
         env: {
+            LOGO: bindings.text(logo),
             MACHINES: bindings.json(deploy.machines.map(({ name, binding, port }) => ({ name, binding, port }))),
             ...Object.fromEntries(
                 deploy.machines.map((machine) => [machine.binding, bindings.vpcService({ id: machine.serviceId })]),
