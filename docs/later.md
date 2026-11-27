@@ -70,3 +70,45 @@ that building its page is itself too slow: skipping a diff saves its layout and 
 shape and refuses one above 10,000 points. The project's query works out to about 7,190, of which the
 attachments, counted as fifty for each ticket, are nine tenths. With the limit and the filter it works out to
 about 1,990. Linear's answer says what a query cost, in its `X-Complexity` header.
+
+## Review state shared between machines
+
+**What:** keep a review's notes on the hub instead of in each machine's own database, so a review started on one
+machine can be picked up on another. With that, a note could also be resolved rather than deleted, and kept as a
+record of what was decided.
+
+**Why it waits:** most reviews stop mattering once their branch lands on development, and so do their notes.
+A decision worth keeping belongs on the Linear ticket, as a comment if not in the description, where agents
+already look; a store of resolved notes would be one more place an agent has to be given a way to read. Put off
+on 2026-11-27, when going through the notes one by one was taken up with deleting as the only way to be done
+with one.
+
+**What would bring it back:** reviewing one branch from two machines, or missing a deleted note's conversation.
+
+**What was already worked out:**
+
+- A resolved note would live only in the Notes dialog, in a tab or a folded "Resolved" section, and never in the
+  diff: being done with a note is about clearing its conversation out of the way.
+- Each machine keeps its own SQLite database, `chapters.db` in its data directory. The hub is a Worker that lists
+  the machines and passes requests through their tunnels, and keeps nothing of its own.
+
+## Putting a note's conversation on its Linear ticket
+
+**What:** from a note, post a comment to the ticket its commit names: Claude reads the note and the replies under
+it and writes the background, what was decided and how it was resolved, and the note is deleted once the comment
+is posted.
+
+**Why it waits:** the agent that answers the notes usually updates the ticket itself, so the decisions reach
+Linear without it. Put off on 2026-11-27, when going through the notes one by one was taken up.
+
+**What would bring it back:** deleting notes whose decisions never made it to the ticket.
+
+**What was already worked out:**
+
+- Decisions belong on the ticket, as a comment if not in the description, because that is where agents already
+  look. This is also why notes are deleted when done with rather than kept as resolved (see "Review state shared
+  between machines").
+- Chapters holds a Linear key and moves tickets from state to state (`src/server/linear/tickets.ts`), but
+  writes no comments yet.
+- A commit can name several tickets ("ENG-4089 ENG-4159 ENG-4190 ENG-4225"), so the action has to ask which one,
+  or offer each.
