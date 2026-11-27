@@ -26,7 +26,10 @@ chapters open <target> [--base <ref> | --root] [--title <text>]
 
 The command starts the server if it isn't running and prints:
 
-- **Open**: the link to the review. Give the user this one, as a markdown link named after the review: `[Chapters: #6970 Made the list filters remember their choice](http://chapters.localhost:4517/#review=…)`.
+- **Open**: the link to the review, for a browser on this machine.
+- **Away**: printed only on a machine linked to the hub with `chapters tunnel`. It is the same review through the hub, which opens on the user's phone and on any other machine as well.
+
+Give the user the Away link when it is printed, and the Open link otherwise, as a markdown link named after the review: `[Chapters: #6970 Made the list filters remember their choice](https://chapters.example.com/<machine>/#review=…)`.
 
 Opening the same target again returns the same review, with its reviewed marks. A pull request's review follows GitHub by itself while its page is open: new commits show up within half a minute of a push.
 
@@ -40,7 +43,7 @@ The answer, in Markdown. Point at code as `path:line` and at a commit by its sho
 EOF
 ```
 
-`--body-file <path>` reads the answer from a file instead. The id is the one in brackets after the note in the message. The command prints an **Open** link that leads to the note in the review; give the user that link when you mention the reply. Keep a reply to what that note is about: one note, one topic. Work that a note asks for (a fix, a fold, a reword) is still done in the branch; the reply says what you did or why you didn't. The user may answer under your reply, and that answer comes back to you in the next "Review notes on …" message, with the thread so far.
+`--body-file <path>` reads the answer from a file instead. The id is the one in brackets after the note in the message. The command prints links that lead to the note in the review, Open and, on a machine linked to the hub, Away; give the user the Away link when there is one, and the Open link otherwise, when you mention the reply. Keep a reply to what that note is about: one note, one topic. Work that a note asks for (a fix, a fold, a reword) is still done in the branch; the reply says what you did or why you didn't. The user may answer under your reply, and that answer comes back to you in the next "Review notes on …" message, with the thread so far.
 
 ## What the page does
 

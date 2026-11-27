@@ -23,6 +23,10 @@ chapters service install  # keeps the server running (systemd user service)
 chapters agent install    # gives Claude Code the /chapters skill
 ```
 
+That is all Chapters needs. Two things are optional and set up apart: the commands a pull request's menu copies
+for your agent ([Actions](#actions)), and opening your reviews from a phone or another machine
+([From your phone](#from-your-phone)).
+
 ## Use
 
 Run these inside a repository:
@@ -39,6 +43,7 @@ chapters open main --root  # a default branch itself, from its first commit
 
 - **Open**: the link to the review, for a browser on this machine. Opened within a day, it lets that browser in for
   good.
+- **Away**: the same review through the hub, on a machine linked with `chapters tunnel`.
 
 `chapters start`, `restart`, `stop` and `status` manage the server, and `chapters serve` runs it in the terminal
 instead of as a service.
@@ -364,6 +369,45 @@ is. A ticket opens in Linear. Its pull request opens in Chapters, which opens th
 The two states are found by those names in the ticket's own team. A team without them shows its tickets' status
 and offers no moves.
 
+## From your phone
+
+This is optional: without it, Chapters works in any browser on its own machine.
+
+A hub puts every machine that runs Chapters at one address, such as `chapters.example.com/boat/`, behind your
+Cloudflare sign-in. It is a Cloudflare Worker (`hub/`). Each machine keeps a Cloudflare tunnel open from its side,
+and the hub reaches it through a Workers VPC binding, so no machine opens a port or has an address of its own.
+
+Once, on your Cloudflare account:
+
+1. Put your domain on Cloudflare.
+2. Turn on Zero Trust.
+3. Add an Access application for the hub's address (self-hosted, `chapters.example.com`) that lets in only your
+   email.
+
+On each machine:
+
+1. Install [cloudflared](https://github.com/cloudflare/cloudflared/releases) 2025.7.0 or newer, and run
+   `chapters service install`.
+2. Sign in to Cloudflare with `chapters tunnel login`, or set `CLOUDFLARE_API_TOKEN` for the one command.
+3. Run `chapters tunnel --hub chapters.example.com --name boat`. The name defaults to the machine's hostname.
+4. Sign out again with `chapters tunnel logout`, if you signed in.
+
+`chapters tunnel` makes the machine's tunnel and VPC service, both named `chapters-<machine>`, runs cloudflared
+as the `chapters-tunnel` user service, and deploys the hub again with a binding for each machine: a Worker can
+only use the bindings it was deployed with. After that, `chapters open` prints an **Away** link too.
+`chapters tunnel status` says how the link stands, and `chapters tunnel remove` undoes it. After a change to
+the hub's code, `chapters tunnel deploy` deploys it again without touching the machine's tunnel.
+
+Chapters checks every request from the hub itself, apart from Access:
+
+- The tunnel reaches the server on a port of its own, the server's port plus one, so a request from it never
+  passes for one from this machine.
+- Each request needs a sign-in token signed with your Access team's keys, for the hub's application, naming your
+  email.
+- Every machine shares the hub's origin, so the hub and the server both turn away requests started by another
+  site. A link from elsewhere may still open a page.
+- The hub has no `workers.dev` or preview address, which would skip the sign-in.
+
 ## How it works
 
 - **Server** (`src/server`): a local Node process on `127.0.0.1:4517` and `[::1]:4517`, linked to as
@@ -393,10 +437,10 @@ is down is sent nothing.
 ## Where things are kept
 
 `~/.local/share/chapters/` (or `$XDG_DATA_HOME/chapters`, or `$CHAPTERS_DATA_DIR`) holds the database, the access
-token, the Linear key, the editor checkouts, the server log, and under `asks/` the files of
-commits a question was asked about and the web pages each note's answers may open, each removed a day after it was
-last used, along with the sessions Claude Code kept of the questions under `~/.claude/projects/`. `CHAPTERS_PORT`
-changes the port.
+token, the Linear key, the editor checkouts, the server log, the tunnel's settings and token
+(`tunnel.json`, `tunnel-token`), and under `asks/` the files of commits a question was asked about and the web pages
+each note's answers may open, each removed a day after it was last used, along with the sessions Claude Code kept
+of the questions under `~/.claude/projects/`. `CHAPTERS_PORT` changes the port.
 
 In a repository, Chapters only adds refs of its own: `refs/chapters/pull/<number>` for a pull request's head, and
 `refs/chapters/reviewed/<sha>` to keep a commit you reviewed a file in, so what changed since can still be shown

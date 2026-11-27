@@ -28,6 +28,7 @@ import {
     stopService,
     uninstallService,
 } from "./service"
+import { tunnel } from "./tunnel"
 import { webPagesHook } from "./webPages"
 
 const USAGE = `Usage:
@@ -60,6 +61,17 @@ const USAGE = `Usage:
   chapters service install | uninstall
       Keep the server running as a systemd user service, so it outlives the terminal or agent thread that
       started it and comes back after a crash or a reboot.
+  chapters tunnel [--hub <address>] [--name <machine>] [--email <address>] [--cloudflared <path>]
+      Optional. Link this machine to the hub, so its reviews open from your phone at <hub>/<machine>/. It makes the
+      machine's Cloudflare tunnel and VPC service with the cf command, runs cloudflared beside the service, and
+      deploys the hub again. --hub is needed the first time. --name defaults to the machine's hostname.
+  chapters tunnel status | remove
+      Say how the link stands, or undo it: the tunnel, the VPC service, and the machine's place on the hub.
+  chapters tunnel deploy [--hub <address>]
+      Deploy the hub again from this checkout, after a change to its code. The machine's tunnel, cloudflared and
+      server are left as they are.
+  chapters tunnel login [--no-browser] | logout
+      Sign in to Cloudflare for the commands above, with a link and a code to approve on any device, and out.
 `
 
 async function open(args: string[]): Promise<void> {
@@ -256,6 +268,8 @@ async function main(): Promise<void> {
             return service(args[0])
         case "linear":
             return linear(args[0], args.slice(1))
+        case "tunnel":
+            return tunnel(args[0], args.slice(1))
         case "note":
             return note(args[0], args.slice(1))
         case "action":

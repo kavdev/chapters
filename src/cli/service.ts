@@ -6,12 +6,17 @@ import { homedir } from "node:os"
 import { join } from "node:path"
 import { promisify } from "node:util"
 
-import { projectRoot } from "../server/paths"
+import { projectRoot, tunnelTokenFile } from "../server/paths"
 
 const run = promisify(execFile)
 
 const UNIT_NAME = "chapters.service"
-const unitFile = join(process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config"), "systemd", "user", UNIT_NAME)
+const unitDirectory = join(process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config"), "systemd", "user")
+const unitFile = join(unitDirectory, UNIT_NAME)
+
+/** The unit that keeps cloudflared running, for a machine linked to the hub with `chapters tunnel`. */
+const TUNNEL_UNIT_NAME = "chapters-tunnel.service"
+const tunnelUnitFile = join(unitDirectory, TUNNEL_UNIT_NAME)
 
 /** Whether the server is set up as a systemd user service on this machine. */
 export function isServiceInstalled(): boolean {
@@ -96,3 +101,54 @@ export function restartService(): Promise<unknown> {
 }
 
 export const serviceUnitFile = unitFile
+
+/**
+ * cloudflared, connecting out to Cloudflare with this machine's tunnel token. It reads the token from its file, so
+ * the token is in no command line and no unit file. It retries by itself while the network is down, and systemd
+ * starts it again if it stops.
+ */
+function tunnelUnitText(cloudflared: string): string {
+    return [
+        "[Unit]",
+        "Description=Chapters tunnel to the hub (cloudflared)",
+        "",
+        "[Service]",
+        `ExecStart=${unitValue(cloudflared)} tunnel --no-autoupdate run --token-file ${unitValue(tunnelTokenFile())}`,
+        "Restart=always",
+        "RestartSec=5",
+        "",
+        "[Install]",
+        "WantedBy=default.target",
+        "",
+    ].join("\n")
+}
+
+export async function installTunnelService(cloudflared: string): Promise<void> {
+    await mkdir(unitDirectory, { recursive: true })
+    await writeFile(tunnelUnitFile, tunnelUnitText(cloudflared))
+    await systemctl("daemon-reload")
+    await systemctl("enable", "--now", TUNNEL_UNIT_NAME)
+    await systemctl("restart", TUNNEL_UNIT_NAME)
+}
+
+export async function uninstallTunnelService(): Promise<void> {
+    if (!existsSync(tunnelUnitFile)) {
+        return
+    }
+
+    await systemctl("disable", "--now", TUNNEL_UNIT_NAME).catch(() => undefined)
+    await rm(tunnelUnitFile, { force: true })
+    await systemctl("daemon-reload")
+}
+
+/** systemd's word for the tunnel unit's state: `active`, `inactive`, `failed`, or `not installed`. */
+export async function tunnelServiceState(): Promise<string> {
+    if (!existsSync(tunnelUnitFile)) {
+        return "not installed"
+    }
+
+    // `is-active` exits non-zero for anything but active, and still prints the state.
+    const result = await systemctl("is-active", TUNNEL_UNIT_NAME).catch((error: { stdout?: string }) => error)
+
+    return result.stdout?.trim() || "unknown"
+}

@@ -4,3 +4,8 @@ src/server/generated/
 *.db
 *.db-journal
 .env
+
+# The hub: its deploy tools, their output, and the values `chapters tunnel` writes for a deploy.
+.cloudflare/
+.wrangler/
+hub/deploy.json
