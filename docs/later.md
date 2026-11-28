@@ -112,3 +112,30 @@ Linear without it. Put off on 2026-11-27, when going through the notes one by on
   writes no comments yet.
 - A commit can name several tickets ("ENG-4089 ENG-4159 ENG-4190 ENG-4225"), so the action has to ask which one,
   or offer each.
+
+## Notifications when an answer or a guide is ready
+
+**What:** a notification when something Chapters was waiting on is done: an agent replied under a note, Claude
+answered a question, or a guide was written. On the phone it comes through the app the hub installs, and on the
+desktop through the browser, so a review doesn't have to stay open, or be reopened, to see whether it happened.
+A tap opens the review on the note, or on the chapter.
+
+**Why it waits:** the first round of the app was installing it on the phone's home screen, so a review opens full
+screen from an icon. Notifications need a service worker in the page, a subscription for each browser, and every
+machine able to send them. Put off on 2026-11-28, when the install was taken up.
+
+**What would bring it back:** reopening a review to see whether an answer or a guide came in, or missing a reply
+for hours because nothing said it was there.
+
+**What was already worked out:**
+
+- Each machine sends its own notifications with Web Push, outward through the browser's push service (Google's,
+  for Chrome). The machine only makes outgoing requests, as cloudflared does, so nothing is opened up.
+- A browser holds one push subscription for each site and key, and every machine is on the hub's one site. So
+  every machine has to sign with the same VAPID key pair, which `chapters tunnel` would give each machine it links.
+  A machine keeps the subscriptions of the browsers that turned notifications on, and sends to each.
+- A page at `chapters.localhost` is a site of its own, and a secure one, so the desktop's browser can subscribe
+  there too, with the machine's own key.
+- The page asks for permission from a switch, never by itself on load. Chrome has begun taking the permission
+  back from sites that send much and get little attention; installed apps are said to be spared.
+- Links that open a review on a note already exist (`#review=…&note=…`, as `chapters note reply` prints them).
