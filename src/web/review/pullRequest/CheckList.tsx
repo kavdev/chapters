@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from "react"
 
 import { CHECK_STATES_BY_WEIGHT, type PullRequestCheck } from "../../../shared/pullRequest"
 import { ChevronDownIcon, ExternalLinkIcon } from "../../icons"
+import { useKeptInside } from "../../useKeptInside"
 
 import { CheckStateIcon } from "./CheckStateIcon"
 import styles from "./PullRequestPage.module.css"
@@ -22,11 +23,14 @@ export function CheckList(props: {
 }) {
     const { isOpen, onSetOpen } = props
     const container = useRef<HTMLSpanElement>(null)
+    const list = useRef<HTMLUListElement>(null)
     const sorted = [...props.checks].sort(
         (left, right) =>
             CHECK_STATES_BY_WEIGHT.indexOf(left.state) - CHECK_STATES_BY_WEIGHT.indexOf(right.state) ||
             left.name.localeCompare(right.name),
     )
+
+    useKeptInside(list, isOpen)
 
     useEffect(() => {
         if (!isOpen) {
@@ -58,7 +62,7 @@ export function CheckList(props: {
             </button>
 
             {isOpen && (
-                <ul className={styles.checks} data-appears="below">
+                <ul ref={list} className={styles.checks} data-appears="below">
                     {sorted.map((check, position) => {
                         const content = (
                             <>

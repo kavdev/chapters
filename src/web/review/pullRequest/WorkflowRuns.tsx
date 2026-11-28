@@ -78,15 +78,18 @@ function WorkflowRun(props: {
     return (
         <li className={styles.workflowRun}>
             <CheckStateIcon state={state ?? "skipped"} label={state ? undefined : "Not run"} />
-            <span className={styles.checkName}>{workflows.starts}</span>
-            <span className={styles.checkWorkflow}>
-                {isStarting ? "Starting" : own.length > 0 ? describeChecks(own) : "Not run on this commit"}
-                {!workflows.takesItselfOff && !isOn && (
-                    <>
-                        {" "}
-                        · adds <code>{label.name}</code>, which stays on
-                    </>
-                )}
+            {/* The name, then how it went, wrapping under it when the list is narrow. */}
+            <span className={styles.workflowRunText}>
+                <span className={styles.checkName}>{workflows.starts}</span>{" "}
+                <span className={styles.workflowRunState}>
+                    {isStarting ? "Starting" : own.length > 0 ? describeChecks(own) : "Not run on this commit"}
+                    {!workflows.takesItselfOff && !isOn && (
+                        <>
+                            {" "}
+                            · adds <code>{label.name}</code>, which stays on
+                        </>
+                    )}
+                </span>
             </span>
             <button
                 type="button"

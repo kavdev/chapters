@@ -606,7 +606,7 @@ a.stackEntry:hover {
     color: var(--muted);
 }
 
-/* The list of checks, dropped down from the button. A long one scrolls. */
+/* The list of checks, dropped down from the button and kept on the page. A long one scrolls. */
 .checks {
     position: absolute;
     top: calc(100% + 6px);
@@ -614,7 +614,7 @@ a.stackEntry:hover {
     z-index: 30;
     width: max-content;
     min-width: 280px;
-    max-width: min(520px, 80vw);
+    max-width: min(520px, calc(100vw - 16px));
     max-height: min(420px, 60vh);
     padding: 4px;
     overflow-y: auto;
@@ -642,8 +642,12 @@ a.check:hover {
     overflow-wrap: anywhere;
 }
 
+/* A workflow's name gives way before the check's own: it is cut short rather than squeeze it. */
 .checkWorkflow {
     flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
     color: var(--muted);
     font-size: 12px;
     white-space: nowrap;
@@ -675,6 +679,18 @@ a.check:hover {
     align-items: center;
     gap: 9px;
     padding: 4px 8px;
+}
+
+.workflowRunText {
+    flex: 1;
+    min-width: 0;
+}
+
+/* As far from the name as a check's workflow is from the check's, with the space between them. */
+.workflowRunState {
+    margin-left: 5px;
+    color: var(--muted);
+    font-size: 12px;
 }
 
 .workflowRunsNote {
