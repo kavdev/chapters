@@ -4,7 +4,7 @@ import { CopyButton } from "../CopyButton"
 import { formatDate, formatDay, shortSha } from "../format"
 
 import styles from "./CommitMessage.module.css"
-import { MoveTicketButton, TicketChip } from "./tickets/TicketChip"
+import { TicketDetailsChip } from "./tickets/TicketChip"
 import { splitAtTickets } from "./tickets/tickets"
 
 /**
@@ -25,8 +25,8 @@ function splitTrailers(body: string): { prose: string; trailers: string[] } {
 
 /**
  * The commit's subject and body in full, then its trailers, and under them the byline: who wrote it, when, its
- * SHA, and the Linear tickets its message names, each with its status. A ticket that has not been taken into
- * review yet has the button that does so beside it.
+ * SHA, and the Linear tickets its message names, each with its status. Pressing a ticket's chip opens its details,
+ * with the button that takes it into review while it is not there yet.
  */
 export function CommitMessage(props: { commit: CommitSummary; tickets: readonly Ticket[] }) {
     const { commit } = props
@@ -55,10 +55,7 @@ export function CommitMessage(props: { commit: CommitSummary; tickets: readonly 
                 {commit.isMerge && " · Merge commit, shown against its first parent"}
                 {props.tickets.map((ticket) => (
                     <span key={ticket.identifier} className={styles.ticket}>
-                        <TicketChip ticket={ticket} />
-                        {ticket.stage === "beforeReview" && (
-                            <MoveTicketButton identifier={ticket.identifier} move="inReview" />
-                        )}
+                        <TicketDetailsChip ticket={ticket} isShortOnPhone />
                     </span>
                 ))}
             </p>

@@ -10,6 +10,8 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
+    /* Narrower than itself, it cuts its state short rather than run out of the line. */
+    max-width: 100%;
     padding: 0 8px;
     border: 1px solid var(--border-strong);
     border-radius: var(--radius-full);
@@ -21,12 +23,91 @@
     white-space: nowrap;
 }
 
-.chip:hover {
+.chip:hover,
+.chip[aria-expanded="true"] {
     background: var(--hover);
 }
 
 .state {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
     color: var(--muted);
+}
+
+/* On a phone the chip is the dot and the id: its details say the state. */
+:global(:root[data-phone]) .shortOnPhone .state {
+    display: none;
+}
+
+/* The chip and, hanging from it while they are open, its details. */
+.detailsHolder {
+    position: relative;
+    display: inline-flex;
+    max-width: 100%;
+}
+
+/* The details, a popover of the page's own kind. They are moved left when they open, to stay on the page. */
+.details {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: min(300px, calc(100vw - 32px));
+    padding: 10px 12px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--overlay);
+    box-shadow: var(--shadow-high);
+    color: var(--text);
+    font-size: 13px;
+    line-height: 1.45;
+    text-align: start;
+    white-space: normal;
+    overflow-wrap: break-word;
+    cursor: auto;
+}
+
+.detailsState {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.detailsTitle {
+    color: var(--text-strong);
+    font-weight: var(--weight-medium);
+}
+
+.detailsActions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+}
+
+.linearLink {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--muted);
+    font-size: 12px;
+    text-decoration: none;
+}
+
+.linearLink:hover {
+    color: var(--text);
+}
+
+.linearLink svg {
+    flex: none;
+    width: 12px;
+    height: 12px;
 }
 
 .move {

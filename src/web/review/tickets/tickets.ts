@@ -37,6 +37,22 @@ export function runsByTicket(commits: readonly CommitSummary[], tickets: readonl
 }
 
 /**
+ * A review's tickets with those of one relation ("Closes", "Part of") together, in the order each relation first
+ * comes, and whether each is the first of its relation. A narrow list shows a relation once, over its tickets.
+ */
+export function groupedByRelation<Tied extends { relation: string }>(
+    tickets: readonly Tied[],
+): { ticket: Tied; isFirstOfRelation: boolean }[] {
+    const relations = [...new Set(tickets.map((ticket) => ticket.relation))]
+
+    return relations.flatMap((relation) =>
+        tickets
+            .filter((ticket) => ticket.relation === relation)
+            .map((ticket, position) => ({ ticket, isFirstOfRelation: position === 0 })),
+    )
+}
+
+/**
  * A text cut at the ids of the given tickets: the stretches of plain text as strings, and each id as its ticket.
  * It is how a subject is drawn with its ticket ids set apart from the words around them.
  */

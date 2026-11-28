@@ -4,7 +4,14 @@ import type { CommitSummary, FileChange, FileMark, ReadyReviewSnapshot } from ".
 import { buildMarkIndex } from "../../../shared/reviewState"
 import type { Ticket } from "../../../shared/ticket"
 
-import { offersOfMark, runsByTicket, splitAtTickets, ticketsCompletedBy, ticketsOfCommit } from "./tickets"
+import {
+    groupedByRelation,
+    offersOfMark,
+    runsByTicket,
+    splitAtTickets,
+    ticketsCompletedBy,
+    ticketsOfCommit,
+} from "./tickets"
 
 function file(path: string): FileChange {
     return { path, previousPath: null, status: "modified", additions: 1, deletions: 0, isBinary: false, diffKey: path }
@@ -126,6 +133,22 @@ describe("splitAtTickets", () => {
     it("leaves a text without tickets whole", () => {
         expect(splitAtTickets("Moved the helpers.", tickets)).toEqual(["Moved the helpers."])
         expect(splitAtTickets("Fixed it. ENG-1", [])).toEqual(["Fixed it. ENG-1"])
+    })
+})
+
+describe("groupedByRelation", () => {
+    it("puts the tickets of one relation together, in the order the relations first come", () => {
+        const tied = [
+            { identifier: "ENG-1", relation: "Closes" },
+            { identifier: "ENG-2", relation: "Part of" },
+            { identifier: "ENG-3", relation: "Closes" },
+        ]
+
+        expect(groupedByRelation(tied).map((entry) => [entry.ticket.identifier, entry.isFirstOfRelation])).toEqual([
+            ["ENG-1", true],
+            ["ENG-3", false],
+            ["ENG-2", true],
+        ])
     })
 })
 

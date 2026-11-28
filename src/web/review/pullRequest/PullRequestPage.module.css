@@ -354,20 +354,27 @@
 }
 
 /*
- * One line per ticket: how it is tied, its chip, its title, and at the right the button that moves it. Every
- * line has the four cells, with an empty one where there is no button, so the columns line up down the list.
+ * Each tie is a heading over its tickets, and each ticket a line: its chip and its title. Pressing the chip opens
+ * the ticket's details, which hold the button that moves it.
  */
 .tickets {
     display: grid;
-    grid-template-columns: max-content max-content minmax(0, 1fr) max-content;
-    /* Every row as high as one with a button in it, so the list keeps one rhythm. */
+    grid-template-columns: max-content minmax(0, 1fr);
+    /* Every row as high as the others, so the list keeps one rhythm. */
     grid-auto-rows: 22px;
     align-items: center;
     gap: 6px 10px;
 }
 
 .ticketRelation {
+    grid-column: 1 / -1;
     color: var(--muted);
+    font-size: 12px;
+}
+
+/* Every ticket carries its tie, and only the first of a tie shows it. */
+.repeatedRelation {
+    display: none;
 }
 
 .tickets li {
@@ -375,14 +382,8 @@
 }
 
 /* A chip keeps its own width instead of filling the column the longest chip sets. */
-.tickets li > a {
+.ticketChip {
     justify-self: start;
-}
-
-.ticketAction {
-    display: flex;
-    align-items: center;
-    gap: 8px;
 }
 
 .ticketTitle {
@@ -391,6 +392,22 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     color: var(--muted);
+}
+
+/* The list is measured on its own, so a narrow pane on a computer is laid out as a phone is. */
+.ticketsWidth {
+    container-type: inline-size;
+}
+
+/* Too narrow for a title beside the chip: the chip has the line, and the title is in its details. */
+@container (max-width: 320px) {
+    .tickets {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .ticketTitle {
+        display: none;
+    }
 }
 
 /* A link inside a row's sentence. */

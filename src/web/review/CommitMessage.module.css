@@ -30,7 +30,7 @@
     font-size: 12px;
 }
 
-/* A ticket after the SHA, set a little apart from it, with the button that takes it into review. */
+/* A ticket after the SHA, set a little apart from it. */
 .ticket {
     display: inline-flex;
     align-items: center;
