@@ -407,6 +407,15 @@ only use the bindings it was deployed with. After that, `chapters open` prints a
 `chapters tunnel status` says how the link stands, and `chapters tunnel remove` undoes it. After a change to
 the hub's code, `chapters tunnel deploy` deploys it again without touching the machine's tunnel.
 
+The hub also installs as an app. On Android, open it in Chrome and pick **Install app** from Chrome's menu, or
+**Add to home screen** and then **Install**. The app opens on the list of machines, full screen, and every machine's reviews are in it.
+Install it from Chrome even if you browse in another browser. Only Chrome makes it an Android app, and Android
+then opens the hub's links in it, so an **Away** link tapped in another app opens there. Edge and other browsers
+can only add a shortcut, and the links go on opening in the browser.
+On a narrow screen a review is laid out for it: the chapter list slides in from the toolbar's list button, the
+toolbar shows how much of the chapter and the review is left, and a tap on a line number asks whether to write a
+note, ask Claude or comment on GitHub.
+
 Chapters checks every request from the hub itself, apart from Access:
 
 - The tunnel reaches the server on a port of its own, the server's port plus one, so a request from it never

@@ -74,17 +74,26 @@ function bootScript(build: { script: string; styles: string[] }): string {
 }
 
 /**
- * The page served to a browser tab. Its addresses are relative, so they also work under the machine's path on the
- * hub.
+ * The page a browser opens. Its addresses are relative, so they also work under the machine's path on the hub.
+ * Through the hub it is also a page of the app the hub installs on a phone, so it links the hub's manifest, which
+ * is at the root of the hub's address. A browser reads a manifest without cookies unless told to, and Access turns
+ * away a request without its own.
  */
-const BROWSER_PAGE = `<!doctype html>
+function browserPage(isThroughHub: boolean): string {
+    const manifest = isThroughHub
+        ? `\n        <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />`
+        : ""
+
+    return `<!doctype html>
 <html lang="en">
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafafb" />
+        <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111212" />
         <title>Chapters</title>
         <link rel="icon" type="image/png" sizes="64x64" href="favicon.png" />
-        <link rel="icon" type="image/svg+xml" href="logo.svg" />
+        <link rel="icon" type="image/svg+xml" href="logo.svg" />${manifest}
     </head>
     <body>
         <div id="root"></div>
@@ -92,6 +101,7 @@ const BROWSER_PAGE = `<!doctype html>
     </body>
 </html>
 `
+}
 
 const NOT_BUILT_SCRIPT = `document.getElementById("root").textContent =
     "Chapters has not been built yet. Run \\"npm run build\\" in its checkout, then reload."
@@ -276,7 +286,7 @@ export function createAppServer(options: AppServerOptions): Server {
         } else if (path === "/" || path === "/index.html") {
             const socketOrigin = hubOrigin ? hubOrigin.replace(/^http/, "ws") : `ws://${request.headers.host ?? ""}`
             response.setHeader("Content-Security-Policy", pagePolicy(socketOrigin))
-            send(response, 200, CONTENT_TYPES[".html"] as string, BROWSER_PAGE)
+            send(response, 200, CONTENT_TYPES[".html"] as string, browserPage(tunnel !== undefined))
         } else if (path === "/favicon.ico") {
             // Browsers ask for this path by themselves. The icon is a PNG, which they accept under this name.
             void serveBuiltFile("/favicon.png", response)

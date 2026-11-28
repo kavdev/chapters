@@ -6,7 +6,12 @@
  *
  * A Worker can only use the bindings it was deployed with, so `chapters tunnel` deploys the hub again each time it
  * links or removes a machine. The list of machines comes with that deploy, in `MACHINES`.
+ *
+ * The hub is also an app that installs on a phone's home screen: `/manifest.webmanifest` and the icons it names.
+ * It opens on the list of machines, and every machine's pages are part of it.
  */
+
+import { ICONS } from "./icons"
 
 type Machine = {
     /** The machine's path on the hub: `boat` is at `/boat/`. */
@@ -157,13 +162,17 @@ async function listPage(env: Env, request: Request): Promise<Response> {
         ? `<ul>${rows.join("")}</ul>`
         : '<p class="notice">No machine is linked yet. Run <code>chapters tunnel</code> on one.</p>'
     const logo = `data:image/svg+xml,${encodeURIComponent(env.LOGO)}`
+    // A browser reads a manifest without cookies unless told to, and Access turns away a request without its own.
     const page = `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#efeff0" />
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#09090a" />
 <title>Chapters</title>
 <link rel="icon" type="image/svg+xml" href="${logo}" />
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
 <style>${PAGE_STYLE}</style>
 </head>
 <body>
@@ -185,6 +194,48 @@ ${list}
     })
 }
 
+/** The color of the bar a phone draws above the app, as the page under it has: Chapters' dark pane. */
+const THEME_COLOR = "#111212"
+
+/** What installs the hub as an app. Nothing in it is about a machine. */
+const MANIFEST = {
+    id: "/",
+    name: "Chapters",
+    short_name: "Chapters",
+    description: "Commit-by-commit code reviews, on every machine you've linked.",
+    start_url: "/",
+    scope: "/",
+    display: "standalone",
+    background_color: THEME_COLOR,
+    theme_color: THEME_COLOR,
+    icons: [
+        { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+        { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+        { src: "/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+    ],
+}
+
+/** The manifest or an icon, when the request is for one of them. They are the same for anyone signed in. */
+function appFile(pathname: string): Response | null {
+    if (pathname === "/manifest.webmanifest") {
+        return new Response(JSON.stringify(MANIFEST), {
+            headers: { "Content-Type": "application/manifest+json", "Cache-Control": "no-cache" },
+        })
+    }
+
+    const icon = ICONS[pathname]
+    if (icon) {
+        return new Response(
+            Uint8Array.from(atob(icon), (character) => character.charCodeAt(0)),
+            {
+                headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400" },
+            },
+        )
+    }
+
+    return null
+}
+
 function plain(status: number, text: string): Response {
     return new Response(`${text}\n`, { status, headers: { "Content-Type": "text/plain; charset=utf-8" } })
 }
@@ -192,6 +243,13 @@ function plain(status: number, text: string): Response {
 export default {
     async fetch(request: Request, env: Env): Promise<Response> {
         const url = new URL(request.url)
+        // The browser reads these by itself to install the app, not always as a page of the hub would, and they
+        // say nothing of a machine. No machine's name has a dot, so they never stand in for one.
+        const file = request.method === "GET" ? appFile(url.pathname) : null
+        if (file) {
+            return file
+        }
+
         if (!isFromHubPage(request, url.origin)) {
             return plain(403, "This request came from another site, so the hub turned it away.")
         }
