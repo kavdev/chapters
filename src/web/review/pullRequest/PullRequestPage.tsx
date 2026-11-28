@@ -212,7 +212,9 @@ export function PullRequestPage(props: PullRequestPageProps) {
                 >
                     <SidebarIcon />
                 </button>
-                <span className={paneStyles.position}>Pull request{overview ? ` #${overview.number}` : ""}</span>
+                <span className={`${paneStyles.position} ${styles.toolbarTitle}`}>
+                    Pull request{overview ? ` #${overview.number}` : ""}
+                </span>
                 {props.isStale && !props.error && (
                     <span className={styles.refreshing}>
                         <Spinner /> Checking GitHub…
@@ -221,12 +223,12 @@ export function PullRequestPage(props: PullRequestPageProps) {
                 <span className={paneStyles.spacer} />
                 {overview?.linearReviewUrl && (
                     <a className={styles.toolbarLink} href={overview.linearReviewUrl} target="_blank" rel="noreferrer">
-                        Open in Linear <ExternalLinkIcon />
+                        <span className={styles.toolbarLinkWords}>Open in </span>Linear <ExternalLinkIcon />
                     </a>
                 )}
                 {overview && (
                     <a className={styles.toolbarLink} href={overview.url} target="_blank" rel="noreferrer">
-                        Open on GitHub <ExternalLinkIcon />
+                        <span className={styles.toolbarLinkWords}>Open on </span>GitHub <ExternalLinkIcon />
                     </a>
                 )}
                 <button type="button" className={paneStyles.toolbarButton} onClick={props.onClose}>

@@ -585,6 +585,13 @@ summary.heading {
 }
 
 /* Starts a note on a whole file or commit, from its header. With the ask key held it is Claude's orange. */
+/* The button's place in a header, which the menu a tap opens hangs from. */
+.noteButtonPlace {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+}
+
 .noteButton {
     display: grid;
     flex: none;
@@ -718,4 +725,75 @@ summary.heading {
 
 .pending a {
     text-decoration: underline;
+}
+
+/*
+ * The menu a tap on a line or a note button opens on a touch screen: a note, a question to Claude, or a comment
+ * on GitHub. In a diff it is drawn under the line, where the box will open. Under a button it hangs from it.
+ */
+.kindMenu {
+    width: 240px;
+    margin: 6px 12px 8px;
+    padding: 4px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--overlay);
+    box-shadow: var(--shadow-high);
+    color: var(--text);
+    font: var(--weight-normal) 13px/1.5 var(--font-sans);
+    white-space: normal;
+}
+
+.kindMenu.floating {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 10;
+    margin: 0;
+}
+
+.kindHeading {
+    padding: 4px 10px 2px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.kindOption {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: var(--control-height);
+    padding: 0 10px;
+    border-radius: var(--radius);
+    font-weight: var(--weight-medium);
+}
+
+.kindOption:hover:not(:disabled) {
+    background: var(--menu-hover);
+}
+
+.kindOption svg {
+    flex: none;
+    width: 16px;
+    height: 16px;
+}
+
+.kindAsk {
+    color: var(--claude);
+}
+
+.kindComment {
+    color: var(--github);
+}
+
+.kindOption:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.kindRefusal {
+    padding: 0 10px 6px;
+    color: var(--muted);
+    font-size: 12px;
 }

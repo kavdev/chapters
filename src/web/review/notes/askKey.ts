@@ -32,22 +32,38 @@ export function heldMode(): ComposerMode {
     return held
 }
 
-/** Follows the keys for as long as a review is on screen. Returns what stops it. */
+let wasPressedByTouch = false
+
+/**
+ * Whether the last press was a finger's or a pen's. No key can be held with one, so what a press on a line or a
+ * note button starts is asked for in a menu instead.
+ */
+export function wasTouch(): boolean {
+    return wasPressedByTouch
+}
+
+/** Follows the keys, and what the last press was made with, for as long as a review is on screen. */
 export function watchAskKey(): () => void {
     const follow = (event: KeyboardEvent | PointerEvent): void => setHeld(modeOf(event))
     const release = (): void => setHeld("note")
+    const notePress = (event: PointerEvent): void => {
+        wasPressedByTouch = event.pointerType === "touch" || event.pointerType === "pen"
+    }
 
     window.addEventListener("keydown", follow)
     window.addEventListener("keyup", follow)
     // A key let go while another window had the keyboard is noticed when the pointer next moves here.
     window.addEventListener("pointermove", follow)
     window.addEventListener("blur", release)
+    // Before anything on the page hears the press, so that it can ask.
+    window.addEventListener("pointerdown", notePress, true)
 
     return () => {
         window.removeEventListener("keydown", follow)
         window.removeEventListener("keyup", follow)
         window.removeEventListener("pointermove", follow)
         window.removeEventListener("blur", release)
+        window.removeEventListener("pointerdown", notePress, true)
         release()
     }
 }

@@ -77,3 +77,12 @@
 .write:hover {
     background: var(--hover);
 }
+
+/*
+ * A phone's header has 8px at its sides, not 20px. The band reaches only that far past them, or the pane would
+ * scroll sideways.
+ */
+:global(:root[data-phone]) .guide {
+    margin: 0 -8px;
+    padding-inline: 10px;
+}

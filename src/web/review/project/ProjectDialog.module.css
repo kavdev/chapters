@@ -32,6 +32,11 @@
     gap: 8px;
 }
 
+/* The projects to choose among, when there are several. They run on with the rest of the header but on a phone. */
+.projects {
+    display: contents;
+}
+
 /* A count of tickets beside the bar, with a dot in the color of its part of the bar. */
 .needCount {
     display: inline-flex;
@@ -406,4 +411,33 @@ img.avatar {
     border-top: 1px solid var(--border);
     color: var(--muted);
     font-size: 12px;
+}
+
+/*
+ * On a phone the header's first line is the project's name, which wraps within its place, then the link to
+ * Linear and Close at the end. Several projects go to a line of their own under it.
+ */
+:global(:root[data-phone]) .title {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+:global(:root[data-phone]) .projects {
+    display: flex;
+    flex-wrap: wrap;
+    flex-basis: 100%;
+    order: 1;
+    gap: 6px;
+}
+
+:global(:root[data-phone]) .projects:empty,
+:global(:root[data-phone]) .outWords {
+    display: none;
+}
+
+/* On a phone it takes the whole screen but for a margin, which shows it is over the page. */
+:global(:root[data-phone]) .dialog {
+    width: calc(100vw - 16px);
+    height: calc(100dvh - 16px);
 }

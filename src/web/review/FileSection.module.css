@@ -257,3 +257,48 @@
     line-height: 18px;
     white-space: nowrap;
 }
+
+/* What the header says about the file besides its name: one run with the rest of the header, except on a phone. */
+.chips {
+    display: contents;
+}
+
+/*
+ * On a phone the header's first line is the file and what can be done with it, its Reviewed box without the
+ * word. What it says about the file goes to a second line, when there is anything to say.
+ */
+:global(:root[data-phone]) .header {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+}
+
+:global(:root[data-phone]) .chips {
+    display: flex;
+    flex-wrap: wrap;
+    flex-basis: 100%;
+    order: 1;
+    gap: 4px 6px;
+    padding: 0 0 2px 4px;
+}
+
+:global(:root[data-phone]) .chips:empty {
+    display: none;
+}
+
+:global(:root[data-phone]) .reviewedWord {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+:global(:root[data-phone]) .reviewed {
+    padding: 4px;
+}
+
+:global(:root[data-phone]) .reviewed input {
+    width: 20px;
+    height: 20px;
+}

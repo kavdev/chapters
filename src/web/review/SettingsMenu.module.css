@@ -55,8 +55,8 @@
     top: calc(100% + 6px);
     right: 0;
     z-index: 10;
-    /* Wide enough that most actions in the list of keys take one line. */
-    width: 330px;
+    /* Wide enough that most actions in the list of keys take one line, and no wider than a phone. */
+    width: min(330px, calc(100vw - 16px));
     padding: 6px;
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
@@ -107,4 +107,40 @@
 
 .shortcuts dd {
     margin: 0;
+}
+
+/* On a phone, what the toolbar has no room for: the commit's notes and folding every file. */
+.action {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: var(--control-height);
+    padding: 0 8px;
+    border-radius: var(--radius);
+    font-weight: var(--weight-medium);
+}
+
+.action:hover {
+    background: var(--menu-hover);
+}
+
+.ask {
+    color: var(--claude);
+}
+
+.github {
+    color: var(--github);
+}
+
+/* The diff layout switch, as a row of the menu, set off from the actions above it. */
+.layout {
+    margin-top: 4px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+    border-radius: 0;
+    cursor: default;
+}
+
+.layout:hover {
+    background: none;
 }

@@ -113,3 +113,8 @@
         display: none;
     }
 }
+
+/* On a phone the pane has square corners, and so has the bar at its foot. */
+:global(:root[data-phone]) .bar {
+    border-radius: 0;
+}

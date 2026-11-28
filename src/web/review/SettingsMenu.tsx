@@ -4,13 +4,27 @@ import type { Settings, SettingsPatch } from "../../shared/review"
 
 import { SettingsIcon } from "../icons"
 import { Keys } from "../Keys"
+import { isTouchScreen } from "../phone"
 import { useShortcuts } from "../useShortcuts"
 
 import styles from "./SettingsMenu.module.css"
 
+/** Something the toolbar does that a phone's toolbar has no room for, offered in the menu instead. */
+export type MenuAction = {
+    label: string
+    /** Claude's orange for what asks Claude, GitHub's violet for what is posted there. */
+    tone?: "ask" | "github"
+    onSelect: () => void
+}
+
 type SettingsMenuProps = {
     settings: Settings
     onChange: (changes: SettingsPatch) => void
+    /**
+     * In the phone layout: what the toolbar would hold if it had room. The menu then starts with these, and has the
+     * diff layout switch inside it instead of beside it. On a touch screen it leaves out the list of keys.
+     */
+    phoneActions?: MenuAction[]
 }
 
 type ToggleKey =
@@ -114,22 +128,27 @@ export function SettingsMenu(props: SettingsMenuProps) {
         }
     }, [isOpen])
 
+    const { phoneActions } = props
+    const layoutSwitch = (
+        <div className={styles.segmented} role="group" aria-label="Diff layout">
+            {(["split", "unified"] as const).map((diffStyle) => (
+                <button
+                    key={diffStyle}
+                    type="button"
+                    className={settings.diffStyle === diffStyle ? styles.selected : ""}
+                    aria-pressed={settings.diffStyle === diffStyle}
+                    title={`${diffStyle === "split" ? "Old and new side by side" : "Old and new in one column"} (U)`}
+                    onClick={() => onChange({ diffStyle })}
+                >
+                    {diffStyle === "split" ? "Split" : "Unified"}
+                </button>
+            ))}
+        </div>
+    )
+
     return (
         <div className={styles.container} ref={container}>
-            <div className={styles.segmented} role="group" aria-label="Diff layout">
-                {(["split", "unified"] as const).map((diffStyle) => (
-                    <button
-                        key={diffStyle}
-                        type="button"
-                        className={settings.diffStyle === diffStyle ? styles.selected : ""}
-                        aria-pressed={settings.diffStyle === diffStyle}
-                        title={`${diffStyle === "split" ? "Old and new side by side" : "Old and new in one column"} (U)`}
-                        onClick={() => onChange({ diffStyle })}
-                    >
-                        {diffStyle === "split" ? "Split" : "Unified"}
-                    </button>
-                ))}
-            </div>
+            {!phoneActions && layoutSwitch}
 
             <button
                 type="button"
@@ -146,6 +165,27 @@ export function SettingsMenu(props: SettingsMenuProps) {
 
             {isOpen && (
                 <div className={styles.menu} data-appears="below">
+                    {phoneActions && (
+                        <>
+                            {phoneActions.map((action) => (
+                                <button
+                                    key={action.label}
+                                    type="button"
+                                    className={`${styles.action} ${action.tone ? styles[action.tone] : ""}`}
+                                    onClick={() => {
+                                        setIsOpen(false)
+                                        action.onSelect()
+                                    }}
+                                >
+                                    {action.label}
+                                </button>
+                            ))}
+                            <div className={`${styles.option} ${styles.layout}`}>
+                                <span>Diff layout</span>
+                                {layoutSwitch}
+                            </div>
+                        </>
+                    )}
                     {TOGGLES.map((toggle) => (
                         <label key={toggle.key} className={styles.option}>
                             <span>{toggle.label}</span>
@@ -156,16 +196,18 @@ export function SettingsMenu(props: SettingsMenuProps) {
                             />
                         </label>
                     ))}
-                    <dl className={styles.shortcuts}>
-                        {SHORTCUTS.map(([keys, action]) => (
-                            <div key={keys}>
-                                <dt>
-                                    <Keys>{keys}</Keys>
-                                </dt>
-                                <dd>{action}</dd>
-                            </div>
-                        ))}
-                    </dl>
+                    {!(phoneActions && isTouchScreen()) && (
+                        <dl className={styles.shortcuts}>
+                            {SHORTCUTS.map(([keys, action]) => (
+                                <div key={keys}>
+                                    <dt>
+                                        <Keys>{keys}</Keys>
+                                    </dt>
+                                    <dd>{action}</dd>
+                                </div>
+                            ))}
+                        </dl>
+                    )}
                 </div>
             )}
         </div>

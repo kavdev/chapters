@@ -22,6 +22,15 @@
     height: 12px;
 }
 
+/*
+ * A phone's toolbar has room for the links and the way back, not for the words around them: the overview's own
+ * title says which pull request it is.
+ */
+:global(:root[data-phone]) .toolbarTitle,
+:global(:root[data-phone]) .toolbarLinkWords {
+    display: none;
+}
+
 /* The title and its lines on the left, what can be done on the right. Narrow, the actions go underneath. */
 .heading {
     display: flex;

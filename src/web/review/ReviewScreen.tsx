@@ -23,6 +23,7 @@ import { parseCommitComment, type ReviewThread } from "../../shared/reviewThread
 import { queryClient, trpc } from "../api"
 import { shortRef } from "../format"
 import { MessagePage } from "../MessagePage"
+import { useIsPhone, usePhoneDiffStyle } from "../phone"
 import { LoadingArea } from "../Skeleton"
 import { useShortcuts } from "../useShortcuts"
 
@@ -50,6 +51,7 @@ import type { NoteWalk, NoteWalkControls } from "./notes/NoteWalkBar"
 import { stackLink } from "./pullRequest/stackLink"
 import { offersOfMark, ticketsOfCommit, type TicketOffer } from "./tickets/tickets"
 import { TicketMoveDialog } from "./tickets/TicketMoveDialog"
+import { RailSheet } from "./RailSheet"
 import styles from "./ReviewScreen.module.css"
 
 /** How long the selection and folds sit unchanged before they are saved. */
@@ -591,6 +593,42 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
         }),
     )
 
+    // On a phone the diff has a layout of its own, one column unless switched, and the chapter list opens over the
+    // review instead of standing beside it. The settings the desktop goes by are left as they are.
+    const isPhone = useIsPhone()
+    const [phoneDiffStyle, setPhoneDiffStyle] = usePhoneDiffStyle()
+    const [isRailOpen, setIsRailOpen] = useState(false)
+    const viewSettings: Settings = isPhone
+        ? { ...settings, diffStyle: phoneDiffStyle, showRail: isRailOpen }
+        : settings
+    const showsRailColumn = !isPhone && settings.showRail
+
+    /** Changes settings, except that on a phone the diff layout and the chapter list are the phone's own. */
+    function changeSettings(changes: SettingsPatch): void {
+        if (!isPhone) {
+            saveSettings(changes)
+
+            return
+        }
+
+        const { diffStyle, showRail, ...others } = changes
+        if (diffStyle) {
+            setPhoneDiffStyle(diffStyle)
+        }
+        if (showRail !== undefined) {
+            setIsRailOpen(showRail)
+        }
+        if (Object.keys(others).length > 0) {
+            saveSettings(others)
+        }
+    }
+
+    /** Each chapter's progress, for the strip that stands for the chapters on a phone. */
+    const chapterProgress = useMemo(
+        () => snapshot.commits.map((commit) => commitProgress(markIndex, commit)),
+        [snapshot.commits, markIndex],
+    )
+
     // The rail's width: as it is being dragged right now, or as it was last left, or its usual share of the window.
     const workspace = useRef<HTMLDivElement>(null)
     const [draggedWidth, setDraggedWidth] = useState<number | null>(null)
@@ -688,47 +726,57 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
         })
     }
 
+    /** Runs what the rail asks for. On a phone the rail is over the review, and goes so the review shows. */
+    const fromRail =
+        <Args extends unknown[]>(action: (...args: Args) => void) =>
+        (...args: Args): void => {
+            setIsRailOpen(false)
+            action(...args)
+        }
+    const rail = (
+        <CommitRail
+            snapshot={snapshot}
+            markIndex={markIndex}
+            pinned={pinned}
+            isPinnedCurrent={isPinnedCurrent}
+            guideStates={guideStates}
+            groupByGuide={settings.groupByGuide}
+            groupByTicket={settings.groupByTicket}
+            foldsReviewed={settings.foldReviewed}
+            expansion={railExpansion}
+            tickets={tickets}
+            notes={notes}
+            threads={threads}
+            onSendNotes={fromRail(openSendNotes)}
+            onShowProject={hasProject ? fromRail(openProject) : undefined}
+            pullRequest={isPullRequest ? { overview: pullRequest, error: pullRequestError } : null}
+            isOverviewOpen={isOverviewOpen}
+            onOpenOverview={fromRail(() => setIsOverviewOpen(true))}
+            onAskForGuides={fromRail(askForAllGuides)}
+            onSetExpanded={setRailExpanded}
+            onPinCommit={fromRail(openCommit)}
+            onShowFile={fromRail((sha: string, path: string) => {
+                // A file of another commit opens that commit first. One already open stays as it is, so its diff
+                // is not swapped for a newer version by a click in the rail.
+                if (!(isPinnedCurrent && pinned.commit.sha === sha)) {
+                    setPinned((current) => pinCommit(snapshot, sha) ?? current)
+                }
+                setShownFile((current) => ({ path, request: (current?.request ?? 0) + 1 }))
+                setIsOverviewOpen(false)
+            })}
+        />
+    )
+
     return (
         <NotesProvider value={notesContext}>
             <div
                 ref={workspace}
-                className={`${styles.workspace} ${settings.showRail ? "" : styles.withoutRail}`}
+                className={`${styles.workspace} ${showsRailColumn ? "" : styles.withoutRail}`}
                 style={railWidth === null ? undefined : ({ "--rail-width": `${railWidth}px` } as CSSProperties)}
             >
-                {settings.showRail && (
-                    <CommitRail
-                        snapshot={snapshot}
-                        markIndex={markIndex}
-                        pinned={pinned}
-                        isPinnedCurrent={isPinnedCurrent}
-                        guideStates={guideStates}
-                        groupByGuide={settings.groupByGuide}
-                        groupByTicket={settings.groupByTicket}
-                        foldsReviewed={settings.foldReviewed}
-                        expansion={railExpansion}
-                        tickets={tickets}
-                        notes={notes}
-                        threads={threads}
-                        onSendNotes={openSendNotes}
-                        onShowProject={hasProject ? openProject : undefined}
-                        pullRequest={isPullRequest ? { overview: pullRequest, error: pullRequestError } : null}
-                        isOverviewOpen={isOverviewOpen}
-                        onOpenOverview={() => setIsOverviewOpen(true)}
-                        onAskForGuides={askForAllGuides}
-                        onSetExpanded={setRailExpanded}
-                        onPinCommit={openCommit}
-                        onShowFile={(sha, path) => {
-                            // A file of another commit opens that commit first. One already open stays as it is,
-                            // so its diff is not swapped for a newer version by a click in the rail.
-                            if (!(isPinnedCurrent && pinned.commit.sha === sha)) {
-                                setPinned((current) => pinCommit(snapshot, sha) ?? current)
-                            }
-                            setShownFile((current) => ({ path, request: (current?.request ?? 0) + 1 }))
-                            setIsOverviewOpen(false)
-                        }}
-                    />
-                )}
-                {settings.showRail && (
+                {showsRailColumn && rail}
+                {isPhone && isRailOpen && <RailSheet onClose={() => setIsRailOpen(false)}>{rail}</RailSheet>}
+                {showsRailColumn && (
                     <div
                         className={`${styles.resizer} ${draggedWidth === null ? "" : styles.dragging}`}
                         role="separator"
@@ -783,7 +831,7 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
                         onSendNotes={openSendNotes}
                         onGoThroughNotes={noteWalk.onStart}
                         onShowProject={hasProject ? openProject : undefined}
-                        settings={settings}
+                        settings={viewSettings}
                         commitNumber={pinned.position + 1}
                         onClose={() => closeOverview(currentPath)}
                         onGoToChapter={(number) => {
@@ -792,14 +840,16 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
                                 openCommit(commit.sha)
                             }
                         }}
-                        onChangeSettings={saveSettings}
+                        onChangeSettings={changeSettings}
                     />
                 ) : (
                     <ChangePane
                         snapshot={snapshot}
                         pinned={pinned}
                         isPinnedCurrent={isPinnedCurrent}
-                        settings={settings}
+                        settings={viewSettings}
+                        chapterProgress={chapterProgress}
+                        reviewProgress={reviewProgress(markIndex, snapshot)}
                         foldOverrides={foldOverrides}
                         shownFile={shownFile}
                         groups={groups}
@@ -837,7 +887,7 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
                             }))
                         }
                         onToggleReviewed={toggleReviewed}
-                        onChangeSettings={saveSettings}
+                        onChangeSettings={changeSettings}
                     />
                 )}
 

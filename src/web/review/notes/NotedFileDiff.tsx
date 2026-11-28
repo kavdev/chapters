@@ -5,8 +5,10 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import type { LineSide, Note } from "../../../shared/note"
 import type { CommentableLines, ReviewThread } from "../../../shared/reviewThread"
 
-import { heldMode, modeOf } from "./askKey"
+import { heldMode, modeOf, wasTouch } from "./askKey"
 import { commentLines, isUnchangedOldSide, textOfLines } from "./lines"
+import { describePlace } from "./NoteCard"
+import { NoteKindMenu } from "./NoteKindMenu"
 import styles from "./Notes.module.css"
 import { NotesAt } from "./NotesAt"
 import { PostingCard } from "./PostingCard"
@@ -70,6 +72,9 @@ function DragCount(props: { lines: number }) {
  *
  * The diff also says which line the pointer is on, so a key can pick that line. A picked line is lit like a range
  * of one.
+ *
+ * A finger holds no key, so on a touch screen a tap on a line number, or a drag down the numbers, lights the lines
+ * and opens a menu under them that asks what to write. The box opens once that is answered.
  */
 export function NotedFileDiff(props: NotedFileDiffProps) {
     const { path, diff, editing } = props
@@ -84,6 +89,10 @@ export function NotedFileDiff(props: NotedFileDiffProps) {
 
     /** Why GitHub takes no comment on the line the pointer is on, or null when it does. */
     const [refusal, setRefusal] = useState<string | null>(null)
+
+    /** The lines a finger picked, while the menu under them asks what to write on them. */
+    const [choosing, setChoosing] = useState<LineRange | null>(null)
+    const choosingTaken = choosing && props.isPullRequest ? commentLines(diff, props.commentable, choosing) : null
 
     function startOn(range: LineRange, mode?: ComposerMode): void {
         let lines = range
@@ -178,10 +187,15 @@ export function NotedFileDiff(props: NotedFileDiffProps) {
             },
             onLineSelectionEnd: (selection: SelectedLineRange | null) => {
                 setDragged(null)
-                if (selection) {
+                if (selection && wasTouch()) {
+                    setChoosing(latest.current.rangeOf(selection))
+                } else if (selection) {
                     // The composer that is open keeps what it is, unless a key says what the words are to be.
                     const mode = heldMode()
                     latest.current.startOn(latest.current.rangeOf(selection), mode === "note" ? undefined : mode)
+                } else {
+                    // A second tap on the line the menu is open for lets go of it.
+                    setChoosing(null)
                 }
                 heldEnd.current = null
             },
@@ -214,11 +228,14 @@ export function NotedFileDiff(props: NotedFileDiffProps) {
         if (newNoteLines) {
             add(newNoteLines.side, newNoteLines.end)
         }
+        if (choosing) {
+            add(choosing.side, choosing.end)
+        }
 
         return [...places.values()]
-    }, [props.notes, props.threads, posting, newNoteLines])
+    }, [props.notes, props.threads, posting, newNoteLines, choosing])
 
-    const lit = dragged ?? newNoteLines ?? pickedLines
+    const lit = dragged ?? choosing ?? newNoteLines ?? pickedLines
 
     return (
         <>
@@ -253,9 +270,24 @@ export function NotedFileDiff(props: NotedFileDiffProps) {
                             entry.place.lines && groupKey(entry.place.lines.side, entry.place.lines.end) === key,
                     )
 
-                    // What GitHub's reviewers said about a line comes before the reader's own notes on it.
+                    const where = choosing && describePlace({ path, lines: { ...choosing, text: "" } })
+
+                    // What GitHub's reviewers said about a line comes before the reader's own notes on it. The menu
+                    // that asks what to write comes first of all, right under the line it is for.
                     return (
                         <>
+                            {choosing && where && groupKey(choosing.side, choosing.end) === key && (
+                                <NoteKindMenu
+                                    heading={where.charAt(0).toUpperCase() + where.slice(1)}
+                                    takesComment={props.isPullRequest}
+                                    refusal={choosingTaken && "reason" in choosingTaken ? choosingTaken.reason : null}
+                                    onChoose={(mode) => {
+                                        setChoosing(null)
+                                        startOn(choosing, mode)
+                                    }}
+                                    onDismiss={() => setChoosing(null)}
+                                />
+                            )}
                             {threads.map((thread) => (
                                 <ThreadCard key={thread.id} thread={thread} />
                             ))}
@@ -288,7 +320,11 @@ export function NotedFileDiff(props: NotedFileDiffProps) {
                                 const range = isAtOpenRange
                                     ? newNoteLines
                                     : { side: hovered.side, start: line, end: line }
-                                startOn(range, modeOf(event))
+                                if (wasTouch()) {
+                                    setChoosing(range)
+                                } else {
+                                    startOn(range, modeOf(event))
+                                }
                             }
                         }}
                     >

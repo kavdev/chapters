@@ -270,3 +270,8 @@
     color: var(--muted);
     font-size: 12px;
 }
+
+/* On a phone it takes the screen's width but for a margin, which shows it is over the page. */
+:global(:root[data-phone]) .dialog {
+    width: calc(100vw - 16px);
+}

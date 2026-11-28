@@ -137,6 +137,15 @@
     }
 }
 
+/*
+ * On a phone (`data-phone`, set by phone.ts) the controls are big enough for a finger, and the pane fills the
+ * screen instead of floating inside the window.
+ */
+:root[data-phone] {
+    --control-height: 36px;
+    --pane-inset: 0px;
+}
+
 *,
 *::before,
 *::after {
@@ -231,6 +240,13 @@ kbd {
     font-family: var(--font-sans);
     font-size: 10px;
     font-weight: var(--weight-medium);
+}
+
+/* A phone has no keys to press, so the buttons don't name them. A narrow window on a computer still does. */
+@media (pointer: coarse) {
+    :root[data-phone] kbd {
+        display: none;
+    }
 }
 
 /*

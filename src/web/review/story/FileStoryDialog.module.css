@@ -148,3 +148,9 @@
     padding: 24px 16px;
     color: var(--muted);
 }
+
+/* On a phone it takes the whole screen but for a margin, which shows it is over the page. */
+:global(:root[data-phone]) .dialog {
+    width: calc(100vw - 16px);
+    height: calc(100dvh - 16px);
+}

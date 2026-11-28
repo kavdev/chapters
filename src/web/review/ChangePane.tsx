@@ -13,14 +13,16 @@ import type {
     Settings,
     SettingsPatch,
 } from "../../shared/review"
-import type { FileReviewState } from "../../shared/reviewState"
+import type { FileReviewState, Progress } from "../../shared/reviewState"
 import type { Ticket } from "../../shared/ticket"
 import { trpc } from "../api"
 import { ChevronDownIcon, ChevronUpIcon, EditorIcon, SearchIcon, SidebarIcon } from "../icons"
 import { Markdown } from "../Markdown"
+import { isTouchScreen, useIsPhone } from "../phone"
 import { useShortcuts } from "../useShortcuts"
 
 import styles from "./ChangePane.module.css"
+import { ChapterPanel, ChapterStrip, ChapterTitle } from "./ChapterBar"
 import { ChangesSinceDialog } from "./story/ChangesSinceDialog"
 import { CommitMessage } from "./CommitMessage"
 import type { FileGroup } from "./guides/fileGroups"
@@ -56,6 +58,10 @@ type ChangePaneProps = {
     /** False when the pinned commit was rewritten or removed after it was opened. */
     isPinnedCurrent: boolean
     settings: Settings
+    /** Each chapter's progress, for the strip that stands for the chapters on a phone. */
+    chapterProgress: readonly Progress[]
+    /** The whole review's progress. */
+    reviewProgress: Progress
     foldOverrides: Record<string, boolean>
     /** A file the rail asked to bring into view. The counter makes a repeated request for one file count. */
     shownFile: { path: string; request: number } | null
@@ -209,6 +215,10 @@ export function ChangePane(props: ChangePaneProps) {
     /** The comments on the commit as a whole that are on their way to GitHub, or that it refused. */
     const postingOnCommit = editing.posting.filter((entry) => entry.place.path === null)
 
+    const isPhone = useIsPhone()
+    /** Whether the open chapter's message and guide are dropped down under the toolbar, on a phone. */
+    const [isChapterOpen, setIsChapterOpen] = useState(false)
+
     const [storyPath, setStoryPath] = useState<string | null>(null)
     const [isSearchOpen, setIsSearchOpen] = useState(false)
     const openInEditor = useMutation(trpc.reviews.openInEditor.mutationOptions())
@@ -256,6 +266,7 @@ export function ChangePane(props: ChangePaneProps) {
     // file, as a click in the rail or a reload does, the effect below runs next and wins.
     useEffect(() => {
         setCurrentPath(null)
+        setIsChapterOpen(false)
         pendingScroll.current = null
         scroller.current?.scrollTo({ top: 0 })
     }, [pinned, setCurrentPath])
@@ -489,10 +500,13 @@ export function ChangePane(props: ChangePaneProps) {
         g: props.onAskForGuide,
         o: () => props.onOpenOverview?.(),
         x: pickLine,
-        // Escape outside a box closes the box that is open, after a question when words are in it. With none open
-        // it lets go of the picked line, and with no line picked it stops going through the notes.
+        // Escape outside a box closes the chapter's panel, or else the box that is open, after a question when
+        // words are in it. With none open it lets go of the picked line, and with no line picked it stops going
+        // through the notes.
         Escape: () => {
-            if (editing.composer) {
+            if (isChapterOpen) {
+                setIsChapterOpen(false)
+            } else if (editing.composer) {
                 editing.dismiss()
             } else if (editing.selection) {
                 editing.pick(null)
@@ -518,81 +532,153 @@ export function ChangePane(props: ChangePaneProps) {
         }),
     })
 
+    // A phone's toolbar has room for little beside the chapter: what else the toolbar holds is in its menu. VS Code
+    // opens on the machine Chapters runs on, so it is offered to a narrow window there, and not to a phone.
+    const phoneActions = [
+        { label: "Note on this commit", onSelect: () => startCommitNote("note") },
+        { label: "Ask Claude about this commit", tone: "ask" as const, onSelect: () => startCommitNote("ask") },
+        ...(props.isPullRequest
+            ? [
+                  {
+                      label: "Comment on this commit on GitHub",
+                      tone: "github" as const,
+                      onSelect: () => startCommitNote("github"),
+                  },
+              ]
+            : []),
+        {
+            label: areAllFolded ? "Unfold every file" : "Fold every file",
+            onSelect: () => props.onSetAllFolds(visibleFiles, !areAllFolded),
+        },
+        ...(isTouchScreen()
+            ? []
+            : [
+                  {
+                      label: "Open in VS Code",
+                      onSelect: () =>
+                          !openInEditor.isPending && openInEditor.mutate({ reviewId, sha: pinned.commit.sha }),
+                  },
+              ]),
+    ]
+
     return (
         <main className={styles.pane}>
-            <div className={styles.toolbar}>
-                <button
-                    type="button"
-                    className={styles.iconButton}
-                    aria-pressed={settings.showRail}
-                    aria-label={settings.showRail ? "Hide the chapter list" : "Show the chapter list"}
-                    title={`${settings.showRail ? "Hide" : "Show"} the chapter list ([)`}
-                    onClick={() => props.onChangeSettings({ showRail: !settings.showRail })}
-                >
-                    <SidebarIcon />
-                </button>
-                <span className={styles.position}>
-                    <span className={styles.positionText}>
-                        Commit {pinned.position + 1} of {snapshot.commits.length}
+            <div className={styles.top}>
+                <div className={styles.toolbar}>
+                    <button
+                        type="button"
+                        className={styles.iconButton}
+                        aria-pressed={settings.showRail}
+                        aria-label={settings.showRail ? "Hide the chapter list" : "Show the chapter list"}
+                        title={`${settings.showRail ? "Hide" : "Show"} the chapter list ([)`}
+                        onClick={() => props.onChangeSettings({ showRail: !settings.showRail })}
+                    >
+                        <SidebarIcon />
+                    </button>
+                    <span className={styles.position}>
+                        {isPhone ? (
+                            <ChapterTitle
+                                number={pinned.position + 1}
+                                count={snapshot.commits.length}
+                                progress={
+                                    props.chapterProgress[pinned.position] ?? { reviewed: 0, changed: 0, total: 0 }
+                                }
+                                isOpen={isChapterOpen}
+                                onToggle={() => setIsChapterOpen(!isChapterOpen)}
+                            />
+                        ) : (
+                            <span className={styles.positionText}>
+                                Commit {pinned.position + 1} of {snapshot.commits.length}
+                            </span>
+                        )}
+                        <span className={styles.steps}>
+                            <button
+                                type="button"
+                                className={styles.iconButton}
+                                disabled={!previous}
+                                title={previous ? `Previous (K): ${previous.subject}` : "This is the first commit"}
+                                aria-label="Previous commit"
+                                onClick={() => previous && props.onPinCommit(previous.sha)}
+                            >
+                                <ChevronUpIcon />
+                            </button>
+                            <button
+                                type="button"
+                                className={styles.iconButton}
+                                disabled={!next}
+                                title={next ? `Next (J): ${next.subject}` : "This is the last commit"}
+                                aria-label="Next commit"
+                                onClick={() => next && props.onPinCommit(next.sha)}
+                            >
+                                <ChevronDownIcon />
+                            </button>
+                        </span>
                     </span>
-                    <span className={styles.steps}>
+                    <span className={styles.spacer} />
+                    {!isPhone && (
+                        <AddNoteButton
+                            subject="this commit"
+                            shortcut="Shift+M"
+                            isInToolbar
+                            takesComment={props.isPullRequest}
+                            onAdd={startCommitNote}
+                        />
+                    )}
+                    <button
+                        type="button"
+                        className={styles.iconButton}
+                        aria-label="Search the code at this commit"
+                        title="Search the code at this commit (/)"
+                        onClick={() => setIsSearchOpen(true)}
+                    >
+                        <SearchIcon />
+                    </button>
+                    {/* In the phone layout it is in the menu. */}
+                    {!isPhone && (
                         <button
                             type="button"
                             className={styles.iconButton}
-                            disabled={!previous}
-                            title={previous ? `Previous (K): ${previous.subject}` : "This is the first commit"}
-                            aria-label="Previous commit"
-                            onClick={() => previous && props.onPinCommit(previous.sha)}
+                            disabled={openInEditor.isPending}
+                            aria-label="Open this commit in VS Code"
+                            title="Open the repository at this commit in VS Code (Shift+E)"
+                            onClick={() => openInEditor.mutate({ reviewId, sha: pinned.commit.sha })}
                         >
-                            <ChevronUpIcon />
+                            <EditorIcon />
                         </button>
+                    )}
+                    {!isPhone && (
                         <button
                             type="button"
-                            className={styles.iconButton}
-                            disabled={!next}
-                            title={next ? `Next (J): ${next.subject}` : "This is the last commit"}
-                            aria-label="Next commit"
-                            onClick={() => next && props.onPinCommit(next.sha)}
+                            className={styles.toolbarButton}
+                            onClick={() => props.onSetAllFolds(visibleFiles, !areAllFolded)}
                         >
-                            <ChevronDownIcon />
+                            {areAllFolded ? "Unfold all" : "Fold all"} <kbd>F</kbd>
                         </button>
-                    </span>
-                </span>
-                <span className={styles.spacer} />
-                <AddNoteButton
-                    subject="this commit"
-                    shortcut="Shift+M"
-                    isInToolbar
-                    takesComment={props.isPullRequest}
-                    onAdd={startCommitNote}
-                />
-                <button
-                    type="button"
-                    className={styles.iconButton}
-                    aria-label="Search the code at this commit"
-                    title="Search the code at this commit (/)"
-                    onClick={() => setIsSearchOpen(true)}
-                >
-                    <SearchIcon />
-                </button>
-                <button
-                    type="button"
-                    className={styles.iconButton}
-                    disabled={openInEditor.isPending}
-                    aria-label="Open this commit in VS Code"
-                    title="Open the repository at this commit in VS Code (Shift+E)"
-                    onClick={() => openInEditor.mutate({ reviewId, sha: pinned.commit.sha })}
-                >
-                    <EditorIcon />
-                </button>
-                <button
-                    type="button"
-                    className={styles.toolbarButton}
-                    onClick={() => props.onSetAllFolds(visibleFiles, !areAllFolded)}
-                >
-                    {areAllFolded ? "Unfold all" : "Fold all"} <kbd>F</kbd>
-                </button>
-                <SettingsMenu settings={settings} onChange={props.onChangeSettings} />
+                    )}
+                    <SettingsMenu
+                        settings={settings}
+                        onChange={props.onChangeSettings}
+                        phoneActions={isPhone ? phoneActions : undefined}
+                    />
+                </div>
+                {isPhone && (
+                    <ChapterStrip
+                        chapters={props.chapterProgress}
+                        openIndex={pinned.position}
+                        review={props.reviewProgress}
+                    />
+                )}
+                {isPhone && isChapterOpen && (
+                    <ChapterPanel
+                        commit={pinned.commit}
+                        tickets={props.tickets}
+                        guideState={props.guideState}
+                        chapters={props.chapterProgress}
+                        review={props.reviewProgress}
+                        onAskForGuide={props.onAskForGuide}
+                        onClose={() => setIsChapterOpen(false)}
+                    />
+                )}
             </div>
 
             {!props.isPinnedCurrent && (

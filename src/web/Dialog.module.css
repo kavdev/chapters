@@ -18,6 +18,12 @@
     flex-direction: column;
 }
 
+/* On a phone a dialog stays inside the screen, inside what the browser's own bars leave of it too. */
+:global(:root[data-phone]) .dialog {
+    max-width: calc(100vw - 16px);
+    max-height: calc(100dvh - 16px);
+}
+
 .dialog::backdrop {
     background: var(--backdrop);
 }

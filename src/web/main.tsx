@@ -8,6 +8,8 @@ import { DiffWorkers } from "./DiffWorkers"
 import "@fontsource-variable/inter/opsz.css"
 import "@fontsource-variable/geist-mono"
 import "./global.css"
+// Marks the page as laid out for a phone before it is first drawn.
+import "./phone"
 
 const root = document.getElementById("root")
 if (!root) {

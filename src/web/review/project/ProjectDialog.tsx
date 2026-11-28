@@ -171,30 +171,33 @@ export function ProjectDialog(props: ProjectDialogProps) {
                         {project.name}
                     </DialogTitle>
                 )}
-                {(projects?.projects.length ?? 0) > 1 &&
-                    projects?.projects.map((candidate) => (
-                        <button
-                            key={candidate.id}
-                            type="button"
-                            className={`${styles.project} ${candidate.id === project?.id ? styles.chosen : ""}`}
-                            title="Ctrl+click opens the project's issues in Linear"
-                            onClick={(event) => {
-                                if (event.ctrlKey || event.metaKey) {
-                                    window.open(`${candidate.url}/issues`, "_blank", "noreferrer")
-                                } else {
-                                    setChosenId(candidate.id)
-                                }
-                            }}
-                        >
-                            <ProjectMark project={candidate} />
-                            {candidate.name}
-                        </button>
-                    ))}
+                {/* On a phone the projects go to a line of their own under the title row. */}
+                <span className={styles.projects}>
+                    {(projects?.projects.length ?? 0) > 1 &&
+                        projects?.projects.map((candidate) => (
+                            <button
+                                key={candidate.id}
+                                type="button"
+                                className={`${styles.project} ${candidate.id === project?.id ? styles.chosen : ""}`}
+                                title="Ctrl+click opens the project's issues in Linear"
+                                onClick={(event) => {
+                                    if (event.ctrlKey || event.metaKey) {
+                                        window.open(`${candidate.url}/issues`, "_blank", "noreferrer")
+                                    } else {
+                                        setChosenId(candidate.id)
+                                    }
+                                }}
+                            >
+                                <ProjectMark project={candidate} />
+                                {candidate.name}
+                            </button>
+                        ))}
+                </span>
                 {!project && <DialogTitle className={styles.title}>Project</DialogTitle>}
                 <span className={styles.spacer} />
                 {project && (
                     <a className={styles.out} href={`${project.url}/issues`} target="_blank" rel="noreferrer">
-                        Open in Linear <ExternalLinkIcon />
+                        <span className={styles.outWords}>Open in </span>Linear <ExternalLinkIcon />
                     </a>
                 )}
             </DialogHeader>

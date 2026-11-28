@@ -15,6 +15,14 @@
         var(--shadow-low);
 }
 
+/*
+ * The toolbar and, on a phone, the strip of chapters under it and the chapter's panel that drops down from them.
+ * Elsewhere this wrapper takes no part in the layout.
+ */
+.top {
+    display: contents;
+}
+
 .toolbar {
     display: flex;
     align-items: center;
@@ -242,4 +250,48 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+/*
+ * On a phone the pane fills the screen: no rounded corners or shadow, and narrower margins. The toolbar, the
+ * strip of chapters and the chapter's panel stand over the diff, the panel's dimmed backdrop included.
+ */
+:global(:root[data-phone]) .pane {
+    border-radius: 0;
+    box-shadow: none;
+}
+
+:global(:root[data-phone]) .top {
+    position: relative;
+    z-index: 20;
+    display: block;
+    flex: none;
+    border-bottom: 1px solid var(--border);
+}
+
+:global(:root[data-phone]) .top > .toolbar {
+    position: relative;
+    z-index: 1;
+    gap: 2px;
+    padding: 4px 6px;
+    border-bottom: 0;
+}
+
+:global(:root[data-phone]) .toolbar {
+    padding: 4px 6px;
+}
+
+:global(:root[data-phone]) .scroller {
+    padding: 0 8px 48px;
+    border-radius: 0;
+}
+
+:global(:root[data-phone]) .commitHeader {
+    margin: 0 -8px 16px;
+    padding: 0 8px;
+}
+
+:global(:root[data-phone]) .updateBar,
+:global(:root[data-phone]) .notice {
+    padding-inline: 10px;
 }

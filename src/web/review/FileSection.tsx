@@ -139,43 +139,48 @@ export function FileSection(props: FileSectionProps) {
                     )}
                 </button>
 
-                {props.isFolded && props.foldReason && <span className={styles.foldReason}>{props.foldReason}</span>}
-                {state === "changed" &&
-                    (props.onShowChanges ? (
+                {/* What the header says about the file besides its name. On a phone it goes to a line of its own. */}
+                <span className={styles.chips}>
+                    {props.isFolded && props.foldReason && (
+                        <span className={styles.foldReason}>{props.foldReason}</span>
+                    )}
+                    {state === "changed" &&
+                        (props.onShowChanges ? (
+                            <button
+                                type="button"
+                                className={`${styles.changed} ${styles.changedButton}`}
+                                title="Show what changed in this file since you reviewed it (D)"
+                                onClick={props.onShowChanges}
+                            >
+                                Changed since you reviewed it
+                            </button>
+                        ) : (
+                            <span className={styles.changed}>Changed since you reviewed it</span>
+                        ))}
+                    {props.callouts.map((callout, position) => (
+                        <CalloutChip key={position} callout={callout} opensToLeft />
+                    ))}
+                    {unsentNotes > 0 && (
+                        <span className={styles.notes}>
+                            {unsentNotes} {unsentNotes === 1 ? "note" : "notes"}
+                        </span>
+                    )}
+                    {openThreads > 0 && (
+                        <span className={`${styles.notes} ${styles.threads}`} title="Open review threads on GitHub">
+                            {openThreads} {openThreads === 1 ? "thread" : "threads"}
+                        </span>
+                    )}
+                    {props.storyChapters > 1 && (
                         <button
                             type="button"
-                            className={`${styles.changed} ${styles.changedButton}`}
-                            title="Show what changed in this file since you reviewed it (D)"
-                            onClick={props.onShowChanges}
+                            className={styles.story}
+                            title="Follow this file through every commit that changes it (S)"
+                            onClick={props.onShowStory}
                         >
-                            Changed since you reviewed it
+                            Story · {props.storyChapters} chapters
                         </button>
-                    ) : (
-                        <span className={styles.changed}>Changed since you reviewed it</span>
-                    ))}
-                {props.callouts.map((callout, position) => (
-                    <CalloutChip key={position} callout={callout} opensToLeft />
-                ))}
-                {unsentNotes > 0 && (
-                    <span className={styles.notes}>
-                        {unsentNotes} {unsentNotes === 1 ? "note" : "notes"}
-                    </span>
-                )}
-                {openThreads > 0 && (
-                    <span className={`${styles.notes} ${styles.threads}`} title="Open review threads on GitHub">
-                        {openThreads} {openThreads === 1 ? "thread" : "threads"}
-                    </span>
-                )}
-                {props.storyChapters > 1 && (
-                    <button
-                        type="button"
-                        className={styles.story}
-                        title="Follow this file through every commit that changes it (S)"
-                        onClick={props.onShowStory}
-                    >
-                        Story · {props.storyChapters} chapters
-                    </button>
-                )}
+                    )}
+                </span>
 
                 <span className={styles.counts}>
                     {file.additions > 0 && <span className={styles.additions}>+{file.additions}</span>}
@@ -190,7 +195,7 @@ export function FileSection(props: FileSectionProps) {
                 />
                 <label className={styles.reviewed}>
                     <input type="checkbox" checked={state === "reviewed"} onChange={props.onToggleReviewed} />
-                    Reviewed
+                    <span className={styles.reviewedWord}>Reviewed</span>
                 </label>
             </header>
 
