@@ -140,13 +140,31 @@ function defaultFoldReason(file: FileChange, settings: Settings): string | null 
     return null
 }
 
-/** The commits before and after the pinned one in the latest snapshot. Both are missing once it was rewritten. */
-function neighborsOf(snapshot: ReadyReviewSnapshot, pinned: PinnedCommit) {
+/**
+ * The nearest commits before and after the pinned one in the latest snapshot that would show a file. While reviewed
+ * files are hidden, a commit whose every file is reviewed would open empty, so it is stepped over. Both are missing
+ * once the pinned commit was rewritten.
+ */
+function neighborsOf(
+    snapshot: ReadyReviewSnapshot,
+    pinned: PinnedCommit,
+    hideReviewed: boolean,
+    chapterProgress: readonly Progress[],
+) {
     const position = snapshot.commits.findIndex((commit) => commit.sha === pinned.commit.sha)
+    const isShown = (index: number): boolean => {
+        const progress = chapterProgress[index]
+
+        return !(hideReviewed && progress !== undefined && progress.total > 0 && progress.reviewed === progress.total)
+    }
+    const before = snapshot.commits.slice(0, Math.max(position, 0)).map((commit, index) => ({ commit, index }))
+    const after = snapshot.commits
+        .slice(position + 1)
+        .map((commit, index) => ({ commit, index: position + 1 + index }))
 
     return {
-        previous: position > 0 ? snapshot.commits[position - 1] : undefined,
-        next: position >= 0 ? snapshot.commits[position + 1] : undefined,
+        previous: position > 0 ? before.reverse().find((entry) => isShown(entry.index))?.commit : undefined,
+        next: position >= 0 ? after.find((entry) => isShown(entry.index))?.commit : undefined,
     }
 }
 
@@ -163,7 +181,7 @@ export function ChangePane(props: ChangePaneProps) {
     const selection = useMemo(() => toSelection(pinned), [pinned])
     const files = props.groups.flatMap((group) => group.files)
     const scroller = useRef<HTMLDivElement>(null)
-    const { previous, next } = neighborsOf(snapshot, pinned)
+    const { previous, next } = neighborsOf(snapshot, pinned, settings.hideReviewed, props.chapterProgress)
 
     // A commit's patch never changes, so it is fetched once and kept.
     const patchQuery = useQuery(trpc.reviews.patch.queryOptions({ reviewId, selection }, { staleTime: Infinity }))
@@ -596,7 +614,13 @@ export function ChangePane(props: ChangePaneProps) {
                                 type="button"
                                 className={styles.iconButton}
                                 disabled={!previous}
-                                title={previous ? `Previous (K): ${previous.subject}` : "This is the first commit"}
+                                title={
+                                    previous
+                                        ? `Previous (K): ${previous.subject}`
+                                        : settings.hideReviewed
+                                          ? "No earlier commit has a file left to review"
+                                          : "This is the first commit"
+                                }
                                 aria-label="Previous commit"
                                 onClick={() => previous && props.onPinCommit(previous.sha)}
                             >
@@ -606,7 +630,13 @@ export function ChangePane(props: ChangePaneProps) {
                                 type="button"
                                 className={styles.iconButton}
                                 disabled={!next}
-                                title={next ? `Next (J): ${next.subject}` : "This is the last commit"}
+                                title={
+                                    next
+                                        ? `Next (J): ${next.subject}`
+                                        : settings.hideReviewed
+                                          ? "No later commit has a file left to review"
+                                          : "This is the last commit"
+                                }
                                 aria-label="Next commit"
                                 onClick={() => next && props.onPinCommit(next.sha)}
                             >
