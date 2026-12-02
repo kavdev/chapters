@@ -205,35 +205,42 @@ export function NotedFileDiff(props: NotedFileDiffProps) {
         return withNotes as unknown as FileDiffOptions<NoteGroup, undefined>
     }, [props.options, path])
 
-    const annotations = useMemo((): DiffLineAnnotation<NoteGroup>[] => {
-        const places = new Map<string, DiffLineAnnotation<NoteGroup>>()
-        const add = (side: LineSide, line: number): void => {
-            const key = groupKey(side, line)
-            places.set(key, { side, lineNumber: line, metadata: { key } })
+    // The lines something is drawn under. The diff draws all of its lines again whenever it is handed a new list of
+    // them, so the list is made again only when the lines change: not on each key typed in the box, which draws
+    // this file again with its notes and threads in new arrays.
+    const places = new Set<string>()
+    for (const placed of props.notes) {
+        places.add(groupKey(placed.side, placed.line))
+    }
+    for (const thread of props.threads) {
+        if (thread.place?.lines) {
+            places.add(groupKey(thread.place.lines.side, thread.place.lines.end))
         }
+    }
+    for (const entry of posting) {
+        if (entry.place.lines) {
+            places.add(groupKey(entry.place.lines.side, entry.place.lines.end))
+        }
+    }
+    if (newNoteLines) {
+        places.add(groupKey(newNoteLines.side, newNoteLines.end))
+    }
+    if (choosing) {
+        places.add(groupKey(choosing.side, choosing.end))
+    }
+    const placeKeys = [...places].join(" ")
 
-        for (const placed of props.notes) {
-            add(placed.side, placed.line)
-        }
-        for (const thread of props.threads) {
-            if (thread.place?.lines) {
-                add(thread.place.lines.side, thread.place.lines.end)
-            }
-        }
-        for (const entry of posting) {
-            if (entry.place.lines) {
-                add(entry.place.lines.side, entry.place.lines.end)
-            }
-        }
-        if (newNoteLines) {
-            add(newNoteLines.side, newNoteLines.end)
-        }
-        if (choosing) {
-            add(choosing.side, choosing.end)
-        }
+    const annotations = useMemo(
+        (): DiffLineAnnotation<NoteGroup>[] =>
+            placeKeys === ""
+                ? []
+                : placeKeys.split(" ").map((key) => {
+                      const [side, line] = key.split(":") as [LineSide, string]
 
-        return [...places.values()]
-    }, [props.notes, props.threads, posting, newNoteLines, choosing])
+                      return { side, lineNumber: Number(line), metadata: { key } }
+                  }),
+        [placeKeys],
+    )
 
     const lit = dragged ?? choosing ?? newNoteLines ?? pickedLines
 
