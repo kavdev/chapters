@@ -60,6 +60,8 @@ function parseJson(text: string): unknown {
  *
  * With `onEvent`, Claude Code is asked to say what it does as it goes: every message of the run is handed over
  * the moment it is written, a tool call among them, and the answer is the run's last message as before.
+ *
+ * With `signal`, Claude Code is stopped when the signal aborts, and the run fails with the signal's reason.
  */
 export function runClaude(options: {
     args: readonly string[]
@@ -67,6 +69,7 @@ export function runClaude(options: {
     prompt: string
     timeoutMilliseconds: number
     onEvent?: (event: ClaudeEvent) => void
+    signal?: AbortSignal
 }): Promise<ClaudeRun> {
     const startedAt = Date.now()
     const format = options.onEvent ? ["--output-format", "stream-json", "--verbose"] : ["--output-format", "json"]
@@ -82,6 +85,12 @@ export function runClaude(options: {
                 new Error(`Claude Code took longer than ${options.timeoutMilliseconds / 60_000} minutes to answer.`),
             )
         }, options.timeoutMilliseconds)
+        const onAbort = (): void => {
+            clearTimeout(timer)
+            child.kill("SIGTERM")
+            reject(options.signal?.reason)
+        }
+        options.signal?.addEventListener("abort", onAbort, { once: true })
 
         let output = ""
         let errorOutput = ""
@@ -114,6 +123,7 @@ export function runClaude(options: {
         })
         child.on("close", () => {
             clearTimeout(timer)
+            options.signal?.removeEventListener("abort", onAbort)
 
             const answer = (options.onEvent ? (lastResult ?? parseJson(unread)) : parseJson(output)) as {
                 is_error?: boolean
