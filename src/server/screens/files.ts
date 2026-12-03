@@ -39,3 +39,20 @@ export function checkoutsDirectory(): string {
 export function checkoutDirectory(runId: string): string {
     return join(checkoutsDirectory(), runId)
 }
+
+/** The name of a screenshot in its run's directory: `2-after.png` is the second screen with the commit. */
+export function imageName(position: number, side: "before" | "after"): string {
+    return `${position}-${side}.png`
+}
+
+/** Where the page loads a screenshot from. The HTTP server answers it with `SCREEN_IMAGE_PATH`. */
+export function imageUrl(runId: string, name: string): string {
+    return `/screens/${runId}/${name}`
+}
+
+/**
+ * The address of a screenshot, which the HTTP server reads its run and name from. Both parts are matched exactly, so
+ * no address can reach a file outside a run's directory.
+ */
+export const SCREEN_IMAGE_PATH =
+    /^\/screens\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/(\d{1,2}-(?:before|after)\.png)$/
