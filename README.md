@@ -308,6 +308,14 @@ anything and says so when it is missing.
 Each repository needs a recipe first, at `~/.local/share/chapters/screens/<name>/recipe.json`, where `<name>` is
 the folder name of the repository's main checkout. Scripts the recipe runs can sit beside it.
 
+In a repository without one, the "Take screens" dialog says so and offers a command to copy, `/chapters recipe`.
+Pasted into a thread of your agent in that repository, it has the agent read the repository, ask you what it can't
+find out, write the recipe and try it. It is part of the /chapters skill, which `chapters agent install` sets up.
+
+When one of the recipe's commands fails in a run, the band under the failure offers "Copy error details for your
+agent": `/chapters recipe` with the failure, the commit and where the run's log is. Pasted into your agent's
+thread, it has the agent read the log, fix the recipe and try it again.
+
 Two commands, run inside the repository, are for whoever writes a recipe, you or the agent. `chapters screens recipe`
 prints where the recipe goes and whether one is there. `chapters screens check` tries it without Claude, so without
 spending usage: it starts the app at the checked-out commit and at its parent, signs in, takes a screenshot of one
