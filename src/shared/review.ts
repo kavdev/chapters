@@ -1,4 +1,4 @@
-import type { ReviewSnapshot, Settings } from "./review.schema"
+import type { GuideState, ReviewSnapshot, Settings, WrittenGuide } from "./review.schema"
 
 // The types inferred from the schemas, handed on so that code which validates nothing never imports zod.
 export type {
@@ -19,6 +19,7 @@ export type {
     Settings,
     SettingsPatch,
     ViewState,
+    WrittenGuide,
 } from "./review.schema"
 
 /**
@@ -28,6 +29,18 @@ export type {
 export const ROOT_BASE = "(root)"
 
 export type ReadyReviewSnapshot = Extract<ReviewSnapshot, { status: "ready" }>
+
+/**
+ * The guide a chapter shows: its own once written, or the one written before while a new one is being written
+ * and after one failed. Null when there is none.
+ */
+export function shownGuideOf(state: GuideState | undefined): WrittenGuide | null {
+    if (state === undefined) {
+        return null
+    }
+
+    return state.status === "ready" ? state : state.earlier
+}
 
 /** The models that can write guides, by the name the settings store. Scouts under them run on Sonnet. */
 export const GUIDE_MODELS = {

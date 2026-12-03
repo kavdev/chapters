@@ -34,6 +34,15 @@
     margin-bottom: 8px;
 }
 
+/* A guide written before, under the run writing a new one or under its failure. */
+.earlier {
+    margin-top: 12px;
+}
+
+.earlier > :last-child {
+    margin-bottom: 0;
+}
+
 .error {
     color: var(--danger);
     margin-bottom: 6px;

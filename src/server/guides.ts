@@ -10,6 +10,7 @@ import {
     type GuideEffort,
     type GuideModel,
     type GuideState,
+    type WrittenGuide,
 } from "../shared/review"
 import { commitGuideSchema } from "../shared/review.schema"
 import { ticketIdentifiers } from "../shared/ticket"
@@ -150,21 +151,20 @@ export function createGuideService(database: Database, events: EventBus) {
             const states: Record<string, GuideState> = {}
 
             for (const row of rows) {
+                // The row keeps the last guide that was written, and who wrote it, until a new one is ready.
+                const written = writtenGuideOf(row)
                 if (row.status === "ready") {
-                    const parsed = commitGuideSchema.safeParse(parseJson(row.guide))
-                    states[row.changeKey] = parsed.success
-                        ? {
-                              status: "ready",
-                              guide: parsed.data,
-                              writtenBy: row.model,
-                              durationMilliseconds: row.durationMs,
-                              costUsd: row.costUsd,
-                          }
-                        : { status: "failed", error: "The stored guide could not be read." }
+                    states[row.changeKey] = written
+                        ? { status: "ready", ...written }
+                        : { status: "failed", error: "The stored guide could not be read.", earlier: null }
                 } else if (row.status === "running") {
-                    states[row.changeKey] = { status: "running" }
+                    states[row.changeKey] = { status: "running", earlier: written }
                 } else {
-                    states[row.changeKey] = { status: "failed", error: row.error ?? "Unknown error." }
+                    states[row.changeKey] = {
+                        status: "failed",
+                        error: row.error ?? "Unknown error.",
+                        earlier: written,
+                    }
                 }
             }
 
@@ -200,7 +200,8 @@ export function createGuideService(database: Database, events: EventBus) {
                 await database.commitGuide.upsert({
                     where: { repositoryKey_changeKey: identity },
                     create: { ...identity, status: "running", model: writtenBy },
-                    update: { status: "running", model: writtenBy, error: null },
+                    // The guide written before and its writer stay until the new one is ready.
+                    update: { status: "running", error: null },
                 })
             }
             events.publish({ type: "guidesChanged" })
@@ -234,6 +235,7 @@ export function createGuideService(database: Database, events: EventBus) {
                         await finish(commit, {
                             status: "ready",
                             guide: JSON.stringify(run.guide),
+                            model: writtenBy,
                             error: null,
                             durationMs: run.durationMilliseconds,
                             costUsd: run.costUsd,
@@ -248,6 +250,29 @@ export function createGuideService(database: Database, events: EventBus) {
             })()
         },
     }
+}
+
+/** The guide a row holds, with who wrote it, or null when it holds none that can be read. */
+function writtenGuideOf(row: {
+    guide: string | null
+    model: string
+    durationMs: number | null
+    costUsd: number | null
+}): WrittenGuide | null {
+    if (row.guide === null) {
+        return null
+    }
+
+    const parsed = commitGuideSchema.safeParse(parseJson(row.guide))
+
+    return parsed.success
+        ? {
+              guide: parsed.data,
+              writtenBy: row.model,
+              durationMilliseconds: row.durationMs,
+              costUsd: row.costUsd,
+          }
+        : null
 }
 
 function parseJson(text: string | null): unknown {

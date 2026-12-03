@@ -142,18 +142,30 @@ export type GuideModel = z.infer<typeof guideModelSchema>
 export const guideEffortSchema = z.enum(GUIDE_EFFORT_NAMES)
 export type GuideEffort = z.infer<typeof guideEffortSchema>
 
+/** A guide as it was written, and who wrote it at what cost. */
+const writtenGuideSchema = z.object({
+    guide: commitGuideSchema,
+    /** Who wrote it, as shown to the reader: "Opus 5.5 · High". */
+    writtenBy: z.string(),
+    durationMilliseconds: z.number().nullable(),
+    /** What the run would have cost at API prices, as Claude Code reports it. A measure of usage. */
+    costUsd: z.number().nullable(),
+})
+export type WrittenGuide = z.infer<typeof writtenGuideSchema>
+
 const guideStateSchema = z.discriminatedUnion("status", [
-    z.object({ status: z.literal("running") }),
     z.object({
-        status: z.literal("ready"),
-        guide: commitGuideSchema,
-        /** Who wrote it, as shown to the reader: "Opus 5.5 · High". */
-        writtenBy: z.string(),
-        durationMilliseconds: z.number().nullable(),
-        /** What the run would have cost at API prices, as Claude Code reports it. A measure of usage. */
-        costUsd: z.number().nullable(),
+        status: z.literal("running"),
+        /** The guide written before, which stays until the new one is ready. */
+        earlier: writtenGuideSchema.nullable(),
     }),
-    z.object({ status: z.literal("failed"), error: z.string() }),
+    writtenGuideSchema.extend({ status: z.literal("ready") }),
+    z.object({
+        status: z.literal("failed"),
+        error: z.string(),
+        /** The guide written before the run that failed. */
+        earlier: writtenGuideSchema.nullable(),
+    }),
 ])
 export type GuideState = z.infer<typeof guideStateSchema>
 

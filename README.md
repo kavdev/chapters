@@ -277,7 +277,9 @@ numbered in the order the guide wants them read. That order is the groups themse
 longer spells it out; a guide written earlier keeps its list until it is rewritten.
 
 Writing a guide spends usage, so every "Write guide" button opens a dialog first, where the chapters, the model
-and the effort are picked. A guide is stored against what the commit changes, so it survives a rebase.
+and the effort are picked. A guide is stored against what the commit changes, so it survives a rebase. A guide
+being written again stays, with its groups and callouts, until the new one is ready, and after a rewrite that
+failed.
 
 ## Notes
 

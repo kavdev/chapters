@@ -5,13 +5,14 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import type { LineSide, Note } from "../../shared/note"
 import type { ConversationEntry } from "../../shared/pullRequest"
 import type { ReviewThread } from "../../shared/reviewThread"
-import type {
-    Callout,
-    FileChange,
-    GuideState,
-    ReadyReviewSnapshot,
-    Settings,
-    SettingsPatch,
+import {
+    shownGuideOf,
+    type Callout,
+    type FileChange,
+    type GuideState,
+    type ReadyReviewSnapshot,
+    type Settings,
+    type SettingsPatch,
 } from "../../shared/review"
 import type { FileReviewState, Progress } from "../../shared/reviewState"
 import type { Ticket } from "../../shared/ticket"
@@ -223,7 +224,7 @@ export function ChangePane(props: ChangePaneProps) {
     const [isSearchOpen, setIsSearchOpen] = useState(false)
     const openInEditor = useMutation(trpc.reviews.openInEditor.mutationOptions())
 
-    const callouts: Callout[] = props.guideState?.status === "ready" ? props.guideState.guide.callouts : []
+    const callouts: Callout[] = shownGuideOf(props.guideState)?.guide.callouts ?? []
     const fileCallouts = callouts.filter((callout) => callout.path !== null)
 
     const visibleFiles = files.filter((file) => !(settings.hideReviewed && props.stateOfFile(file) === "reviewed"))

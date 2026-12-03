@@ -1,12 +1,13 @@
 import { useRef, useState } from "react"
 
-import type {
-    CommitSummary,
-    GuideEffort,
-    GuideModel,
-    GuideState,
-    ReadyReviewSnapshot,
-    Settings,
+import {
+    shownGuideOf,
+    type CommitSummary,
+    type GuideEffort,
+    type GuideModel,
+    type GuideState,
+    type ReadyReviewSnapshot,
+    type Settings,
 } from "../../../shared/review"
 import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "../../Dialog"
 import { SparkIcon } from "../../icons"
@@ -35,7 +36,7 @@ function describeGuide(state: GuideState | undefined): string {
         case "running":
             return "Its guide is being written"
         case "failed":
-            return "The last attempt failed"
+            return state.earlier ? "The last attempt failed, and its earlier guide is kept" : "The last attempt failed"
         default:
             return "No guide yet"
     }
@@ -57,7 +58,7 @@ export function GuideDialog(props: GuideDialogProps) {
     const [selection, setSelection] = useState(() => new Set(props.initialSelection))
 
     const isBeingWritten = (commit: CommitSummary): boolean => guideStates[commit.changeKey]?.status === "running"
-    const hasGuide = (commit: CommitSummary): boolean => guideStates[commit.changeKey]?.status === "ready"
+    const hasGuide = (commit: CommitSummary): boolean => shownGuideOf(guideStates[commit.changeKey]) !== null
     const selectable = snapshot.commits.filter((commit) => !isBeingWritten(commit))
     const chosen = selectable.filter((commit) => selection.has(commit.changeKey))
     const replaced = chosen.filter(hasGuide).length
@@ -79,11 +80,12 @@ export function GuideDialog(props: GuideDialogProps) {
         setSelection(new Set(commits.map((commit) => commit.changeKey)))
     }
 
-    // What guides in this review have cost so far, as the only honest hint at what the next ones will.
+    // What guides in this review have cost so far, as the only honest hint at what the next ones will. A chapter
+    // whose guide is being written again still has its earlier guide's cost.
     const costs = snapshot.commits.flatMap((commit) => {
-        const state = guideStates[commit.changeKey]
+        const written = shownGuideOf(guideStates[commit.changeKey])
 
-        return state?.status === "ready" && state.costUsd !== null ? [state.costUsd] : []
+        return written !== null && written.costUsd !== null ? [written.costUsd] : []
     })
     const averageCost = costs.length === 0 ? null : costs.reduce((sum, cost) => sum + cost, 0) / costs.length
 
@@ -164,7 +166,12 @@ export function GuideDialog(props: GuideDialogProps) {
             </ul>
 
             <p className={styles.cost}>
-                {replaced > 0 && `${replaced} of them ${replaced === 1 ? "replaces" : "replace"} a guide. `}
+                {replaced > 0 &&
+                    (chosen.length === 1
+                        ? "It replaces its guide, which stays until the new one is ready. "
+                        : replaced === 1
+                          ? "1 of them replaces a guide written before, which stays until the new one is ready. "
+                          : `${replaced} of them replace guides written before, which stay until the new ones are ready. `)}
                 {averageCost !== null && `Guides here have cost about $${averageCost.toFixed(2)} of usage each.`}
             </p>
 

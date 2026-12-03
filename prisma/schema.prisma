@@ -66,9 +66,11 @@ model CommitGuide {
     changeKey     String
     /// "running", "ready" or "failed".
     status        String
-    /// JSON matching `commitGuideSchema` when ready.
+    /// JSON matching `commitGuideSchema`: the last guide written, kept while a new one is written and after one
+    /// fails.
     guide         String?
-    /// Who wrote it, as shown to the reader: "Opus 5.5 · High".
+    /// Who wrote that guide, as shown to the reader: "Opus 5.5 · High". Before the first one is ready, who is
+    /// writing it.
     model         String
     error         String?
     durationMs    Int?

@@ -1,4 +1,4 @@
-import type { Attention, FileChange, GuideState } from "../../../shared/review"
+import { shownGuideOf, type Attention, type FileChange, type GuideState } from "../../../shared/review"
 
 /** A run of files shown together. Without a guide there is one group with no title. */
 export type FileGroup = {
@@ -19,14 +19,15 @@ export function groupFiles(
     guideState: GuideState | undefined,
     groupByGuide: boolean,
 ): FileGroup[] {
-    if (!groupByGuide || guideState?.status !== "ready") {
+    const shown = shownGuideOf(guideState)
+    if (!groupByGuide || shown === null) {
         return [{ title: null, description: null, attention: "read", files }]
     }
 
     const filesByPath = new Map(files.map((file) => [file.path, file]))
     const groups: FileGroup[] = []
 
-    for (const group of guideState.guide.groups) {
+    for (const group of shown.guide.groups) {
         const groupFiles = group.files.flatMap((path) => {
             const file = filesByPath.get(path)
             filesByPath.delete(path)

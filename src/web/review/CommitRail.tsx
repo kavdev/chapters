@@ -11,7 +11,14 @@ import {
 
 import { isWaitingToBeSent, type Note } from "../../shared/note"
 import type { PullRequestOverview } from "../../shared/pullRequest"
-import type { CalloutLevel, CommitSummary, FileChange, GuideState, ReadyReviewSnapshot } from "../../shared/review"
+import {
+    shownGuideOf,
+    type CalloutLevel,
+    type CommitSummary,
+    type FileChange,
+    type GuideState,
+    type ReadyReviewSnapshot,
+} from "../../shared/review"
 import {
     commitProgress,
     fileReviewState,
@@ -668,11 +675,12 @@ const CALLOUT_ORDER: CalloutLevel[] = ["info", "warning", "danger"]
 /** The most serious callout level the guide gives each file, for the dot beside its name. */
 function worstCalloutByPath(guideState: GuideState | undefined): Map<string, CalloutLevel> {
     const levels = new Map<string, CalloutLevel>()
-    if (guideState?.status !== "ready") {
+    const shown = shownGuideOf(guideState)
+    if (shown === null) {
         return levels
     }
 
-    for (const callout of guideState.guide.callouts) {
+    for (const callout of shown.guide.callouts) {
         if (callout.path === null) {
             continue
         }
