@@ -89,7 +89,8 @@ export function GuideDialog(props: GuideDialogProps) {
     })
     const averageCost = costs.length === 0 ? null : costs.reduce((sum, cost) => sum + cost, 0) / costs.length
 
-    const confirmLabel = chosen.length === 1 ? "Write 1 guide" : `Write ${chosen.length} guides`
+    // Short enough to share the footer's line with the model picker on a phone.
+    const confirmLabel = `Write guides (${chosen.length})`
 
     function write(): void {
         if (chosen.length === 0) {
@@ -175,7 +176,7 @@ export function GuideDialog(props: GuideDialogProps) {
                 {averageCost !== null && `Guides here have cost about $${averageCost.toFixed(2)} of usage each.`}
             </p>
 
-            <DialogFooter>
+            <DialogFooter className={styles.footer}>
                 <ModelPicker
                     model={model}
                     effort={effort}
@@ -184,10 +185,6 @@ export function GuideDialog(props: GuideDialogProps) {
                         setEffort(pickedEffort)
                     }}
                 />
-                <span className={styles.spacer} />
-                <button type="button" className={styles.cancel} onClick={() => dialog.current?.close()}>
-                    Cancel
-                </button>
                 <button
                     type="button"
                     className={styles.confirm}

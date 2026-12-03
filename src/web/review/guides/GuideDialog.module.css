@@ -126,22 +126,23 @@
     line-height: 1.4;
 }
 
-.spacer {
-    flex: 1;
+/*
+ * The model picker and the button that starts. The X and Escape close the dialog, as they do the others with no
+ * Cancel. Where the two don't fit on one line, as with a long model name on a phone, the button goes under the
+ * picker, still at the right.
+ */
+.footer {
+    flex-wrap: wrap;
 }
 
-.cancel,
 .confirm {
     flex: none;
+    margin-left: auto;
     padding: 5px 12px;
     border: 1px solid var(--border-strong);
     border-radius: var(--radius);
     background: var(--control);
     font-weight: var(--weight-medium);
-}
-
-.cancel:hover {
-    background: var(--hover);
 }
 
 .confirm {
