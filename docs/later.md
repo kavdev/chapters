@@ -139,3 +139,83 @@ for hours because nothing said it was there.
 - The page asks for permission from a switch, never by itself on load. Chrome has begun taking the permission
   back from sites that send much and get little attention; installed apps are said to be spared.
 - Links that open a review on a note already exist (`#review=…&note=…`, as `chapters note reply` prints them).
+
+## A difference view of a screen
+
+**What:** a fourth way to compare a screen's two screenshots, beside Two-up, Swipe and Onion: one image with the
+pixels that differ marked, so a moved border or a changed gray is found without looking for it.
+
+**Why it waits:** Swipe and Onion already show a small change, when the line is dragged across it or one screenshot
+is faded into the other, and a difference view is only as good as the two screenshots are alike. A cursor that blinks or a date that moves on would light up
+on every screen until recipes hide such things well. Put off on 2026-12-02, when screens were built.
+
+**What would bring it back:** missing a real change that both views showed, or screens marked as changed whose
+difference nobody can find.
+
+**What was already worked out:**
+
+- A screen counts as unchanged only when its two screenshots are the same byte for byte. A difference view needs
+  the pixels read, which nothing does today: the server only reads a PNG's size from its header.
+- It works only where Swipe and Onion do, on two screenshots of one size. A side that stopped before its last step
+  shows another state of the page, and marking every pixel of it says nothing.
+- A count of differing pixels would also let "No visible change" allow for a pixel or two of noise.
+
+## Removing the screenshots of old runs
+
+**What:** remove a run's screenshots and log some weeks after they were last looked at, as the files of a question
+to Claude are removed a day after their last use.
+
+**Why it waits:** they are small. A run of the test app kept between 100 and 300 KB, and a commit keeps one run:
+its earlier one is removed when new screens replace it, and a failed attempt's when the commit is tried again.
+Put off on 2026-12-02.
+
+**What would bring it back:** `screens/runs` in the data directory growing to a size worth noticing, most likely
+from full-page screenshots at a device scale of 2, or from many runs of `chapters screens check`.
+
+**What was already worked out:**
+
+- A commit's row names the run whose screenshots it shows. Removing that run's directory by age has to remove
+  the row's screens with it, or the band shows screenshots that no longer load.
+- The directory of a `chapters screens check` belongs to no row, so it can go by age alone.
+- A screenshot's address never changes and is cached for good by the browser, so a removed one can still show
+  on a machine that loaded it before.
+
+## A screens recipe kept in the repository
+
+**What:** read a recipe from the repository itself, such as `.chapters/screens/recipe.json`, so that a team
+shares one, with the recipe in the data directory used first when both are there.
+
+**Why it waits:** a recipe is commands that run on your machine, and one kept on your machine can't be changed
+by a pull request you are only reading. `/chapters recipe` writes one in a few minutes for each person, with the
+paths and the database of their own setup. Decided on 2026-12-02.
+
+**What would bring it back:** several people keeping the same recipe for one repository by hand, and fixing the
+same breakage in each copy.
+
+**What was already worked out:**
+
+- The recipe would have to be read from the repository's main checkout, never from the commit a run checks out:
+  otherwise the commit under review chooses the commands that run.
+- A shared recipe has to work on every machine, so what differs between them (a database's name, where the
+  packages are) would move into variables or into a small file of each person's own.
+
+## Taking several chapters' screens at once
+
+**What:** let runs of different chapters go at the same time, each in its own worktree, or start the app without
+the commit in a second worktree while Claude is still exploring the app with it.
+
+**Why it waits:** one run at a time keeps a recipe simple: it needs no thought about two runs sharing a
+database or a fixed port, and only one copy of the app is up. It also leaves room to reuse a chapter's screenshots
+on the commit as the next chapter's before side, when the next chapter's screens are the same pages, which only
+works while runs go in order. Decided on 2026-12-02.
+
+**What would bring it back:** waiting on screens for a long pull request often enough to mind it, or an app slow
+enough to start that starting it twice is most of a run.
+
+**What was already worked out:**
+
+- Parallel runs would be the recipe's choice, such as `"parallel": 2`, since only the recipe knows whether its
+  runs can share what a worktree doesn't separate. The `/chapters recipe` skill would ask.
+- Within one run, the side before the commit can't be taken until Claude has chosen the screens on the commit's
+  side, but its app could be starting meanwhile. That saves one start of the app a run, at the cost of two copies
+  of the app running for a while.
