@@ -485,6 +485,19 @@ export function createAppRouter(services: Services) {
                 .mutation(async ({ input }) =>
                     screens.cancel(await reviews.repositoryKey(input.reviewId), input.changeKey),
                 ),
+
+            /** Stops every run of the review's commits, waiting or going on. */
+            cancelAll: protectedProcedure.input(reviewInput).mutation(async ({ input }) => {
+                const snapshot = await reviews.snapshot(input.reviewId)
+                if (snapshot.status !== "ready") {
+                    return
+                }
+
+                await screens.cancelAll(
+                    await reviews.repositoryKey(input.reviewId),
+                    snapshot.commits.map((commit) => commit.changeKey),
+                )
+            }),
         }),
 
         settings: router({

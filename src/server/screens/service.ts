@@ -271,6 +271,34 @@ export function createScreensService(database: Database, events: EventBus) {
                 controllers.get(row.attemptRunId)?.abort(new RunStopped("The run was stopped."))
             }
         },
+
+        /**
+         * Stops every run of these commits, waiting or going on, and leaves each commit as `cancel` does. Every run
+         * is stopped before any row is changed, so the queue does not start a waiting run when the one before it
+         * ends.
+         */
+        async cancelAll(repositoryKey: string, changeKeys: string[]): Promise<void> {
+            const rows = await database.commitScreens.findMany({
+                where: { repositoryKey, changeKey: { in: changeKeys }, status: "running" },
+            })
+            if (rows.length === 0) {
+                return
+            }
+
+            for (const row of rows) {
+                if (row.attemptRunId) {
+                    controllers.get(row.attemptRunId)?.abort(new RunStopped("The run was stopped."))
+                }
+            }
+            const ids = (withScreens: boolean) =>
+                rows.filter((row) => (row.screens !== null) === withScreens).map((row) => row.id)
+            await database.commitScreens.deleteMany({ where: { id: { in: ids(false) } } })
+            await database.commitScreens.updateMany({
+                where: { id: { in: ids(true) } },
+                data: { status: "ready", stage: null, attemptRunId: null, attemptModel: null },
+            })
+            events.publish({ type: "screensChanged" })
+        },
     }
 }
 

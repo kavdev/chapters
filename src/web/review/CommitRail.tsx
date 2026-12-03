@@ -81,6 +81,10 @@ type CommitRailProps = {
     onAskForGuides: () => void
     /** Opens the dialog that takes the screens of the review's commits. */
     onAskForScreens: () => void
+    /** How many of the review's commits have screens being taken or waiting their turn. */
+    runningScreens: number
+    /** Stops every screens run of the review, waiting or going on. */
+    onStopAllScreens: () => void
     /** Opens the commit and brings the file into view. */
     onShowFile: (sha: string, path: string) => void
 }
@@ -382,6 +386,15 @@ export function CommitRail(props: CommitRailProps) {
                         <ScreensIcon />
                         Take screens <Keys>⇧S</Keys>
                     </button>
+                    {props.runningScreens > 0 && (
+                        <button
+                            type="button"
+                            title="Stop the screens being taken now and the ones waiting their turn."
+                            onClick={props.onStopAllScreens}
+                        >
+                            Stop screens ({props.runningScreens})
+                        </button>
+                    )}
                     {props.onShowProject && (
                         <button type="button" onClick={props.onShowProject}>
                             Project <kbd>L</kbd>
