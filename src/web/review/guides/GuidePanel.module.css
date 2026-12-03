@@ -55,6 +55,13 @@
     gap: 8px;
 }
 
+/* How long the guide has taken, after the sentence and fainter. */
+.elapsed {
+    margin-left: 4px;
+    color: var(--faint);
+    font-variant-numeric: tabular-nums;
+}
+
 /* Who wrote the guide and at what cost, with the way to have it written again. Said quietly. */
 .actions {
     color: var(--faint);

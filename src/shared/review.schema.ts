@@ -156,6 +156,8 @@ export type WrittenGuide = z.infer<typeof writtenGuideSchema>
 const guideStateSchema = z.discriminatedUnion("status", [
     z.object({
         status: z.literal("running"),
+        /** When the guide was asked for, in milliseconds since the epoch, so the page can show how long it takes. */
+        startedAt: z.number(),
         /** The guide written before, which stays until the new one is ready. */
         earlier: writtenGuideSchema.nullable(),
     }),

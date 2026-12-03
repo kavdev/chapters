@@ -2,6 +2,7 @@ import { shownGuideOf, type CommitGuide, type GuideState } from "../../../shared
 import { SparkIcon } from "../../icons"
 
 import { Markdown } from "../../Markdown"
+import { formatElapsed, useElapsed } from "../../useElapsed"
 
 import { CalloutChip } from "./CalloutChip"
 import styles from "./GuidePanel.module.css"
@@ -21,25 +22,22 @@ export function GuidePanel(props: { guideState: GuideState | undefined; onAskFor
     if (guideState?.status === "running") {
         return (
             <aside className={styles.guide}>
-                <span className={styles.writing}>
-                    <SparkIcon isMuted />
-                    Writing the guide for this commit. It reads the code and the ticket, so it can take a few minutes.
-                </span>
+                <GuideWriting startedAt={guideState.startedAt} />
                 {earlier && <EarlierGuide guide={earlier.guide} />}
             </aside>
         )
     }
 
     if (guideState?.status === "ready") {
-        const seconds =
-            guideState.durationMilliseconds === null ? null : Math.round(guideState.durationMilliseconds / 1000)
+        // In minutes and seconds, as the clock counted while it was being written.
+        const time = guideState.durationMilliseconds === null ? null : formatElapsed(guideState.durationMilliseconds)
 
         return (
             <aside className={styles.guide}>
                 <GuideBody guide={guideState.guide} />
                 <p className={styles.actions}>
                     Guide by {guideState.writtenBy}
-                    {seconds !== null && ` · ${seconds}s`}
+                    {time !== null && ` · ${time}`}
                     {guideState.costUsd !== null && ` · $${guideState.costUsd.toFixed(2)} of usage`}
                     {" · "}
                     <button type="button" title="Have this guide written again (G)" onClick={props.onAskForGuide}>
@@ -91,5 +89,20 @@ function EarlierGuide(props: { guide: CommitGuide }) {
         <div className={styles.earlier}>
             <GuideBody guide={props.guide} />
         </div>
+    )
+}
+
+/** A guide being written, with how long it has taken since it was asked for. */
+function GuideWriting(props: { startedAt: number }) {
+    const elapsed = useElapsed(props.startedAt)
+
+    return (
+        <span className={styles.writing}>
+            <SparkIcon isMuted />
+            <span>
+                Writing the guide for this commit. It reads the code and the ticket, so it can take a few minutes.{" "}
+                <span className={styles.elapsed}>{elapsed}</span>
+            </span>
+        </span>
     )
 }

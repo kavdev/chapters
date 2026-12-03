@@ -158,7 +158,8 @@ export function createGuideService(database: Database, events: EventBus) {
                         ? { status: "ready", ...written }
                         : { status: "failed", error: "The stored guide could not be read.", earlier: null }
                 } else if (row.status === "running") {
-                    states[row.changeKey] = { status: "running", earlier: written }
+                    // The row is written when the guide is asked for, and not again until it is done.
+                    states[row.changeKey] = { status: "running", startedAt: row.updatedAt.getTime(), earlier: written }
                 } else {
                     states[row.changeKey] = {
                         status: "failed",
