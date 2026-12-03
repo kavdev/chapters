@@ -162,6 +162,16 @@ export function SparkIcon(props: { isMuted?: boolean }) {
     )
 }
 
+/** Two screens, one behind the other: the app before a commit and after it. */
+export function ScreensIcon() {
+    return (
+        <Icon>
+            <rect x="1.75" y="2.75" width="9" height="7" rx="1.5" />
+            <path d="M13 6.25h.25a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H6.75a1 1 0 0 1-1-1V12" />
+        </Icon>
+    )
+}
+
 /** A speech bubble with a plus at its corner, for writing a note on something. */
 export function NoteIcon() {
     return (

@@ -31,7 +31,7 @@ import type { Ticket } from "../../shared/ticket"
 import { shortRef } from "../format"
 import type { ReviewThread } from "../../shared/reviewThread"
 import { Chevron } from "../Chevron"
-import { SparkIcon } from "../icons"
+import { ScreensIcon, SparkIcon } from "../icons"
 import { Keys } from "../Keys"
 import { PathText } from "../PathText"
 
@@ -79,6 +79,8 @@ type CommitRailProps = {
     onPinCommit: (sha: string) => void
     /** Opens the dialog that writes guides for the review's commits. */
     onAskForGuides: () => void
+    /** Opens the dialog that takes the screens of the review's commits. */
+    onAskForScreens: () => void
     /** Opens the commit and brings the file into view. */
     onShowFile: (sha: string, path: string) => void
 }
@@ -375,6 +377,10 @@ export function CommitRail(props: CommitRailProps) {
                     <button type="button" onClick={props.onAskForGuides}>
                         <SparkIcon />
                         {hasEveryGuide ? "Rewrite guides" : "Write guides"} <kbd>G</kbd>
+                    </button>
+                    <button type="button" onClick={props.onAskForScreens}>
+                        <ScreensIcon />
+                        Take screens <Keys>⇧S</Keys>
                     </button>
                     {props.onShowProject && (
                         <button type="button" onClick={props.onShowProject}>

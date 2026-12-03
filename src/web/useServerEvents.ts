@@ -33,6 +33,9 @@ function refetchWhatChanged(event: ServerEvent): void {
         case "guidesChanged":
             void queryClient.invalidateQueries(trpc.guides.pathFilter())
             break
+        case "screensChanged":
+            void queryClient.invalidateQueries(trpc.screens.pathFilter())
+            break
         case "notesChanged":
             void queryClient.invalidateQueries(trpc.notes.pathFilter())
             break

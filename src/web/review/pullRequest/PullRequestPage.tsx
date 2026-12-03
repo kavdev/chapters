@@ -68,6 +68,8 @@ type PullRequestPageProps = {
     onToggleAllRailFiles: () => void
     /** Opens the dialog that writes guides for the review's commits. */
     onAskForGuides: () => void
+    /** Opens the dialog that takes the screens of the review's commits. */
+    onAskForScreens: () => void
     /** Opens the dialog that sends notes to an agent. */
     onSendNotes: () => void
     /** Leaves the overview for the review's first note, to go through the notes one by one. */
@@ -181,6 +183,7 @@ export function PullRequestPage(props: PullRequestPageProps) {
         // The rail's own buttons show these keys, so they work here as they do beside a commit.
         C: props.onToggleAllRailFiles,
         g: props.onAskForGuides,
+        S: props.onAskForScreens,
         t: props.onSendNotes,
         T: props.onGoThroughNotes,
         l: () => props.onShowProject?.(),

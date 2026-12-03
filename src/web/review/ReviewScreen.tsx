@@ -15,6 +15,7 @@ import {
     type ViewState,
 } from "../../shared/review"
 import { buildMarkIndex, commitProgress, fileReviewState, reviewProgress } from "../../shared/reviewState"
+import type { ScreensState } from "../../shared/screens"
 import { placeIn, type Dependency } from "../../shared/stack"
 import type { ReviewTicket } from "../../shared/ticket"
 import type { Note } from "../../shared/note"
@@ -31,6 +32,8 @@ import { ChangePane } from "./ChangePane"
 import { CommitRail } from "./CommitRail"
 import { groupFiles } from "./guides/fileGroups"
 import { GuideDialog } from "./guides/GuideDialog"
+import { RecipeMissingDialog } from "./screens/RecipeMissingDialog"
+import { ScreensDialog } from "./screens/ScreensDialog"
 import {
     foldKey,
     initialPinnedCommit,
@@ -99,6 +102,7 @@ export function ReviewScreen(props: { reviewId: string; wasLinkedTo: boolean }) 
     const marksQuery = useQuery(trpc.marks.list.queryOptions({ reviewId }))
     const settingsQuery = useQuery(trpc.settings.read.queryOptions())
     const guidesQuery = useQuery(trpc.guides.list.queryOptions({ reviewId }))
+    const screensQuery = useQuery(trpc.screens.list.queryOptions({ reviewId }))
     // Read once: after that the page itself is the source of the selection and folds, and only writes them.
     const viewStateQuery = useQuery(trpc.reviews.viewState.queryOptions({ reviewId }, { staleTime: Infinity }))
 
@@ -145,6 +149,7 @@ export function ReviewScreen(props: { reviewId: string; wasLinkedTo: boolean }) 
             marks={marksQuery.data}
             settings={settingsQuery.data ?? DEFAULT_SETTINGS}
             guideStates={guidesQuery.data ?? {}}
+            screensStates={screensQuery.data ?? {}}
             initialPinned={initialPinned}
             initialViewState={viewStateQuery.data}
             wasLinkedTo={props.wasLinkedTo}
@@ -158,6 +163,8 @@ type ReviewWorkspaceProps = {
     settings: Settings
     /** The guide state of each commit that has one, by the commit's change key. */
     guideStates: Record<string, GuideState>
+    /** The screens of each commit they were asked for, by the commit's change key. */
+    screensStates: Record<string, ScreensState>
     /** The commit to open on. Read once, when the review is first shown. */
     initialPinned: PinnedCommit
     initialViewState: ViewState
@@ -167,7 +174,7 @@ type ReviewWorkspaceProps = {
 
 /** The review itself: the rail, the open change, and the state that connects them. */
 function ReviewWorkspace(props: ReviewWorkspaceProps) {
-    const { snapshot, marks, settings, guideStates } = props
+    const { snapshot, marks, settings, guideStates, screensStates } = props
     const reviewId = snapshot.review.id
     const markIndex = useMemo(() => buildMarkIndex(marks), [marks])
 
@@ -654,6 +661,21 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
      */
     const [guideRequest, setGuideRequest] = useState<{ selection: string[] } | null>(null)
 
+    const { mutate: takeScreens } = useMutation(trpc.screens.generate.mutationOptions())
+    /** The chapters the screens dialog opens with ticked, while it is open. */
+    const [screensRequest, setScreensRequest] = useState<{ selection: string[] } | null>(null)
+    // Read with the review, so the dialog knows at once whether the repository has a recipe. A recipe is written
+    // outside the page, which hears nothing of it, so it is read again each time the dialog opens.
+    const { data: hasScreensRecipe, refetch: readScreensRecipe } = useQuery(
+        trpc.screens.hasRecipe.queryOptions({ reviewId }),
+    )
+    const isAskingForScreens = screensRequest !== null
+    useEffect(() => {
+        if (isAskingForScreens) {
+            void readScreensRecipe()
+        }
+    }, [isAskingForScreens, readScreensRecipe])
+
     /** Whether a chapter lists its files in the rail: as set by hand, or else only while it is the open one. */
     const isRailExpanded = (commit: CommitSummary): boolean =>
         railExpansion[commit.changeKey] ?? (isPinnedCurrent && pinned.commit.sha === commit.sha)
@@ -661,6 +683,9 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
     const allChangeKeys = snapshot.commits.map((commit) => commit.changeKey)
     const toggleAllRailFiles = (): void => setRailExpanded(allChangeKeys, !snapshot.commits.every(isRailExpanded))
     const askForAllGuides = (): void => setGuideRequest({ selection: allChangeKeys })
+    // Screens take minutes a chapter, so from the rail only the chapters that have none yet start ticked.
+    const askForMissingScreens = (): void =>
+        setScreensRequest({ selection: allChangeKeys.filter((changeKey) => screensStates[changeKey] === undefined) })
 
     function setRailExpanded(changeKeys: string[], isExpanded: boolean): void {
         setRailExpansion((current) => ({
@@ -753,6 +778,7 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
             isOverviewOpen={isOverviewOpen}
             onOpenOverview={fromRail(() => setIsOverviewOpen(true))}
             onAskForGuides={fromRail(askForAllGuides)}
+            onAskForScreens={fromRail(askForMissingScreens)}
             onSetExpanded={setRailExpanded}
             onPinCommit={fromRail(openCommit)}
             onShowFile={fromRail((sha: string, path: string) => {
@@ -828,6 +854,7 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
                         projects={projects}
                         onToggleAllRailFiles={toggleAllRailFiles}
                         onAskForGuides={askForAllGuides}
+                        onAskForScreens={askForMissingScreens}
                         onSendNotes={openSendNotes}
                         onGoThroughNotes={noteWalk.onStart}
                         onShowProject={hasProject ? openProject : undefined}
@@ -930,6 +957,20 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
                         settings={settings}
                         onWrite={(changeKeys, model, effort) => writeGuides({ reviewId, changeKeys, model, effort })}
                         onClose={() => setGuideRequest(null)}
+                    />
+                )}
+
+                {screensRequest && hasScreensRecipe === false && (
+                    <RecipeMissingDialog onClose={() => setScreensRequest(null)} />
+                )}
+                {screensRequest && hasScreensRecipe !== false && (
+                    <ScreensDialog
+                        snapshot={snapshot}
+                        screensStates={screensStates}
+                        initialSelection={screensRequest.selection}
+                        settings={settings}
+                        onStart={(changeKeys, model, effort) => takeScreens({ reviewId, changeKeys, model, effort })}
+                        onClose={() => setScreensRequest(null)}
                     />
                 )}
             </div>
