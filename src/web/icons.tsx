@@ -56,6 +56,15 @@ export function ChevronDownIcon() {
     )
 }
 
+/** Two arrowheads pointing apart, on what is dragged from side to side. */
+export function ChevronsLeftRightIcon() {
+    return (
+        <Icon>
+            <path d="m5.5 4.5-3.5 3.5 3.5 3.5M10.5 4.5l3.5 3.5-3.5 3.5" />
+        </Icon>
+    )
+}
+
 /** Two overlapping sheets. */
 export function CopyIcon() {
     return (
