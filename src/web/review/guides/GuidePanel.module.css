@@ -78,6 +78,13 @@
     color: var(--text);
 }
 
+/* The buttons that ask for a guide and for the commit's screens, side by side. */
+.buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
 .write {
     display: inline-flex;
     align-items: center;

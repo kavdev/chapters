@@ -56,6 +56,31 @@ export function ChevronDownIcon() {
     )
 }
 
+export function ChevronLeftIcon() {
+    return (
+        <Icon>
+            <path d="M10 4l-4 4 4 4" />
+        </Icon>
+    )
+}
+
+export function ChevronRightIcon() {
+    return (
+        <Icon>
+            <path d="M6 4l4 4-4 4" />
+        </Icon>
+    )
+}
+
+/** Four corners pointing out, for showing something larger. */
+export function ExpandIcon() {
+    return (
+        <Icon>
+            <path d="M2.75 6V2.75H6M10 2.75h3.25V6M13.25 10v3.25H10M6 13.25H2.75V10" />
+        </Icon>
+    )
+}
+
 /** Two arrowheads pointing apart, on what is dragged from side to side. */
 export function ChevronsLeftRightIcon() {
     return (

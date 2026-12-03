@@ -81,6 +81,7 @@ const SHORTCUTS: [keys: string, action: string][] = [
     ["L", "The tickets' Linear project"],
     ["G", "Write guides"],
     ["Shift S", "Take screens"],
+    ["Shift ← / →", "A commit's screens: the one before / after (← → in the large view)"],
     ["O", "Pull request overview, and back (A in it: approve)"],
     ["Shift L", "In the overview: the pull request's labels"],
     ["Shift ↑ / ↓", "The pull request above / below in the stack"],

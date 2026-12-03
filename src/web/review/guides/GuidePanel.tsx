@@ -1,3 +1,5 @@
+import type { ReactNode } from "react"
+
 import { shownGuideOf, type CommitGuide, type GuideState } from "../../../shared/review"
 import { SparkIcon } from "../../icons"
 
@@ -14,8 +16,16 @@ import styles from "./GuidePanel.module.css"
  *
  * A guide written before stays under the line that says a new one is being written, and under the failure of
  * one that could not be, until a new one is ready.
+ *
+ * While the foot holds only "Write guide" (or "Try again"), the button that asks for the commit's screens sits
+ * beside it. Once there is a guide, written or being written, that button goes in the screens' own band instead.
  */
-export function GuidePanel(props: { guideState: GuideState | undefined; onAskForGuide: () => void }) {
+export function GuidePanel(props: {
+    guideState: GuideState | undefined
+    onAskForGuide: () => void
+    /** The button that asks for the commit's screens, beside "Write guide". Left out where it is not wanted. */
+    screensButton?: ReactNode
+}) {
     const { guideState } = props
     const earlier = guideState?.status === "ready" ? null : shownGuideOf(guideState)
 
@@ -56,10 +66,13 @@ export function GuidePanel(props: { guideState: GuideState | undefined; onAskFor
                     {earlier && " The guide below is from the last run that worked."}
                 </p>
             )}
-            <button type="button" className={styles.write} onClick={props.onAskForGuide}>
-                <SparkIcon />
-                {guideState?.status === "failed" ? "Try again" : "Write guide"} <kbd>G</kbd>
-            </button>
+            <p className={styles.buttons}>
+                <button type="button" className={styles.write} onClick={props.onAskForGuide}>
+                    <SparkIcon />
+                    {guideState?.status === "failed" ? "Try again" : "Write guide"} <kbd>G</kbd>
+                </button>
+                {props.screensButton}
+            </p>
             {earlier && <EarlierGuide guide={earlier.guide} />}
         </aside>
     )

@@ -226,42 +226,43 @@ show in the diff under the lines they are on, in violet with GitHub's mark, apar
 
 ### Keys
 
-| Key                   | Does                                                              |
-| --------------------- | ----------------------------------------------------------------- |
-| `J` / `K`             | Next / previous commit                                            |
-| `Shift+J` / `Shift+K` | Next / previous commit with files left to review                  |
-| `1` to `9`            | Go to that chapter                                                |
-| `N`                   | Go to a chapter by number                                         |
-| `↓` / `↑`             | Next / previous file, when no line is picked                      |
-| `Space`               | Fold or unfold the file                                           |
-| `F`                   | Fold or unfold every file                                         |
-| `U`                   | Split or unified diff                                             |
-| `R`                   | Mark the file reviewed                                            |
-| `S`                   | Open the file's story (`W` in it: the whole file)                 |
-| `D`                   | Show what changed in the file since you reviewed it               |
-| `C`                   | Show or hide this chapter's files in the rail                     |
-| `Shift+C`             | Show or hide every chapter's files                                |
-| `[`                   | Show or hide the rail                                             |
-| `/`                   | Search the code at this commit                                    |
-| `Shift+E`             | Open the commit in VS Code                                        |
-| `X`                   | Pick a line: under the pointer, or the file's first               |
-| `↓` `↑` `←` `→`       | With a line picked: move it (`Esc` lets go of it)                 |
-| `M`                   | Write a note on the picked line, or else the file                 |
-| `Shift+M`             | Write a note on the commit                                        |
-| `Ctrl+M`              | Ask Claude about the picked line, or else the file                |
-| `Ctrl+Shift+M`        | Ask Claude about the commit                                       |
-| `Alt+M`               | Comment on GitHub on the picked line, or the file                 |
-| `Alt+Shift+M`         | Comment on GitHub on the commit                                   |
-| `T`                   | Notes: copy them for an agent                                     |
-| `Shift+T`             | Go through the notes one by one, from the first                   |
-| `.` / `,`             | Going through the notes: next / previous note                     |
-| `Ctrl+Enter`          | In Notes: copy the ticked. In Write guides or Take screens: start |
-| `G`                   | Write guides                                                      |
-| `Shift+S`             | Take screens                                                      |
-| `O`                   | Pull request overview, and back (`A` in it: approve)              |
-| `Shift+L`             | In the overview: the pull request's labels                        |
-| `Shift+↑` / `Shift+↓` | The pull request above / below in the stack                       |
-| `?`                   | The display settings, with this list of keys                      |
+| Key                   | Does                                                                   |
+| --------------------- | ---------------------------------------------------------------------- |
+| `J` / `K`             | Next / previous commit                                                 |
+| `Shift+J` / `Shift+K` | Next / previous commit with files left to review                       |
+| `1` to `9`            | Go to that chapter                                                     |
+| `N`                   | Go to a chapter by number                                              |
+| `↓` / `↑`             | Next / previous file, when no line is picked                           |
+| `Space`               | Fold or unfold the file                                                |
+| `F`                   | Fold or unfold every file                                              |
+| `U`                   | Split or unified diff                                                  |
+| `R`                   | Mark the file reviewed                                                 |
+| `S`                   | Open the file's story (`W` in it: the whole file)                      |
+| `D`                   | Show what changed in the file since you reviewed it                    |
+| `C`                   | Show or hide this chapter's files in the rail                          |
+| `Shift+C`             | Show or hide every chapter's files                                     |
+| `[`                   | Show or hide the rail                                                  |
+| `/`                   | Search the code at this commit                                         |
+| `Shift+E`             | Open the commit in VS Code                                             |
+| `X`                   | Pick a line: under the pointer, or the file's first                    |
+| `↓` `↑` `←` `→`       | With a line picked: move it (`Esc` lets go of it)                      |
+| `M`                   | Write a note on the picked line, or else the file                      |
+| `Shift+M`             | Write a note on the commit                                             |
+| `Ctrl+M`              | Ask Claude about the picked line, or else the file                     |
+| `Ctrl+Shift+M`        | Ask Claude about the commit                                            |
+| `Alt+M`               | Comment on GitHub on the picked line, or the file                      |
+| `Alt+Shift+M`         | Comment on GitHub on the commit                                        |
+| `T`                   | Notes: copy them for an agent                                          |
+| `Shift+T`             | Go through the notes one by one, from the first                        |
+| `.` / `,`             | Going through the notes: next / previous note                          |
+| `Ctrl+Enter`          | In Notes: copy the ticked. In Write guides or Take screens: start      |
+| `G`                   | Write guides                                                           |
+| `Shift+S`             | Take screens                                                           |
+| `O`                   | Pull request overview, and back (`A` in it: approve)                   |
+| `Shift+L`             | In the overview: the pull request's labels                             |
+| `Shift+↑` / `Shift+↓` | The pull request above / below in the stack                            |
+| `Shift+←` / `Shift+→` | A commit's screens: the one before / after (`←` `→` in the large view) |
+| `?`                   | The display settings, with this list of keys                           |
 
 A key is told from its capital by `Shift` alone, so the keys work the same with Caps Lock on.
 
@@ -298,6 +299,13 @@ of browser to take it at: a desktop's, or a phone's when the commit changes how 
 that can't be done without the commit, such as a click on a button the commit adds, stops that side there: the
 screenshot is of the page as it stands, which is how it looked before, with a line under it saying which step it
 stopped before.
+
+The screens are shown one at a time in a band under the commit's guide, with arrows (and Shift+← and Shift+→) to
+the others. A screen's two screenshots are shown next to each other ("Two-up"), as one with a line dragged across
+it between them ("Swipe"), or with the one before faded over the one after ("Onion"), where something that moved shows
+as a ghost of where it was. The button at the right of a screen's header shows it as large as the window allows,
+with the steps that reach it. "Retake" starts a new run, and the screens taken before stay until it is done. So
+does "Stop", which leaves the commit as it was before the run.
 
 Runs are heavy, so they go one at a time across the server, in the order they were asked for. A run is given up
 after 45 minutes. Whatever happens, the app is stopped, the recipe's teardown runs and the worktree is removed.

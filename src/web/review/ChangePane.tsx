@@ -15,6 +15,7 @@ import {
     type SettingsPatch,
 } from "../../shared/review"
 import type { FileReviewState, Progress } from "../../shared/reviewState"
+import type { ScreensState } from "../../shared/screens"
 import type { Ticket } from "../../shared/ticket"
 import { trpc } from "../api"
 import { ChevronDownIcon, ChevronUpIcon, EditorIcon, SearchIcon, SidebarIcon } from "../icons"
@@ -32,6 +33,7 @@ import { FileSection } from "./FileSection"
 import { FileStoryDialog } from "./story/FileStoryDialog"
 import { GoToChapterDialog } from "./GoToChapterDialog"
 import { GuidePanel } from "./guides/GuidePanel"
+import { ScreensButton, ScreensPanel } from "./screens/ScreensPanel"
 import { AddNoteButton } from "./notes/AddNoteButton"
 import { CommitCommentCard } from "./notes/CommitCommentCard"
 import { PostingCard } from "./notes/PostingCard"
@@ -70,6 +72,8 @@ type ChangePaneProps = {
     groups: FileGroup[]
     /** The pinned commit's guide, when it has one. */
     guideState: GuideState | undefined
+    /** The pinned commit's screens, when they were asked for. */
+    screensState: ScreensState | undefined
     /** The Linear tickets the pinned commit's message names. */
     tickets: readonly Ticket[]
     /** The reader's notes on the pinned commit. */
@@ -99,6 +103,10 @@ type ChangePaneProps = {
     /** Shows the pull request overview in place of the commit. Missing when the review is not of a pull request. */
     onOpenOverview: (() => void) | undefined
     onAskForGuide: () => void
+    /** Opens the dialog that starts taking the pinned commit's screens. */
+    onAskForScreens: () => void
+    /** Stops the pinned commit's screens while they are being taken. */
+    onCancelScreens: () => void
     onUpdate: () => void
     onPinCommit: (sha: string) => void
     /** Opens the nearest chapter after (1) or before (-1) the open one that still has a file to review. */
@@ -225,6 +233,10 @@ export function ChangePane(props: ChangePaneProps) {
     const openInEditor = useMutation(trpc.reviews.openInEditor.mutationOptions())
 
     const callouts: Callout[] = shownGuideOf(props.guideState)?.guide.callouts ?? []
+    // Once screens were asked for, their band has the buttons that take them again, so the guide's are left out.
+    const hasScreens = props.screensState !== undefined
+    // A guide shown or being written fills the guide's foot, so the screens button moves to the screens' band.
+    const hasGuide = props.guideState?.status === "running" || shownGuideOf(props.guideState) !== null
     const fileCallouts = callouts.filter((callout) => callout.path !== null)
 
     const visibleFiles = files.filter((file) => !(settings.hideReviewed && props.stateOfFile(file) === "reviewed"))
@@ -499,6 +511,8 @@ export function ChangePane(props: ChangePaneProps) {
         "[": () => props.onChangeSettings({ showRail: !settings.showRail }),
         "/": () => setIsSearchOpen(true),
         g: props.onAskForGuide,
+        // Taking screens starts the app twice, which is more than a slip of a finger should start: it takes Shift.
+        S: () => props.screensState?.status !== "running" && props.onAskForScreens(),
         o: () => props.onOpenOverview?.(),
         x: pickLine,
         // Escape outside a box closes the chapter's panel, or else the box that is open, after a question when
@@ -708,7 +722,20 @@ export function ChangePane(props: ChangePaneProps) {
                  */}
                 <div className={styles.commitHeader}>
                     <CommitMessage commit={pinned.commit} tickets={props.tickets} />
-                    <GuidePanel guideState={props.guideState} onAskForGuide={props.onAskForGuide} />
+                    <GuidePanel
+                        guideState={props.guideState}
+                        onAskForGuide={props.onAskForGuide}
+                        screensButton={
+                            hasScreens || hasGuide ? null : <ScreensButton onClick={props.onAskForScreens} />
+                        }
+                    />
+                    <ScreensPanel
+                        commit={pinned.commit}
+                        screensState={props.screensState}
+                        isAskedHere={hasGuide}
+                        onAsk={props.onAskForScreens}
+                        onCancel={props.onCancelScreens}
+                    />
                 </div>
                 {(commitNotes.length > 0 ||
                     hasNewCommitNote ||

@@ -662,6 +662,8 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
     const [guideRequest, setGuideRequest] = useState<{ selection: string[] } | null>(null)
 
     const { mutate: takeScreens } = useMutation(trpc.screens.generate.mutationOptions())
+    const { mutate: stopScreens } = useMutation(trpc.screens.cancel.mutationOptions())
+    const pinnedScreens = screensStates[pinned.commit.changeKey]
     /** The chapters the screens dialog opens with ticked, while it is open. */
     const [screensRequest, setScreensRequest] = useState<{ selection: string[] } | null>(null)
     // Read with the review, so the dialog knows at once whether the repository has a recipe. A recipe is written
@@ -881,6 +883,7 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
                         shownFile={shownFile}
                         groups={groups}
                         guideState={pinnedGuide}
+                        screensState={pinnedScreens}
                         tickets={pinnedTickets}
                         notes={pinnedNotes}
                         threads={pinnedThreads}
@@ -895,6 +898,8 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
                         onSetCurrentPath={setCurrentPath}
                         onOpenOverview={isPullRequest ? () => setIsOverviewOpen(true) : undefined}
                         onAskForGuide={() => setGuideRequest({ selection: [pinned.commit.changeKey] })}
+                        onAskForScreens={() => setScreensRequest({ selection: [pinned.commit.changeKey] })}
+                        onCancelScreens={() => stopScreens({ reviewId, changeKey: pinned.commit.changeKey })}
                         onToggleRailFiles={() =>
                             setRailExpanded([pinned.commit.changeKey], !isRailExpanded(pinned.commit))
                         }
