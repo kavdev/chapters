@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { SCREEN_IMAGE_PATH } from "./files"
 import { parseLoginCookies, parseRecipe } from "./recipe"
-import { describeStep } from "../../shared/screens"
+import { canOverlay, describeStep, type ScreenPair, type ScreenShot } from "../../shared/screens"
 
 import { describeStop, isScreenChanged, locate, screensPlanSchema, type LocatorSource } from "./steps"
 
@@ -144,6 +144,37 @@ describe("isScreenChanged", () => {
         expect(isScreenChanged(null, image)).toBe(true)
         expect(isScreenChanged(image, null)).toBe(true)
         expect(isScreenChanged(null, null)).toBe(true)
+    })
+})
+
+describe("canOverlay", () => {
+    const screenshot = { image: "/screens/run/1-after.png", width: 400, height: 300 }
+    const pairOf = (before: ScreenShot, after: ScreenShot): ScreenPair => ({
+        title: "Home",
+        description: "",
+        path: "/",
+        viewport: "desktop",
+        steps: [],
+        capture: null,
+        before,
+        after,
+        isChanged: true,
+    })
+
+    it("lays one over the other for two screenshots of one size, one that stopped short among them", () => {
+        const stopped = { status: "stopped", ...screenshot, reason: "Stopped before step 1." } as const
+
+        expect(canOverlay(pairOf({ status: "captured", ...screenshot }, { status: "captured", ...screenshot }))).toBe(
+            true,
+        )
+        expect(canOverlay(pairOf(stopped, { status: "captured", ...screenshot }))).toBe(true)
+    })
+
+    it("does not when a side is missing or the sizes differ", () => {
+        const taller = { status: "captured", ...screenshot, height: 420 } as const
+
+        expect(canOverlay(pairOf({ status: "failed", error: "" }, { status: "captured", ...screenshot }))).toBe(false)
+        expect(canOverlay(pairOf({ status: "captured", ...screenshot }, taller))).toBe(false)
     })
 })
 

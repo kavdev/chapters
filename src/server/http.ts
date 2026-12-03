@@ -14,6 +14,7 @@ import { hasBrowserCookie, hasToken, isValidSignInCode, SIGN_IN_PATH, signInCook
 import { serveGitHubAttachment } from "./githubAttachments"
 import { LINK_HOST, webBuildDirectory } from "./paths"
 import type { AppRouter } from "./router"
+import { runDirectory, SCREEN_IMAGE_PATH } from "./screens/files"
 import type { TunnelSettings } from "./tunnel"
 
 /** The most one message on the event stream's socket may hold. A page only sends what it subscribes to. */
@@ -132,6 +133,26 @@ function pagePolicy(socketOrigin: string): string {
 function send(response: ServerResponse, status: number, contentType: string, body: string): void {
     response.writeHead(status, { "Content-Type": contentType, "Cache-Control": "no-store" })
     response.end(body)
+}
+
+/**
+ * A screenshot of one of a commit's screens, from its run's directory. The address is matched against a strict
+ * pattern before any file is read, so it can only name a screenshot inside a run's directory. A run never writes
+ * the same name twice, so the screenshot can be cached for good.
+ */
+async function serveScreenImage(runId: string, name: string, response: ServerResponse): Promise<void> {
+    const filePath = join(runDirectory(runId), name)
+    try {
+        const details = await stat(filePath)
+        response.writeHead(200, {
+            "Content-Type": CONTENT_TYPES[".png"] as string,
+            "Content-Length": details.size,
+            "Cache-Control": "private, max-age=31536000, immutable",
+        })
+        createReadStream(filePath).pipe(response)
+    } catch {
+        send(response, 404, "text/plain", "Not found")
+    }
 }
 
 async function serveBuiltFile(requestPath: string, response: ServerResponse): Promise<void> {
@@ -256,6 +277,7 @@ export function createAppServer(options: AppServerOptions): Server {
             send(response, 400, "text/plain", "Bad request")
             return
         }
+        const screenImage = SCREEN_IMAGE_PATH.exec(path)
 
         if (path.startsWith("/trpc/")) {
             handleApi(request, response)
@@ -279,6 +301,17 @@ export function createAppServer(options: AppServerOptions): Server {
             }
             response.writeHead(303, { Location: "./", "Cache-Control": "no-store" })
             response.end()
+        } else if (screenImage) {
+            // Asked for by an <img>, like an attachment, so it is vouched for the same way.
+            const isFromPage =
+                request.headers["sec-fetch-site"] === "same-origin" &&
+                (tunnel !== undefined || hasBrowserCookie(request, options.token, options.port))
+            if (!isFromPage) {
+                send(response, 403, "text/plain", "Forbidden")
+                return
+            }
+
+            void serveScreenImage(screenImage[1] as string, screenImage[2] as string, response)
         } else if (path === "/boot.js") {
             void readWebBuild().then((build) => {
                 send(response, 200, CONTENT_TYPES[".js"] as string, build ? bootScript(build) : NOT_BUILT_SCRIPT)

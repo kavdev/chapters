@@ -15,6 +15,8 @@ export type ServerEvent =
     | { type: "marksChanged"; repositoryKey: string }
     /** A commit's guide started, finished or failed. */
     | { type: "guidesChanged" }
+    /** A commit's screens were asked for, moved to another stage, finished or failed. */
+    | { type: "screensChanged" }
     | { type: "settingsChanged" }
     /** An action for pull requests was registered or removed with `chapters action`. */
     | { type: "actionsChanged" }

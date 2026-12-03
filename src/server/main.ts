@@ -19,6 +19,7 @@ import { dataDirectory, serverPort, tokenFile } from "./paths"
 import { createProjectService } from "./projects"
 import { createReviewService } from "./reviews"
 import { createAppRouter } from "./router"
+import { createScreensService } from "./screens/service"
 import { createSettingsService } from "./settings"
 import { createStackService } from "./stacks"
 import { createThreadService } from "./threads"
@@ -62,6 +63,8 @@ async function main(): Promise<void> {
     const events = new EventBus()
     const guides = createGuideService(database, events)
     await guides.recoverFromRestart()
+    const screens = createScreensService(database, events)
+    await screens.recoverFromRestart()
     // Not awaited: tidying old checkouts should not hold up the start.
     keepEditorCheckoutsTidy()
 
@@ -89,6 +92,7 @@ async function main(): Promise<void> {
         labels: createLabelService(reviews),
         marks,
         guides,
+        screens,
         settings: createSettingsService(database, events),
         actions: createActionService(database, events),
         buildId: async () => (await readWebBuild())?.script ?? "unbuilt",

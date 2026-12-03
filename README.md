@@ -281,6 +281,65 @@ and the effort are picked. A guide is stored against what the commit changes, so
 being written again stays, with its groups and callouts, until the new one is ready, and after a rewrite that
 failed.
 
+## Screens
+
+The "Take screens" button on a commit's header shows how the commit changes the app's UI: the same screens taken
+with the commit and at its parent. Claude Code, run headless under your own login, first reads the patch, and a
+commit that changes nothing a user sees ends there with a sentence saying so. Otherwise Chapters checks the commit
+out in a worktree of its own, starts the app there, and has Claude Code try the app in a signed-in browser to find
+the screens whose look the commit changes and the steps that reach each one. Chapters then replays those steps
+itself with Playwright and takes the screenshots, stops the app, moves the worktree to the parent, starts the app
+again and takes the same screens there. A screen whose two screenshots are the same byte for byte is marked
+unchanged.
+
+Claude picks the smallest set of screens that shows each visible change once, six at most, and for each the size
+of browser to take it at: a desktop's, or a phone's when the commit changes how the app looks on a phone. A step
+that can't be done without the commit, such as a click on a button the commit adds, stops that side there: the
+screenshot is of the page as it stands, which is how it looked before, with a line under it saying which step it
+stopped before.
+
+Runs are heavy, so they go one at a time across the server, in the order they were asked for. A run is given up
+after 45 minutes. Whatever happens, the app is stopped, the recipe's teardown runs and the worktree is removed.
+
+The screenshots are taken with Playwright's own Chromium, which `npm install` does not download. Run
+`npx playwright install chromium` once in Chapters' checkout; a run checks for the browser before it starts
+anything and says so when it is missing.
+
+Each repository needs a recipe first, at `~/.local/share/chapters/screens/<name>/recipe.json`, where `<name>` is
+the folder name of the repository's main checkout. Scripts the recipe runs can sit beside it.
+
+```json
+{
+    "setup": "npm ci",
+    "start": "npm run dev -- --port $CHAPTERS_PORT",
+    "ready": { "path": "/login/", "timeoutSeconds": 300 },
+    "login": "$CHAPTERS_RECIPE_DIR/login.sh",
+    "teardown": "$CHAPTERS_RECIPE_DIR/teardown.sh",
+    "viewports": { "desktop": { "width": 1280, "height": 800 }, "phone": { "width": 390, "height": 844 } },
+    "deviceScaleFactor": 2,
+    "hideSelectors": ["#djDebug"],
+    "notes": "A field-service app. Signed in as the owner of Acme Plumbing. Jobs are at /jobs/."
+}
+```
+
+- `setup` (optional) runs in the checkout before each start.
+- `start` runs the app until it is stopped. It must listen on `$CHAPTERS_PORT`.
+- `ready` is the path asked for until it answers below 500, for at most `timeoutSeconds` (300 by default).
+- `login` (optional) prints the signed-in user's cookies as a JSON array of `{ "name", "value" }`. They are set
+  for `localhost` on every path.
+- `teardown` (optional) runs once at the end of a run, also after a failure or a cancel.
+- `viewports` (optional) gives the two sizes of browser a screen can be taken at, `desktop` and `phone`. Either
+  can be left out; they are 1280 by 800 and 390 by 844 unless set.
+- `deviceScaleFactor` and `hideSelectors` set up the browser the screenshots are taken in. The hidden elements are
+  hidden on both sides, so they never show up as a change.
+- `notes` is told to Claude as is: what the app is, who is signed in, which addresses are worth trying.
+
+Each command runs in your login shell (`$SHELL -lc`, or `/bin/sh` when that is not set) in the checkout, with its
+output in the run's `app.log`; the end of that log is shown when a run fails, and the log is kept until the
+commit's screens are taken again. The commands get `CHAPTERS_PORT` (a free port, the same on both sides),
+`CHAPTERS_SIDE` (`after`, then `before`), `CHAPTERS_RUN_ID`, `CHAPTERS_CHECKOUT`, `CHAPTERS_MAIN_CHECKOUT` (the
+repository's main checkout, for a `.env` to link) and `CHAPTERS_RECIPE_DIR`.
+
 ## Notes
 
 A note is private to you until you send it. Point at a line of a diff and press the +, drag across line numbers
@@ -460,7 +519,8 @@ is down is sent nothing.
 token, the Linear key, the editor checkouts, the server log, the tunnel's settings and token
 (`tunnel.json`, `tunnel-token`), and under `asks/` the files of commits a question was asked about and the web pages
 each note's answers may open, each removed a day after it was last used, along with the sessions Claude Code kept
-of the questions under `~/.claude/projects/`. `CHAPTERS_PORT` changes the port.
+of the questions under `~/.claude/projects/`. Under `screens/` are each repository's screens recipe and the
+screenshots and log of each screens run. `CHAPTERS_PORT` changes the port.
 
 In a repository, Chapters only adds refs of its own: `refs/chapters/pull/<number>` for a pull request's head, and
 `refs/chapters/reviewed/<sha>` to keep a commit you reviewed a file in, so what changed since can still be shown

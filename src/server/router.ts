@@ -26,6 +26,7 @@ import type { MarkService } from "./marks"
 import type { NoteService } from "./notes"
 import type { ProjectService } from "./projects"
 import type { ReviewService } from "./reviews"
+import type { ScreensService } from "./screens/service"
 import type { SettingsService } from "./settings"
 import type { StackService } from "./stacks"
 import type { ThreadService } from "./threads"
@@ -37,6 +38,7 @@ export type Services = {
     reviews: ReviewService
     marks: MarkService
     guides: GuideService
+    screens: ScreensService
     settings: SettingsService
     tickets: TicketService
     notes: NoteService
@@ -66,6 +68,7 @@ export function createAppRouter(services: Services) {
         reviews,
         marks,
         guides,
+        screens,
         settings,
         tickets,
         notes,
@@ -432,6 +435,56 @@ export function createAppRouter(services: Services) {
                     await settings.update({ guideModel: options.model, guideEffort: options.effort })
                     await guides.generate(await reviews.repositoryKey(input.reviewId), commits, options)
                 }),
+        }),
+
+        screens: router({
+            /** The screens state of each commit in the review that has one, by the commit's change key. */
+            list: protectedProcedure.input(reviewInput).query(async ({ input }) => {
+                const snapshot = await reviews.snapshot(input.reviewId)
+                if (snapshot.status !== "ready") {
+                    return {}
+                }
+
+                return screens.states(
+                    await reviews.repositoryKey(input.reviewId),
+                    snapshot.commits.map((commit) => commit.changeKey),
+                )
+            }),
+
+            /** Whether the review's repository has a recipe, without which no run can start. */
+            hasRecipe: protectedProcedure
+                .input(reviewInput)
+                .query(async ({ input }) => screens.hasRecipe(await reviews.repositoryKey(input.reviewId))),
+
+            /** Queues a run for each of the commits, in the review's order, and returns at once. */
+            generate: protectedProcedure
+                .input(
+                    reviewInput.extend({
+                        changeKeys: z.array(z.string()),
+                        model: guideModelSchema,
+                        effort: guideEffortSchema,
+                    }),
+                )
+                .mutation(async ({ input }) => {
+                    const snapshot = await reviews.snapshot(input.reviewId)
+                    if (snapshot.status !== "ready") {
+                        return
+                    }
+
+                    const repositoryKey = await reviews.repositoryKey(input.reviewId)
+                    const commits = snapshot.commits.filter((commit) => input.changeKeys.includes(commit.changeKey))
+                    await settings.update({ screensModel: input.model, screensEffort: input.effort })
+                    for (const commit of commits) {
+                        await screens.generate(repositoryKey, commit, { model: input.model, effort: input.effort })
+                    }
+                }),
+
+            /** Stops a commit's run, waiting or going on. */
+            cancel: protectedProcedure
+                .input(reviewInput.extend({ changeKey: z.string() }))
+                .mutation(async ({ input }) =>
+                    screens.cancel(await reviews.repositoryKey(input.reviewId), input.changeKey),
+                ),
         }),
 
         settings: router({

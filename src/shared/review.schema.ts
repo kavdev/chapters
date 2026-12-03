@@ -229,6 +229,9 @@ const settingsFields = {
     /** The Claude model that answers a question asked in a note, and how hard it thinks. */
     askModel: guideModelSchema,
     askEffort: guideEffortSchema,
+    /** The Claude model that chooses a commit's screens, and how hard it thinks. */
+    screensModel: guideModelSchema,
+    screensEffort: guideEffortSchema,
 }
 
 const settingsSchema = z.object(settingsFields)

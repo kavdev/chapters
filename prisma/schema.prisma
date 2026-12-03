@@ -81,6 +81,47 @@ model CommitGuide {
     @@unique([repositoryKey, changeKey])
 }
 
+/// The screens of one commit: the app's pages that the commit changes, taken with and without it. Stored against
+/// the commit's change key like a guide, so it is kept across a rebase.
+///
+/// A row holds up to two runs: the one whose screens are shown (`runId` and what it found), and the attempt after
+/// it, which is waiting, going on or failed. The shown screens stay until an attempt finishes and takes their place.
+model CommitScreens {
+    id                Int      @id @default(autoincrement())
+    repositoryKey     String
+    changeKey         String
+    /// "running", "ready" or "failed". The last two tell how the latest attempt ended.
+    status            String
+    /// What a running attempt is doing. See `SCREEN_STAGES`.
+    stage             String?
+    /// The attempt that is waiting, going on or failed. Names its directory, which holds the log of the app's
+    /// commands. Null once it finished or was stopped.
+    attemptRunId      String?
+    /// Who the attempt asked to choose the screens, as shown to the reader: "Opus 5.5 · High".
+    attemptModel      String?
+    /// When the attempt was asked for, and then when its turn came.
+    startedAt         DateTime
+    error             String?
+    /// The run's log of the recipe's commands, kept when one of them failed, for the reader's agent to read.
+    logFile           String?
+    /// Where the recipe was looked for, when the attempt failed for want of one.
+    missingRecipePath String?
+    /// The run whose screens are shown. Names the directory that holds their screenshots. Null until a run finished.
+    runId             String?
+    /// Who chose the shown screens.
+    model             String?
+    summary           String?
+    /// JSON: the screen pairs. See `takenScreensSchema`.
+    screens           String?
+    durationMs        Int?
+    /// What Claude's part of the run would have cost at API prices, as Claude Code reports it.
+    costUsd           Float?
+    updatedAt         DateTime @updatedAt
+
+    @@unique([repositoryKey, changeKey])
+    @@index([attemptRunId])
+}
+
 /// A private note of the reader's, on lines of a commit's diff, on a whole file of it, or on the commit itself.
 /// It belongs to the commit by what the commit changes and by its subject, so it follows the commit through a
 /// rebase or an amend, and shows in every review that contains the commit.
