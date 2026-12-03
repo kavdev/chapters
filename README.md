@@ -308,6 +308,12 @@ anything and says so when it is missing.
 Each repository needs a recipe first, at `~/.local/share/chapters/screens/<name>/recipe.json`, where `<name>` is
 the folder name of the repository's main checkout. Scripts the recipe runs can sit beside it.
 
+Two commands, run inside the repository, are for whoever writes a recipe, you or the agent. `chapters screens recipe`
+prints where the recipe goes and whether one is there. `chapters screens check` tries it without Claude, so without
+spending usage: it starts the app at the checked-out commit and at its parent, signs in, takes a screenshot of one
+page on each side (the `ready` path, or `--path <path>`), and cleans up, as a run does. It says which command failed,
+with the end of the app's log, and where the two screenshots are.
+
 ```json
 {
     "setup": "npm ci",

@@ -20,6 +20,7 @@ import {
     readToken,
     serverState,
 } from "./server"
+import { screens } from "./screens"
 import {
     installService,
     isServiceInstalled,
@@ -47,6 +48,12 @@ const USAGE = `Usage:
   chapters serve     Run the server in this terminal instead.
   chapters agent install | uninstall
       Give Claude Code the /chapters skill, so an agent can open a review and hand over its link.
+  chapters screens recipe
+      Say where the screens recipe of the repository you are in goes, and whether one is there.
+  chapters screens check [--path <path>]
+      Try that recipe without Claude: start the app at the checked-out commit and at its parent, sign in, take a
+      screenshot of one page on each side (the recipe's ready path, or --path), and clean up. It says which step
+      failed, with the end of the app's log.
   chapters action add <name> --command <text> [--label <text>] [--description <text>]
                              [--stage start|catch-up|land] [--repo owner/name]
       Offer an action in a pull request's menu. A press copies the command, with {number}, {branch}, {base} and
@@ -274,6 +281,8 @@ async function main(): Promise<void> {
             return note(args[0], args.slice(1))
         case "action":
             return action(args[0], args.slice(1))
+        case "screens":
+            return screens(args[0], args.slice(1))
         case "lookup":
             return lookup(args)
         // Not for people either: Claude Code runs it as a hook while Claude answers a question in a review.
