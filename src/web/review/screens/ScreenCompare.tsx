@@ -2,6 +2,7 @@ import { useState, type CSSProperties } from "react"
 
 import { canOverlay, screenshotOf, type ScreenPair, type ScreenShot } from "../../../shared/screens"
 import { ChevronsLeftRightIcon } from "../../icons"
+import { runtime } from "../../runtime"
 
 import styles from "./ScreenCompare.module.css"
 
@@ -12,6 +13,14 @@ import styles from "./ScreenCompare.module.css"
 export type CompareMode = "twoUp" | "swipe" | "onion"
 
 type TakenShot = NonNullable<ReturnType<typeof screenshotOf>>
+
+/**
+ * Where a screenshot is loaded from. The server gives a path from its root, and through the hub that root is the
+ * machine's folder, so the path goes after the server's address rather than the hub's origin.
+ */
+function sourceOf(screenshot: TakenShot): string {
+    return `${runtime.serverUrl}${screenshot.image}`
+}
 
 /** What the stylesheet sizes a screenshot by: its width in the browser, and how wide it is for its height. */
 function sizeOf(screenshot: TakenShot): CSSProperties {
@@ -46,7 +55,7 @@ function Shot(props: { shot: ScreenShot; label: string; size: CSSProperties | un
             ) : (
                 <>
                     <button type="button" className={styles.frame} title="Show larger" onClick={props.onOpen}>
-                        <img src={shot.image} width={shot.width} height={shot.height} alt={props.label} />
+                        <img src={sourceOf(shot)} width={shot.width} height={shot.height} alt={props.label} />
                     </button>
                     {shot.status === "stopped" && <p className={styles.stopped}>{shot.reason}</p>}
                 </>
@@ -88,10 +97,10 @@ function Swipe(props: { before: TakenShot; after: TakenShot }) {
             </div>
             <div className={styles.swipe} style={{ "--position": `${position}%` } as CSSProperties}>
                 <div className={styles.screens}>
-                    <img src={after.image} width={after.width} height={after.height} alt="After" />
+                    <img src={sourceOf(after)} width={after.width} height={after.height} alt="After" />
                     <img
                         className={styles.cut}
-                        src={before.image}
+                        src={sourceOf(before)}
                         width={before.width}
                         height={before.height}
                         alt="Before"
@@ -129,11 +138,11 @@ function Onion(props: { before: TakenShot; after: TakenShot; onOpen?: () => void
                 title="Show larger"
                 onClick={props.onOpen}
             >
-                <img src={after.image} width={after.width} height={after.height} alt="After" />
+                <img src={sourceOf(after)} width={after.width} height={after.height} alt="After" />
                 <img
                     className={styles.faded}
                     style={{ opacity: 1 - fade / 100 }}
-                    src={before.image}
+                    src={sourceOf(before)}
                     width={before.width}
                     height={before.height}
                     alt="Before"

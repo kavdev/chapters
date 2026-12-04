@@ -35,7 +35,10 @@ export const viewportNameSchema = z.enum(VIEWPORT_NAMES)
 export type ViewportName = z.infer<typeof viewportNameSchema>
 
 const screenshotFields = {
-    /** Where the page loads the screenshot from: a path on this server, such as `/screens/<run>/2-after.png`. */
+    /**
+     * Where the page loads the screenshot from: a path on this server, such as `/screens/<run>/2-after.png`. The page
+     * puts it after the server's address, which through the hub includes the machine's folder.
+     */
     image: z.string(),
     width: z.number(),
     height: z.number(),
