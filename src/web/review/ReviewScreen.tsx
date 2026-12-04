@@ -663,6 +663,8 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
 
     const { mutate: takeScreens } = useMutation(trpc.screens.generate.mutationOptions())
     const { mutate: stopScreens } = useMutation(trpc.screens.cancel.mutationOptions())
+    const { mutate: stopAllScreens } = useMutation(trpc.screens.cancelAll.mutationOptions())
+    const runningScreens = Object.values(screensStates).filter((state) => state.status === "running").length
     const pinnedScreens = screensStates[pinned.commit.changeKey]
     /** The chapters the screens dialog opens with ticked, while it is open. */
     const [screensRequest, setScreensRequest] = useState<{ selection: string[] } | null>(null)
@@ -781,6 +783,8 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
             onOpenOverview={fromRail(() => setIsOverviewOpen(true))}
             onAskForGuides={fromRail(askForAllGuides)}
             onAskForScreens={fromRail(askForMissingScreens)}
+            runningScreens={runningScreens}
+            onStopAllScreens={() => stopAllScreens({ reviewId })}
             onSetExpanded={setRailExpanded}
             onPinCommit={fromRail(openCommit)}
             onShowFile={fromRail((sha: string, path: string) => {
