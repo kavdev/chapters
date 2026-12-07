@@ -4,6 +4,7 @@
  */
 import { z } from "zod"
 
+import { changeModeSchema } from "./change.schema"
 import { GUIDE_EFFORT_NAMES, GUIDE_MODEL_NAMES, MAX_RAIL_WIDTH, MIN_RAIL_WIDTH } from "./review"
 
 /** How a file changed between two trees, as git reports it. */
@@ -58,18 +59,39 @@ const reviewInfoSchema = z.object({
 })
 export type ReviewInfo = z.infer<typeof reviewInfoSchema>
 
+/**
+ * A chapter that Claude's changes added (`added`) or changed (`rewritten`), with the files of it that are not as
+ * the branch has them.
+ */
+const unpushedChapterSchema = z.object({
+    kind: z.enum(["added", "rewritten"]),
+    paths: z.array(z.string()),
+    /** The commit the branch has in a rewritten chapter's place, to compare a file with. Null for an added one. */
+    earlierSha: z.string().nullable(),
+})
+export type UnpushedChapter = z.infer<typeof unpushedChapterSchema>
+
 /** Everything the page needs to draw a review, read from git at one moment. */
 const reviewSnapshotSchema = z.discriminatedUnion("status", [
     z.object({
         status: z.literal("ready"),
         review: reviewInfoSchema,
         baseSha: z.string(),
+        /** The head the commits end at: the branch's own, or Claude's changes while they are not pushed. */
         headSha: z.string(),
         mergeBaseSha: z.string(),
         /** Oldest first, along the head's first parents. */
         commits: z.array(commitSummarySchema),
         /** Changes whenever the commits do. The page compares it to know its copy is out of date. */
         fingerprint: z.string(),
+        /**
+         * Set while the commits are Claude's changes and not the branch as it is: the branch's own head, and the
+         * chapters that differ from it, by change key. Null when the review shows the branch itself.
+         */
+        unpushed: z
+            .object({ ownHeadSha: z.string(), chapters: z.record(z.string(), unpushedChapterSchema) })
+            .nullable()
+            .default(null),
     }),
     z.object({
         status: z.literal("unavailable"),
@@ -226,12 +248,18 @@ const settingsFields = {
     /** The Claude model that writes guides, and how hard it thinks. */
     guideModel: guideModelSchema,
     guideEffort: guideEffortSchema,
-    /** The Claude model that answers a question asked in a note, and how hard it thinks. */
+    /** The Claude model that answers a question asked in a note, or replies under one, and how hard it thinks. */
     askModel: guideModelSchema,
     askEffort: guideEffortSchema,
     /** The Claude model that chooses a commit's screens, and how hard it thinks. */
     screensModel: guideModelSchema,
     screensEffort: guideEffortSchema,
+    /** Whether Claude replies under a note as soon as it is saved. */
+    claudeReplies: z.boolean(),
+    /** The Claude model that makes the changes the notes ask for, how hard it thinks, and how a fix lands. */
+    changeModel: guideModelSchema,
+    changeEffort: guideEffortSchema,
+    changeMode: changeModeSchema,
 }
 
 const settingsSchema = z.object(settingsFields)

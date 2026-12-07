@@ -1,9 +1,8 @@
 import { useMutation } from "@tanstack/react-query"
 import { useEffect, useState, type ReactNode } from "react"
 
-import { noteSummary, type AskExchange, type Note } from "../../../shared/note"
+import { noteSummary, type Note } from "../../../shared/note"
 import { queryClient, trpc } from "../../api"
-import { count } from "../../format"
 import { GitHubMarkdown } from "../../GitHubMarkdown"
 import { SparkIcon } from "../../icons"
 import { ModelPicker } from "../guides/ModelPicker"
@@ -13,28 +12,8 @@ import { CHAPTER_LINK_PREFIX, linkChapters } from "./chapterLinks"
 import { CollapseButton, DeleteNoteButton, describePlace } from "./NoteCard"
 import styles from "./Notes.module.css"
 import { useNotesContext } from "./NotesContext"
+import { describeRun } from "./run"
 import { ThreadInput } from "./ThreadInput"
-
-/** Who answered, how long it took, what it cost and what it read: "Fable 5.2 · High · 41s · $0.18 · read 6 files". */
-function describeRun(exchange: AskExchange): string {
-    const parts = [exchange.writtenBy]
-    if (exchange.durationMs !== null) {
-        parts.push(`${Math.round(exchange.durationMs / 1000)}s`)
-    }
-    if (exchange.costUsd !== null) {
-        parts.push(`$${exchange.costUsd.toFixed(2)}`)
-    }
-
-    const read = [
-        ...(exchange.filesRead > 0 ? [count(exchange.filesRead, "file", "files")] : []),
-        ...(exchange.lookups > 0 ? [count(exchange.lookups, "lookup", "lookups")] : []),
-    ]
-    if (read.length > 0) {
-        parts.push(`read ${read.join(", ")}`)
-    }
-
-    return parts.join(" · ")
-}
 
 /**
  * A question to Claude with its answers, under the lines it was asked on. It is a thread: the box below the last

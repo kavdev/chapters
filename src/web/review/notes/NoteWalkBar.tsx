@@ -1,9 +1,10 @@
-import { hasUnansweredReply, isWaitingToBeSent, noteLocation, type Note } from "../../../shared/note"
+import { isWaitingToBeSent, noteLocation, type Note } from "../../../shared/note"
 import { ChevronDownIcon, ChevronUpIcon, CloseIcon } from "../../icons"
 import { Keys } from "../../Keys"
 
 import { DeleteNoteButton } from "./NoteCard"
 import styles from "./NoteWalkBar.module.css"
+import { threadTag, type ThreadTag } from "./noteThreads"
 
 /** The note being gone through, and where it is among them all. */
 export type NoteWalk = {
@@ -33,12 +34,13 @@ export type NoteWalkControls = {
 type NoteWalkBarProps = Omit<NoteWalkControls, "walk" | "onStart"> & { walk: NoteWalk }
 
 /** Where a note stands, as a word or two: the same words the Notes dialog tags its rows with. */
-function describeState(note: Note): { label: string; tone: "ask" | "replied" | "plain" } {
+function describeState(note: Note): ThreadTag {
     if (note.kind === "ask") {
         return { label: "Ask", tone: "ask" }
     }
-    if (hasUnansweredReply(note)) {
-        return { label: "agent replied", tone: "replied" }
+    const tag = threadTag(note)
+    if (tag) {
+        return tag
     }
     if (isWaitingToBeSent(note)) {
         return { label: note.sentAt ? "reply not sent" : "not sent", tone: "plain" }
@@ -47,8 +49,8 @@ function describeState(note: Note): { label: string; tone: "ask" | "replied" | "
     return { label: "copied", tone: "plain" }
 }
 
-/** `DialogContent.tsx:22`: the file's name without its folders, for a bar with little room. */
-function shortPlace(note: Note): string {
+/** `DialogContent.tsx:22`: the file's name without its folders, for a bar or a list with little room. */
+export function shortPlace(note: Note): string {
     const location = noteLocation(note)
     if (location === null) {
         return "the commit"

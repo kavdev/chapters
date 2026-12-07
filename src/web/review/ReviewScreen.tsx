@@ -29,6 +29,10 @@ import { LoadingArea } from "../Skeleton"
 import { useShortcuts } from "../useShortcuts"
 
 import { ChangePane } from "./ChangePane"
+import { ChangesBar } from "./changes/ChangesBar"
+import { ChangesDialog } from "./changes/ChangesDialog"
+import { actionableNotes, whyNotStartable } from "./changes/changes"
+import { PushDialog } from "./changes/PushDialog"
 import { CommitRail } from "./CommitRail"
 import { groupFiles } from "./guides/fileGroups"
 import { GuideDialog } from "./guides/GuideDialog"
@@ -49,6 +53,7 @@ import { commitCommentId } from "./notes/CommitCommentCard"
 import { NotesProvider, type NotesContextValue } from "./notes/NotesContext"
 import { watchAskKey } from "./notes/askKey"
 import { NotesDialog } from "./notes/NotesDialog"
+import { OpenThreads } from "./notes/OpenThreads"
 import { orderNotes } from "./notes/noteOrder"
 import type { NoteWalk, NoteWalkControls } from "./notes/NoteWalkBar"
 import { stackLink } from "./pullRequest/stackLink"
@@ -68,6 +73,9 @@ const READ_PULL_REQUEST_EVERY_MILLISECONDS = 60_000
 
 /** How often Linear is asked where the review's tickets stand. Someone else moves one a few times a day. */
 const READ_TICKETS_EVERY_MILLISECONDS = 60_000
+
+/** How often GitHub is asked for the branch after a push of Claude's changes, until it shows them. */
+const LOOK_FOR_PUSH_EVERY_MILLISECONDS = 5_000
 
 const NO_TICKETS: readonly ReviewTicket[] = []
 const NO_NOTES: readonly Note[] = []
@@ -315,6 +323,8 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
         viewer: threadsQuery.data?.viewer ?? null,
         askModel: settings.askModel,
         askEffort: settings.askEffort,
+        claudeReplies: settings.claudeReplies,
+        onSetClaudeReplies: (claudeReplies) => saveSettings({ claudeReplies }),
         onOpenChapter: openCommit,
     }
     // The Linear projects the review's tickets are in. They change slowly; the dialog asks afresh when it opens.
@@ -330,6 +340,41 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
     }
     const [isSendingNotes, setIsSendingNotes] = useState(false)
     const openSendNotes = (): void => setIsSendingNotes(true)
+
+    // The changes Claude makes for the notes: while it makes them, and after that until they are pushed or
+    // discarded. While there are any, the review's commits are the branch with them.
+    const changesQuery = useQuery(trpc.changes.state.queryOptions({ reviewId }))
+    const changeState = changesQuery.data ?? null
+    const startBlocker = useMemo(() => whyNotStartable(notes, changeState), [notes, changeState])
+    const [isAskingForChanges, setIsAskingForChanges] = useState(false)
+    const [isPushOpen, setIsPushOpen] = useState(false)
+    // After a push the review waits for GitHub to show the branch with the changes. Asking GitHub is what brings
+    // the pushed head in, and that ends the changes.
+    const isWaitingForPush = changeState?.status === "pushed"
+    useEffect(() => {
+        if (!isWaitingForPush) {
+            return
+        }
+
+        const timer = window.setInterval(() => {
+            void queryClient.invalidateQueries(trpc.pullRequest.overview.queryFilter({ reviewId }))
+            void queryClient.invalidateQueries(trpc.changes.state.queryFilter({ reviewId }))
+        }, LOOK_FOR_PUSH_EVERY_MILLISECONDS)
+
+        return () => window.clearInterval(timer)
+    }, [isWaitingForPush, reviewId])
+    const changesBar = changeState && (
+        <ChangesBar
+            // What the bar was asked and has yet to hear back about belongs to the state it was asked in.
+            key={`${changeState.id}:${changeState.status}`}
+            reviewId={reviewId}
+            state={changeState}
+            isPullRequest={isPullRequest}
+            startBlocker={startBlocker}
+            onMakeChanges={() => setIsAskingForChanges(true)}
+            onPush={() => setIsPushOpen(true)}
+        />
+    )
     const pinnedNotes = useMemo(
         () => notes.filter((note) => note.commit.changeKey === pinned.commit.changeKey),
         [notes, pinned],
@@ -870,10 +915,12 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
                             }
                         }}
                         onChangeSettings={changeSettings}
+                        changesBar={changesBar}
                     />
                 ) : (
                     <ChangePane
                         snapshot={snapshot}
+                        changesBar={changesBar}
                         pinned={pinned}
                         isPinnedCurrent={isPinnedCurrent}
                         settings={viewSettings}
@@ -951,6 +998,37 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
                         onShowNote={walkTo}
                         onGoThrough={() => walkTo(orderedNotes[0])}
                         onClose={() => setIsSendingNotes(false)}
+                    />
+                )}
+
+                <OpenThreads
+                    notes={orderedNotes}
+                    chapterNumbers={chapterNumbers}
+                    isAboveBar={walk !== null && !isOverviewOpen}
+                    onShowNote={showNote}
+                    onSendNotes={openSendNotes}
+                    changeState={changeState}
+                    startBlocker={startBlocker}
+                    onMakeChanges={() => setIsAskingForChanges(true)}
+                />
+
+                {isAskingForChanges && (
+                    <ChangesDialog
+                        reviewId={reviewId}
+                        notes={actionableNotes(orderedNotes)}
+                        chapterNumbers={chapterNumbers}
+                        settings={settings}
+                        hasEarlierChanges={changeState?.resultSha != null}
+                        isPullRequest={isPullRequest}
+                        onClose={() => setIsAskingForChanges(false)}
+                    />
+                )}
+
+                {isPushOpen && (
+                    <PushDialog
+                        reviewId={reviewId}
+                        isPullRequest={isPullRequest}
+                        onClose={() => setIsPushOpen(false)}
                     />
                 )}
 

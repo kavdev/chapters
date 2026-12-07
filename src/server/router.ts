@@ -2,8 +2,9 @@ import { tracked } from "@trpc/server"
 import { z } from "zod"
 
 import { actionKeySchema, registeredActionSchema } from "../shared/action.schema"
+import { changeRequestSchema } from "../shared/change.schema"
 import type { ServerEvent } from "../shared/events"
-import { noteDraftSchema, noteReplySchema } from "../shared/note.schema"
+import { noteDraftSchema } from "../shared/note.schema"
 import { newCommentSchema } from "../shared/reviewThread.schema"
 import {
     changeSelectionSchema,
@@ -17,12 +18,14 @@ import { ticketMoveSchema } from "../shared/ticket.schema"
 
 import type { ActionService } from "./actions"
 import type { AskService } from "./asks"
+import type { ChangeService } from "./changes"
 import type { EventBus } from "./events"
 import type { GuideService } from "./guides"
 import type { LabelService } from "./labels"
 import { currentLimits } from "./limits"
 import type { LookupService } from "./lookups"
 import type { MarkService } from "./marks"
+import type { NoteReplyService } from "./noteReplies"
 import type { NoteService } from "./notes"
 import type { ProjectService } from "./projects"
 import type { ReviewService } from "./reviews"
@@ -42,6 +45,8 @@ export type Services = {
     settings: SettingsService
     tickets: TicketService
     notes: NoteService
+    noteReplies: NoteReplyService
+    changes: ChangeService
     asks: AskService
     projects: ProjectService
     stacks: StackService
@@ -59,6 +64,8 @@ const reviewInput = z.object({ reviewId: z.string() })
 const noteInput = z.object({ noteId: z.string() })
 /** A commit named by its SHA. Nothing else is accepted, so a page can't pass git an option in its place. */
 const commitInput = reviewInput.extend({ sha: z.string().regex(/^[0-9a-f]{7,64}$/) })
+/** The Claude model that replies under a note, and how hard it thinks. */
+const claudeInput = z.object({ model: guideModelSchema, effort: guideEffortSchema })
 /** A label by its name. GitHub allows names of up to 50 characters. */
 const labelName = z.string().min(1).max(100)
 
@@ -72,6 +79,8 @@ export function createAppRouter(services: Services) {
         settings,
         tickets,
         notes,
+        noteReplies,
+        changes,
         asks,
         projects,
         stacks,
@@ -152,7 +161,11 @@ export function createAppRouter(services: Services) {
                     }),
                 ),
 
-            remove: protectedProcedure.input(reviewInput).mutation(({ input }) => reviews.remove(input.reviewId)),
+            /** Removes a review. Claude's changes for it go first, so no checkout of them is left behind. */
+            remove: protectedProcedure.input(reviewInput).mutation(async ({ input }) => {
+                await changes.forget(input.reviewId).catch(() => undefined)
+                await reviews.remove(input.reviewId)
+            }),
 
             snapshot: protectedProcedure.input(reviewInput).query(({ input }) => reviews.snapshot(input.reviewId)),
 
@@ -279,9 +292,21 @@ export function createAppRouter(services: Services) {
             /** The reader's notes on the commits of a review. */
             list: protectedProcedure.input(reviewInput).query(({ input }) => notes.list(input.reviewId)),
 
+            /**
+             * Writes a new note. With `claude`, Claude replies under it at once, and the model and effort become
+             * the settings' choice, so the next reply starts from them.
+             */
             create: protectedProcedure
-                .input(reviewInput.extend({ draft: noteDraftSchema }))
-                .mutation(({ input }) => notes.create(input.reviewId, input.draft)),
+                .input(reviewInput.extend({ draft: noteDraftSchema, claude: claudeInput.nullable().default(null) }))
+                .mutation(async ({ input }) => {
+                    const note = await notes.create(input.reviewId, input.draft)
+                    if (input.claude) {
+                        await settings.update({ askModel: input.claude.model, askEffort: input.claude.effort })
+                        await noteReplies.start(input.reviewId, note.id, input.claude)
+                    }
+
+                    return note
+                }),
 
             update: protectedProcedure
                 .input(noteInput.extend({ body: z.string().trim().min(1) }))
@@ -289,11 +314,53 @@ export function createAppRouter(services: Services) {
 
             /**
              * Adds a reply under a note. An agent the note was sent to answers this way, through
-             * `chapters note reply`, and the reader answers that from the page.
+             * `chapters note reply`, and the reader answers from the page. With `claude` and the review, Claude
+             * replies to the reader's words at once.
              */
             reply: protectedProcedure
-                .input(noteInput.extend({ author: noteReplySchema.shape.author, body: z.string().trim().min(1) }))
-                .mutation(({ input }) => notes.reply(input.noteId, input.author, input.body)),
+                .input(
+                    noteInput.extend({
+                        author: z.enum(["agent", "reader"]),
+                        body: z.string().trim().min(1),
+                        reviewId: z.string().optional(),
+                        claude: claudeInput.nullish(),
+                    }),
+                )
+                .mutation(async ({ input }) => {
+                    if (input.claude && input.reviewId && input.author === "reader") {
+                        await settings.update({ askModel: input.claude.model, askEffort: input.claude.effort })
+                        await noteReplies.start(input.reviewId, input.noteId, input.claude, input.body)
+
+                        return { reviewId: input.reviewId }
+                    }
+
+                    return notes.reply(input.noteId, input.author, input.body)
+                }),
+
+            /** Answers the choice Claude put under a note with one of its options, by its position. */
+            pick: protectedProcedure
+                .input(noteInput.extend({ option: z.number().int().nonnegative() }))
+                .mutation(({ input }) => notes.pick(input.noteId, input.option)),
+
+            /** Takes back the reader's last pick under a note, while it has not gone to an agent. */
+            unpick: protectedProcedure.input(noteInput).mutation(({ input }) => notes.unpick(input.noteId)),
+
+            /** Resolves the thread under a note, which settles it as it stands. Claude is not asked to reply. */
+            resolve: protectedProcedure.input(noteInput).mutation(({ input }) => notes.resolve(input.noteId)),
+
+            /** Opens a resolved thread again, while the resolution has not gone to an agent. */
+            reopen: protectedProcedure.input(noteInput).mutation(({ input }) => notes.reopen(input.noteId)),
+
+            /**
+             * Asks Claude to reply under a note that is there already, or to try again after a reply that did not
+             * come. The model and effort become the settings' choice.
+             */
+            askForReply: protectedProcedure
+                .input(reviewInput.extend({ noteId: z.string(), model: guideModelSchema, effort: guideEffortSchema }))
+                .mutation(async ({ input }) => {
+                    await settings.update({ askModel: input.model, askEffort: input.effort })
+                    await noteReplies.start(input.reviewId, input.noteId, { model: input.model, effort: input.effort })
+                }),
 
             remove: protectedProcedure
                 .input(z.object({ noteIds: z.array(z.string()).min(1) }))
@@ -331,6 +398,54 @@ export function createAppRouter(services: Services) {
             markSent: protectedProcedure
                 .input(z.object({ noteIds: z.array(z.string()).min(1) }))
                 .mutation(({ input }) => notes.markSent(input.noteIds)),
+        }),
+
+        changes: router({
+            /** Claude's changes for the review's notes as they stand, or null when it has none. */
+            state: protectedProcedure.input(reviewInput).query(({ input }) => changes.state(input.reviewId)),
+
+            /**
+             * Starts making the changes the given notes ask for, and returns once the run is on record. The model,
+             * the effort and how the changes land become the settings' choice, so the next run starts from them.
+             */
+            start: protectedProcedure
+                .input(
+                    reviewInput.extend({
+                        request: changeRequestSchema,
+                        model: guideModelSchema,
+                        effort: guideEffortSchema,
+                    }),
+                )
+                .mutation(async ({ input }) => {
+                    await settings.update({
+                        changeModel: input.model,
+                        changeEffort: input.effort,
+                        changeMode: input.request.mode,
+                    })
+                    await changes.start(input.reviewId, {
+                        noteIds: input.request.noteIds,
+                        mode: input.request.mode,
+                        model: input.model,
+                        effort: input.effort,
+                    })
+                }),
+
+            /** Stops the run that is making the review's changes. What it made in that run is not kept. */
+            stop: protectedProcedure.input(reviewInput).mutation(({ input }) => changes.stop(input.reviewId)),
+
+            /** What a push of the review's changes would do, read afresh: where to, and which commits. */
+            pushPlan: protectedProcedure.input(reviewInput).query(({ input }) => changes.pushPlan(input.reviewId)),
+
+            /**
+             * Pushes the review's changes to its pull request's branch. The head is the one the reader was shown,
+             * so nothing else is pushed in its place.
+             */
+            push: protectedProcedure
+                .input(reviewInput.extend({ headSha: z.string().regex(/^[0-9a-f]{40,64}$/) }))
+                .mutation(({ input }) => changes.push(input.reviewId, input.headSha)),
+
+            /** Throws the review's changes away, and puts the notes they answered back as they were. */
+            discard: protectedProcedure.input(reviewInput).mutation(({ input }) => changes.discard(input.reviewId)),
         }),
 
         lookups: router({

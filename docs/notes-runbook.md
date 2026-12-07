@@ -4,6 +4,9 @@ Every notes behaviour, in an order that can be done in one sitting on any pull r
 so nothing leaves Chapters until the copy step. Part 4 has only run against a stand-in for Claude: a real answer
 and a real lookup are still to be seen.
 
+Parts 1 to 3 are about the notes themselves. Do them with the "Claude replies" switch off (it is under a note's
+box once you type), so that no reply is started and nothing is spent. Part 9 turns it on.
+
 ## 1. Writing notes
 
 1. **Line note:** point at a line number and press the +. The + sits in front of the number. A box opens with
@@ -34,7 +37,8 @@ and a real lookup are still to be seen.
 
 ## 2. Editing and deleting
 
-1. **Edit:** change the words and save. The card updates in place.
+1. **Edit:** change the words and save. The card updates in place. Edit is there until something is said under
+   the note.
 2. **Delete:** the link turns into "Delete this note?" with Delete and Keep. Escape, Keep, or clicking elsewhere
    keeps the note; Delete removes it.
 
@@ -68,8 +72,8 @@ and a real lookup are still to be seen.
 
 ## 5. The notes dialog (`T`)
 
-1. **Defaults:** notes not sent yet are ticked. Questions are marked orange, say how many answers they have, and
-   are unticked.
+1. **Defaults:** notes not sent yet are ticked, except one Claude is replying under and one with a choice still
+   to make. Questions are marked orange, say how many answers they have, and are unticked.
 2. **Order and reading:** the rows are in the order the notes sit in the review: by chapter, the commit's own
    first, then by file as the pane shows them, then by line. Each row is unfolded to its code, its words and
    everything replied under it. "Fold all" folds them to a line each, and they stay folded after closing and
@@ -117,3 +121,94 @@ and a real lookup are still to be seen.
    its own card does the same. Deleting the only note closes the bar.
 5. **Stopping:** `Esc` closes the bar, once no box is open and no line is picked. So does ✕.
 6. **From the overview:** `Shift+T` in the pull request overview leaves it for the first note.
+
+## 9. Claude's replies and open threads (spends usage)
+
+1. **The switch:** start a note and type. Left of Cancel are the switch "Claude replies" and, while it is on,
+   the model that will reply. Switch it off, save, and start another note: it is still off. Switch it on again.
+2. **A reply:** save a note with the switch on. The note shows at once, with the tag "Claude is replying" in its
+   heading and a line under its words that says what Claude is doing. The box under it can't be typed in
+   meanwhile. The reply then takes the line's place, with the model, the time, the cost and what was read.
+3. **A clear note:** write something with one sensible way to do it ("rename this to `end_date`"). The reply
+   confirms it in a line or two and puts no options. The heading goes back to "not sent".
+4. **A choice:** write something with more than one way forward ("this check is duplicated in the view"). The
+   reply ends in a question with two to four options, the first marked "Recommended", and the heading says
+   "waits on you".
+5. **Picking:** press an option. It gets a check, the others step back, and "Your decision · not sent" with
+   "Change" shows under them. "Change" takes it back and all the options can be pressed again.
+6. **In your own words:** under a choice, type in the box ("Or answer in your own words…") and press
+   Ctrl+Enter. Your words show as "You · not sent", and Claude replies again with them in mind. The earlier
+   options step back and can no longer be pressed.
+7. **Short replies:** a reply is bullets where it lists things, and has no paragraph longer than three sentences.
+   The same holds for an answer to a question (part 4). Code it sets off (ask for "a short preview of the code")
+   is in the diff's colors. A long line of it wraps with "Wrap lines" on and the note stays as wide as its column;
+   with it off, the line scrolls inside its block.
+8. **A note without a reply:** one saved with the switch off, or written before, has "Ask Claude to reply" in its
+   heading. It starts a reply with the model used last.
+9. **Failure:** run `chapters restart` while a reply is being written. The reply says "No reply came. The server
+   restarted before the reply came." with "Try again", which asks again and replaces the failed one.
+10. **The pill:** with at least one note not sent, a pill sits at the lower right corner: "Threads" and what
+    waits on you ("2 wait on you"), or "Claude is replying", or how many are decided. It is not there in a
+    review without open notes.
+11. **The list:** press the pill or `W`. The list has "Waits on you", "Claude is replying", "No reply came" and
+    "Decided", each with its count, and only the groups that have notes. `W` or the arrow folds it. It is
+    unfolded again after a reload if it was left so.
+12. **From the list:** press a row: its chapter opens and the note comes into view with a ring. Press an option
+    in a row under "Waits on you": the note moves to "Decided" with the option's name, and its card in the diff
+    shows the same decision.
+13. **With the bar:** press `Shift+T`. The pill, or the list, stands above the bar and covers none of it.
+14. **The dialog:** press `T`. A note Claude is replying under is tagged "Claude is replying" and one with a
+    choice to make "waits on you"; both are unticked. Its options can be pressed there too.
+15. **The message:** decide a note with options and copy it. The message carries "Claude replied in the page:"
+    with the question and the numbered options, then "My decision (option N):" with the option's words.
+16. **On a phone:** the pill sits in the corner, and the list comes up as a sheet over the foot of the screen.
+    A row closes the sheet and shows the note.
+17. **Resolve:** under a note with a reply and no choice left to make, press "Resolve" in the heading, left of
+    "Delete". The note folds to "✓ Resolved · not sent" with its replies counted and its words, and the list
+    has it under "Decided" with "Resolved". It is still folded after a reload. Unfolded, the thread ends in
+    "✓ Resolved" and the time. "Reopen" opens it again, and so does a reply in its box.
+18. **What Resolve leaves alone:** a note with a choice that is not made has no "Resolve", and neither has one
+    Claude is replying under or one nothing was said under. Under a sent note an agent replied to, "Resolve"
+    folds the note as sent, and it no longer holds "Make the changes…" back.
+
+## 10. Claude makes the changes (spends usage)
+
+Use a branch you can throw away: Claude commits to a copy of it, and the last steps push.
+
+1. **The button:** with a note that waits on you, or one Claude is replying under, "Make the changes…" at the
+   foot of the open threads is dimmed, and says why when pointed at. With every note decided it can be pressed.
+2. **The dialog:** it lists the decided notes, ticked, each with its chapter, its place and your decision. A
+   note whose reply never came is listed unticked. "How a fix lands" has "Into its chapter" first and "New
+   commits" second, and opens on the way used last, which is "Into its chapter" until a run was started. The
+   model opens on the one used last. With nothing ticked the button is dimmed.
+3. **Running:** start it. A bar across the top of the pane says "Claude is making the changes" with what it is
+   doing right now, and the pill says the same. The bar is there in the pull request overview too.
+4. **Stop:** press "Stop" while it runs. The bar says "The changes were not made. Stopped before the changes
+   were finished." with "Try again…" and "Dismiss". The review shows the branch as it was.
+5. **New commits:** let a run with "New commits" finish. The bar says "You are reading Claude's changes. They
+   are not pushed." The new chapters are at the end of the list, each tagged "new". Each note Claude did is
+   folded to a line that says "Done by Claude"; opened, it has Claude's reply with what it did and its commit.
+   "What it did" unfolds Claude's account, with the model, the time and the cost.
+6. **Into its chapter:** on another branch, run with "Into its chapter". The chapter keeps its subject and is
+   tagged "changed", with a dot beside each file Claude changed. Such a file has "Changed by Claude" in its
+   header, which opens only what Claude changed in it. A commit you had open says it was rewritten, with
+   "Update".
+7. **A note Claude leaves undone:** it replies under the note with why, and the note still waits, under
+   "Decided".
+8. **On top:** write another note, decide it and make the changes again. They go on top of the ones that are
+   there, and the bar's account is of the last run.
+9. **Discard:** press "Discard…", then "Discard". The review shows the branch as it was, Claude's replies about
+   the changes are gone from the notes, and the notes wait to be acted on again.
+10. **Push, pull request:** press "Push…". The dialog names the branch and lists the commits it gets and, after
+    a rewrite, the ones it loses. Confirm: the bar says "Pushed." until GitHub shows the branch with the
+    changes, then goes, and the chapters lose their tags.
+11. **Push, branch moved:** push another commit to the branch from elsewhere, then press "Push…". The dialog
+    says the branch has moved and offers no push. "Make the changes…" then refuses more changes on top, and
+    says to discard these first.
+12. **A local branch:** in a review of a local branch the button is "Move the branch…". Its dialog gives a
+    command to copy. Run it: the bar goes, and the review shows the branch itself.
+13. **No push by Claude:** in a note, ask for the branch to be pushed. Claude's reply says it could not, and
+    the branch on GitHub has not moved. The same holds in a repository whose remote has a `pushurl` of its
+    own.
+14. **Restart:** run `chapters restart` while Claude is working. The bar says the server restarted, with "Try
+    again…". Changes made by an earlier run are still there.

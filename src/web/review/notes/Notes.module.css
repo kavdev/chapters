@@ -797,3 +797,261 @@ summary.heading {
     color: var(--muted);
     font-size: 12px;
 }
+
+/*
+ * A reply of Claude's under a note. It is tinted in Claude's orange, so it is told at a glance from the reader's
+ * own words and from an agent's.
+ */
+.claudeReply {
+    background: color-mix(in srgb, var(--claude) 7%, transparent);
+}
+
+.replyHeading svg {
+    flex: none;
+    align-self: center;
+    width: 12px;
+    height: 12px;
+}
+
+.claudeReply .replyBody {
+    animation: arrive var(--duration) var(--ease-out);
+}
+
+.reply .reading {
+    margin: 4px 0 6px;
+}
+
+.reply .run {
+    margin: 0;
+    padding-bottom: 4px;
+}
+
+.reply .error {
+    padding: 4px 0 6px;
+}
+
+/* The choice Claude puts to the reader: a question, and under it the ways forward as buttons to pick from. */
+.choice {
+    padding: 2px 0 6px;
+}
+
+.choiceQuestion {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.options {
+    display: grid;
+    gap: 4px;
+    margin-top: 6px;
+}
+
+/* One way forward: a ring that holds a check once it is picked, a few words that name it, and what it means. */
+.option {
+    display: grid;
+    grid-template-columns: 14px minmax(0, 1fr);
+    gap: 1px 8px;
+    width: 100%;
+    padding: 6px 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--control);
+    overflow-wrap: anywhere;
+}
+
+.option:hover:not(:disabled) {
+    border-color: var(--claude);
+}
+
+.option:disabled {
+    cursor: default;
+}
+
+/* An option that was not the one picked steps back, and so do all of them in a choice answered in words. */
+.option:disabled:not(.picked) {
+    opacity: 0.55;
+}
+
+.option.picked {
+    border-color: var(--accent);
+}
+
+.optionMark {
+    display: grid;
+    place-items: center;
+    width: 14px;
+    height: 14px;
+    margin-top: 3px;
+    border: 1.5px solid var(--faint);
+    border-radius: 50%;
+}
+
+.option:hover:not(:disabled) .optionMark {
+    border-color: var(--claude);
+}
+
+.picked .optionMark {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--accent-text);
+}
+
+.optionMark svg {
+    width: 10px;
+    height: 10px;
+    stroke-width: 2.4;
+}
+
+.optionLabel {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 8px;
+    font-weight: 600;
+}
+
+/* On the first option, which is the one Claude would take. */
+.recommended {
+    padding: 0 7px;
+    border-radius: var(--radius-full);
+    background: color-mix(in srgb, var(--claude) 14%, transparent);
+    color: var(--claude);
+    font-size: 11px;
+    font-weight: var(--weight-medium);
+    line-height: 17px;
+}
+
+.optionDetail {
+    grid-column: 2;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+/* Under the options once one is picked: that it is the reader's decision, and what takes it back. */
+.decision {
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+    margin-top: 6px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.choice .error {
+    padding: 6px 0 0;
+}
+
+/* Where the reader resolved the thread: one line among the replies, as a decision is one under its options. */
+.resolution {
+    margin: 0 10px 8px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+/* In the list of open threads a row has little room: the options are tighter, and say what they mean in two lines. */
+.compactChoice {
+    padding: 0;
+}
+
+.compactChoice .option {
+    padding: 5px 8px;
+}
+
+.compactChoice .optionDetail {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+/* A word in a note's heading on where its conversation stands. */
+.stateTag {
+    padding: 0 7px;
+    border-radius: var(--radius-full);
+    background: var(--hover);
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 17px;
+    white-space: nowrap;
+}
+
+.claudeTag {
+    background: color-mix(in srgb, var(--claude) 12%, transparent);
+    color: var(--claude);
+}
+
+.waitsTag {
+    background: var(--info-surface);
+    color: var(--info);
+}
+
+.link:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+/*
+ * The switch under a note's box that has Claude reply to what is written: a small track with a knob, in Claude's
+ * orange while it is on.
+ */
+.switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 6px;
+    border-radius: var(--radius);
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 18px;
+    white-space: nowrap;
+}
+
+.switch:hover {
+    background: var(--hover);
+    color: var(--text);
+}
+
+.switch[aria-checked="true"] {
+    color: var(--text);
+}
+
+.track {
+    position: relative;
+    flex: none;
+    width: 22px;
+    height: 12px;
+    border-radius: var(--radius-full);
+    background: var(--faint);
+    transition: background-color var(--duration) var(--ease-out);
+}
+
+.track::after {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #fff;
+    content: "";
+    transition: transform var(--duration) var(--ease-out);
+}
+
+.switch[aria-checked="true"] .track {
+    background: var(--claude);
+}
+
+.switch[aria-checked="true"] .track::after {
+    transform: translateX(10px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .claudeReply .replyBody {
+        animation: none;
+    }
+
+    .track,
+    .track::after {
+        transition: none;
+    }
+}

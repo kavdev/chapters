@@ -75,6 +75,11 @@ type FileSectionProps = {
     onShowStory: () => void
     /** Opens what changed in the file since it was reviewed. Missing when the reviewed version isn't known. */
     onShowChanges: (() => void) | undefined
+    /**
+     * Opens what Claude changed in the file in this chapter. Missing unless Claude's changes rewrote the chapter
+     * and left the file different from what the branch has, while they are not pushed.
+     */
+    onShowClaudeChanges: (() => void) | undefined
     onToggleFold: () => void
     onToggleReviewed: () => void
     /** Starts a note on the whole file, or a question to Claude about it. */
@@ -157,6 +162,16 @@ export function FileSection(props: FileSectionProps) {
                         ) : (
                             <span className={styles.changed}>Changed since you reviewed it</span>
                         ))}
+                    {props.onShowClaudeChanges && (
+                        <button
+                            type="button"
+                            className={`${styles.changed} ${styles.changedButton} ${styles.byClaude}`}
+                            title="Show what Claude changed in this file. Its changes are not pushed."
+                            onClick={props.onShowClaudeChanges}
+                        >
+                            Changed by Claude
+                        </button>
+                    )}
                     {props.callouts.map((callout, position) => (
                         <CalloutChip key={position} callout={callout} opensToLeft />
                     ))}

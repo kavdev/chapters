@@ -3,10 +3,10 @@ import { useEffect, useRef, useState } from "react"
 
 import {
     composeNotesMessage,
-    hasUnansweredReply,
     isWaitingToBeSent,
     noteLocation,
     noteSummary,
+    wasDoneByClaude,
     type MessageChapter,
     type Note,
 } from "../../../shared/note"
@@ -19,9 +19,10 @@ import { CopyIcon, SparkIcon } from "../../icons"
 import { Keys } from "../../Keys"
 import { useCollapsed } from "../useCollapsed"
 
-import { Reply } from "./NoteCard"
+import { ThreadReplies } from "./NoteCard"
 import noteStyles from "./Notes.module.css"
 import styles from "./NotesDialog.module.css"
+import { isReadyToSend, threadTag } from "./noteThreads"
 
 type NotesDialogProps = {
     reviewId: string
@@ -39,7 +40,6 @@ type NotesDialogProps = {
 /** What a row shows when it is unfolded: the code the note is on and everything said in it, as its card has it. */
 function NoteThread(props: { note: Note }) {
     const { note } = props
-    const sentAt = note.sentAt
 
     return (
         <div className={styles.thread}>
@@ -60,13 +60,7 @@ function NoteThread(props: { note: Note }) {
             ) : (
                 <>
                     {note.body && <div className={`${noteStyles.body} ${noteStyles.typed}`}>{note.body}</div>}
-                    {note.replies.map((reply, position) => (
-                        <Reply
-                            key={position}
-                            reply={reply}
-                            isWaiting={reply.author === "reader" && (sentAt === null || reply.createdAt > sentAt)}
-                        />
-                    ))}
+                    <ThreadReplies note={note} />
                 </>
             )}
         </div>
@@ -84,14 +78,18 @@ function describeTicked(notes: readonly Note[]): string {
     ].join(" and ")
 }
 
+/** The color of a row's tag: Claude's orange while it replies, blue for a note that waits on the reader. */
+const TAG_TONES = { ask: styles.claude ?? "", replied: styles.replied ?? "", plain: "" }
+
 /** How long the button says "Copied" after a copy. */
 const SAY_COPIED_FOR_MILLISECONDS = 2400
 
 /**
  * Every note and question of the review, under its chapter, to copy for an agent or to delete.
  *
- * - The notes that wait to be sent start ticked. A question to Claude starts unticked, since it is usually
- *   answered already, and is marked in Claude's orange so it is not taken for a note.
+ * - The notes that wait to be sent start ticked, except one Claude is still replying under and one with a choice
+ *   the reader has yet to make, which would reach the agent undecided. A question to Claude starts unticked,
+ *   since it is usually answered already, and is marked in Claude's orange so it is not taken for a note.
  * - The button copies the ticked ones as one message, to paste into an agent's thread.
  * - The ticked ones can be deleted, after one question.
  * - Each row unfolds to the code it is on and everything said in it, so the notes can be read here. Fold all
@@ -104,7 +102,7 @@ export function NotesDialog(props: NotesDialogProps) {
     const dialog = useRef<HTMLDialogElement>(null)
     const [isFolded, toggleFolded] = useCollapsed("notesDialog")
     const [chosen, setChosen] = useState<ReadonlySet<string>>(
-        () => new Set(notes.filter(isWaitingToBeSent).map((note) => note.id)),
+        () => new Set(notes.filter(isReadyToSend).map((note) => note.id)),
     )
     /** What the last press of the button did, said beside it for a moment. */
     const [outcome, setOutcome] = useState<string | null>(null)
@@ -219,6 +217,7 @@ export function NotesDialog(props: NotesDialogProps) {
                                 const isAsk = note.kind === "ask"
                                 const answers = note.exchanges.filter((exchange) => exchange.status === "ready").length
                                 const isSent = note.sentAt !== null && !isWaitingToBeSent(note)
+                                const tag = threadTag(note)
 
                                 return (
                                     <div
@@ -259,14 +258,14 @@ export function NotesDialog(props: NotesDialogProps) {
                                                     {count(answers, "answer", "answers")}
                                                 </span>
                                             )}
-                                            {hasUnansweredReply(note) && (
-                                                <span className={`${styles.tag} ${styles.replied}`}>
-                                                    agent replied
+                                            {tag && (
+                                                <span className={`${styles.tag} ${TAG_TONES[tag.tone]}`}>
+                                                    {tag.label}
                                                 </span>
                                             )}
                                             {isSent && note.sentAt && (
                                                 <span className={styles.tag} title={formatDate(note.sentAt)}>
-                                                    copied
+                                                    {wasDoneByClaude(note) ? "done by Claude" : "copied"}
                                                 </span>
                                             )}
                                         </label>

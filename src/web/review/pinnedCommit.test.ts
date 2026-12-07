@@ -49,6 +49,7 @@ function snapshot(commits: CommitSummary[]): ReadyReviewSnapshot {
         mergeBaseSha: "base",
         commits,
         fingerprint: commits.map((entry) => entry.sha).join(""),
+        unpushed: null,
     }
 }
 

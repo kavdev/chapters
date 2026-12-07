@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { createActionService } from "./actions"
 import { createAskService } from "./asks"
 import { challengeAnswer } from "./browserAccess"
+import { createChangeService } from "./changes"
 import { applyMigrations, openDatabase } from "./database"
 import { keepEditorCheckoutsTidy } from "./editor"
 import { EventBus } from "./events"
@@ -14,6 +15,7 @@ import { createLabelService } from "./labels"
 import { announceLimitsOn } from "./limits"
 import { createLookupService } from "./lookups"
 import { createMarkService } from "./marks"
+import { createNoteReplyService } from "./noteReplies"
 import { createNoteService } from "./notes"
 import { dataDirectory, serverPort, tokenFile } from "./paths"
 import { createProjectService } from "./projects"
@@ -75,6 +77,11 @@ async function main(): Promise<void> {
     const asks = createAskService(database, reviews, lookups, events)
     await asks.recoverFromRestart()
     asks.keepCheckoutsTidy()
+    const notes = createNoteService(database, reviews, events)
+    const noteReplies = createNoteReplyService(database, asks, notes)
+    await noteReplies.recoverFromRestart()
+    const changes = createChangeService(database, reviews, notes, events)
+    await changes.recoverFromRestart()
 
     const tickets = createTicketService(reviews, events)
     const marks = createMarkService(database, events)
@@ -85,7 +92,9 @@ async function main(): Promise<void> {
         tickets,
         projects: createProjectService(database, reviews, tickets, marks),
         stacks: createStackService(database, reviews, marks),
-        notes: createNoteService(database, reviews, events),
+        notes,
+        noteReplies,
+        changes,
         asks,
         lookups,
         threads: createThreadService(reviews),

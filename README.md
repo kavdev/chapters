@@ -255,6 +255,7 @@ show in the diff under the lines they are on, in violet with GitHub's mark, apar
 | `T`                   | Notes: copy them for an agent                                          |
 | `Shift+T`             | Go through the notes one by one, from the first                        |
 | `.` / `,`             | Going through the notes: next / previous note                          |
+| `W`                   | Open threads: unfold or fold the list                                  |
 | `Ctrl+Enter`          | In Notes: copy the ticked. In Write guides or Take screens: start      |
 | `G`                   | Write guides                                                           |
 | `Shift+S`             | Take screens                                                           |
@@ -406,11 +407,81 @@ beside the search, have a button for the same.
   commit's files, and it opens only the web pages its searches returned or the question names. A pull request's
   text can tell Claude to do things, and so can't have it read your other files or send them to an address of its
   own.
+- **Claude replies under a note.** As soon as a note is saved, Claude reads the code it is about and replies
+  under it. It runs as it does for a question: read-only, in the repository as it is at that commit, with the
+  same `.chapters/` folder and lookups. It changes nothing. While the reply is being written, a line says what
+  Claude is doing right now.
+    - A clear note gets a line or two that confirms what would change, and where.
+    - When there is more than one way forward, or the note rests on something that is not so, the reply ends in
+      a question with two to four options, the one Claude recommends first. A press picks one. That is your
+      decision on the note, and "Change" takes it back until the note is sent.
+    - The box under the replies takes an answer in your own words instead, and Claude replies to that in the
+      same session.
+    - "Resolve", in a note's heading once something was said under it, settles the thread as decided. The note
+      folds to one line that says so, and it still waits to be sent. A reply under it opens the thread again,
+      and so does "Reopen" until the note is sent. Resolve is not there while Claude is replying, or while a
+      choice of Claude's is not made: a pick or an answer in words decides that one. Under a sent note an agent
+      replied to, Resolve takes the reply as the last word, and the note is settled without being sent again.
+    - The switch "Claude replies" under a note's box turns this off, and on again, for every note from then on.
+      Beside it is the model that replies. A note without a reply of Claude's has "Ask Claude to reply" in its
+      heading.
+    - A note can be edited until something is said under it. After that, say what you mean in a reply.
+    - A reply spends usage, and the line under it says how much and what was read. One that did not come has a
+      "Try again" button.
+    - Replies and answers are written for a narrow thread: bullets where the content suits them, and no
+      paragraph longer than three sentences. Claude is told so, and Chapters holds it to that: a paragraph that
+      runs longer keeps its first sentence, and the ones after it become a list, word for word.
+    - Code that a reply, an answer or a comment sets off with a fence is drawn in the diff's colors, by the
+      language the fence names. Where the diff's lines wrap, a long line of that code wraps too. Where they
+      scroll, it scrolls inside its block.
+- **Open threads.** While the review has a note whose conversation is not over, a pill sits at the window's
+  lower right corner and says what waits on you. `W` or a press unfolds it into a list of those notes from every
+  chapter: the ones that wait on you first (a choice of Claude's to make, or an agent's reply to answer), then
+  the ones Claude is replying under, the ones no reply came for, and the ones that are decided and wait to be
+  sent. A row brings its note into view in its chapter, and a choice can be made in the row itself. On a phone
+  the list is a sheet over the foot of the screen.
+- **Claude makes the changes.** Once nothing waits on you and Claude is replying under no note, "Make the
+  changes…" at the foot of the open threads has Claude Code make what the notes ask for. Its dialog lists the
+  notes that can be acted on with what you decided under each, and takes the model and how a fix lands:
+  folded into the chapter its note is on, which rewrites the branch, or as a new commit on top of the branch.
+  It opens on the way used last, and on "Into its chapter" until one was.
+    - Claude works in a checkout of the branch that Chapters keeps for it in its data folder
+      (`changes/<review id>`), with the main checkout's `.env` linked into it. It can read, change and run
+      anything there. Your own checkout is not touched.
+    - It cannot push. Claude Code is started with `git push` and `gh` refused, and git is told, through the
+      environment Claude's commands run in, to turn every address it would push to into one that does not
+      exist, so a push fails however git is called. Before Claude starts, Chapters asks git where each remote
+      would push to, and does not start Claude when one is still open. This stops a push made by mistake or
+      by a script. It does not hold against a session that sets out to undo it, since Claude's commands run
+      with your rights.
+    - It follows the repository's own `CLAUDE.md`, which Chapters hands it. Your personal one is not read, and
+      it gets no connectors, so it writes to no tracker.
+    - While it works, a bar across the top of the pane says what it is doing, and "Stop" drops what the run
+      changed. When it is done, Claude has replied under each note with what it did, and a note it did folds
+      to a line that says "Done by Claude". A note it left undone says why, and waits as before.
+    - What Claude leaves is checked before it is kept. A run asked for new commits that rewrote one, a run
+      that folded fixes in and lost, moved or renamed a chapter, and a rebase left unfinished are each
+      dropped, and the bar says which it was.
+    - The review then shows the branch with Claude's changes, and the bar says so: "You are reading Claude's
+      changes. They are not pushed." In the list a chapter Claude added is tagged "new" and one it rewrote
+      "changed", with a dot beside each file that is not as the branch has it. Such a file has "Changed by
+      Claude" in its header, which opens what Claude changed in it. "What it did" unfolds Claude's own account.
+    - "Push…" asks GitHub where the branch is, lists the commits the branch would get and, after a rewrite, the
+      ones it would lose, and pushes when you confirm. The push names the commit Claude started from
+      (`--force-with-lease`), so it goes through only while the branch is still there. Nothing is pushed to a
+      pull request that is closed, or whose branch is in a fork. The push runs in Claude's checkout, so a hook
+      of the repository's that runs before a push has the files to check.
+    - A review of a local branch is not pushed. "Move the branch…" gives the command that moves your branch to
+      Claude's changes, to copy and run, and the review shows the branch itself again once it is there.
+    - "Discard…" drops Claude's commits and what it replied, and the notes wait to be acted on again. More
+      notes can be acted on before a push: those changes go on top of the ones that are there.
 - **The notes dialog** (`T`) lists every note and question under its chapter, in the order they sit in the
   review, each unfolded to its code and everything said in it ("Fold all" folds them to a line each). Notes that
-  wait to be sent start ticked; a question is marked in orange and starts unticked. The button copies the ticked
-  ones as one Markdown message, to paste into the thread of the agent that works on the branch. "Delete N
-  ticked" removes them after one question. A row's file and line is a link to the note in the diff.
+  wait to be sent start ticked, except one Claude is still replying under and one with a choice you have yet to
+  make, which would reach the agent undecided. A question is marked in orange and starts unticked. The button
+  copies the ticked ones as one Markdown message, to paste into the thread of the agent that works on the
+  branch. "Delete N ticked" removes them after one question. A row's file and line is a link to the note in the
+  diff.
 - **Going through the notes** (`Shift+T`, or "Go through" in the dialog) brings the first note into view with a
   bar along the foot of the diff: which note of how many, where it is, and what state it is in. `.` and `,` step
   to the next and previous note across chapters, Delete in the bar deletes the one in view and brings up the one
@@ -418,12 +489,15 @@ beside the search, have a button for the same.
   note. The two keys do nothing while the bar is closed.
 - **Replies.** Each note in the message carries its id. An agent answers a note with
   `chapters note reply <id>`, its answer on standard input, and the answer shows under the note in the diff,
-  where a box takes your reply. Your reply waits to be sent like a note, and goes out with the whole thread.
-  The command prints a link that opens the review on that note (`#review=<id>&note=<note id>`).
+  where a box takes your reply. Your reply waits to be sent like a note, and goes out with the whole thread:
+  what Claude replied in the page with the options it offered ("Claude replied in the page:"), the option you
+  picked ("My decision (option 2):") and what you typed ("My reply:"). A thread you resolved says that what was
+  last said in it stands ("My decision:"). The command prints a link that opens the review on that note
+  (`#review=<id>&note=<note id>`).
 - **Chapters you name.** When a note says "fold this into chapter 2" and chapter 2 has no notes of its own, the
   message lists that chapter with its SHA and subject, so the agent knows which commit you mean.
-- **A sent note** stays at its line, folded, and can be deleted or sent again. It opens again by itself when an
-  agent replies under it.
+- **A sent note** stays at its line, folded, and can be deleted or sent again. It opens again by itself when it
+  waits on you: an agent replied under it, or Claude put a choice.
 
 A note belongs to its commit, not to a review. It follows the commit through a rebase or an amend, and shows in
 every review of the repository that has the commit.

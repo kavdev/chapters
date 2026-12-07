@@ -26,8 +26,10 @@ import { columnsOfDraft, newNoteId, parseExchanges } from "./notes"
 import { dataDirectory, projectRoot } from "./paths"
 import type { ReviewService } from "./reviews"
 import { pagesIn } from "./webPages"
+import { withShortParagraphs } from "./shortParagraphs"
 
-const ASK_TIMEOUT_MILLISECONDS = 8 * 60_000
+/** How long Claude has for an answer, or for a reply under a note. */
+export const ASK_TIMEOUT_MILLISECONDS = 8 * 60_000
 
 /** How long the files of a commit are kept after the last question about it. */
 const KEEP_CHECKOUT_MILLISECONDS = 24 * 60 * 60_000
@@ -55,15 +57,44 @@ function allowedTools(lookup: string): string[] {
 }
 
 /** The command that looks things up for the questions on a checkout. */
-function lookupOf(directory: string): string {
+export function lookupOf(directory: string): string {
     return join(directory, REVIEW_FOLDER, "lookup")
 }
 
-/** What Claude is told first about every question. */
-function instructionsFor(lookup: string): string {
-    return `You are answering a question from a senior engineer who is reviewing a branch one commit at a time. They call the commits "chapters". They are reading one chapter's diff and are asking about a place in it. Answer the question they asked: lead with the answer, keep it short, and back it with what the code says.
+/**
+ * The arguments that a question and a reply under a note both run Claude Code with: the model, how hard it
+ * thinks, and the tools it may use, which only read. It runs in `directory`, a commit's files, and may open the web
+ * pages listed in `pageList`.
+ */
+export function readOnlyClaudeArgs(
+    model: GuideModel,
+    effort: GuideEffort,
+    directory: string,
+    pageList: string,
+): string[] {
+    return [
+        "--model",
+        GUIDE_MODELS[model].id,
+        "--effort",
+        effort,
+        "--restricted",
+        "--tools",
+        TOOLS,
+        "--allowedTools",
+        ...allowedTools(lookupOf(directory)),
+        "--permission-mode",
+        "dontAsk",
+        "--strict-mcp-config",
+        "--setting-sources",
+        "",
+        "--settings",
+        pageHooks(pageList),
+    ]
+}
 
-The working directory is the repository as it is at the chapter they are reading. It has no git metadata. The folder \`${REVIEW_FOLDER}/\` holds what is known about the review:
+/** What Claude is told about the files it works in and what it can look up, for a question or a reply. */
+export function surroundingsFor(lookup: string): string {
+    return `The working directory is the repository as it is at the chapter they are reading. It has no git metadata. The folder \`${REVIEW_FOLDER}/\` holds what is known about the review:
 - \`chapters.md\` lists every chapter in order, and \`chapter-NN.patch\` is that chapter's complete diff. Later chapters are not applied to the working directory, so read their patches to learn what they change.
 - \`tickets/<ID>.md\` is a Linear ticket of this chapter in full: description, status, comments, and its project.
 - \`pull-request.md\`, when the review is of a pull request, is its description and the conversation under it.
@@ -73,14 +104,28 @@ More can be looked up when the question needs it, with the command \`${lookup}\`
 - \`${lookup} pr [number]\`: a pull request on GitHub with its checks, reviews and comments on lines. Without a number, the one under review.
 - \`${lookup} issue <number>\`: an issue of the repository on GitHub.
 - \`${lookup} git <command> ...\`: read-only git on the whole repository (log, show, blame, diff, grep and the like), for history beyond these chapters. For example \`${lookup} git log -5 '--format=%h %s' -- path/to/file\`.
-- The web, for the documentation of a library or a standard or an answer on a forum: search it, then open the pages the search returned. Only a page a search returned, or one the question names, can be opened.
+- The web, for the documentation of a library or a standard or an answer on a forum: search it, then open the pages the search returned. Only a page a search returned, or one the reader names, can be opened.
 Beyond plain reading, the lookup is the only command you can run. Put an argument that has a space in quotes: a backslash before a space gets the command refused. A command that is refused stays refused, so don't try it again in another shape.
 
-The reader cannot see what you see. If what they ask about is changed, fixed, moved or removed in another chapter, say so and name that chapter by its short SHA in backticks, like \`a1b2c3d\`. Their page turns such a SHA into a link that opens the chapter. Check the later chapters before you call something a bug in this one.
+The reader cannot see what you see. If what they ask about is changed, fixed, moved or removed in another chapter, say so and name that chapter by its short SHA in backticks, like \`a1b2c3d\`. Their page turns such a SHA into a link that opens the chapter. Check the later chapters before you call something a bug in this one.`
+}
+
+/** How an answer or a reply is written, for the narrow thread under the code where it is read. */
+export const THREAD_STYLE = `- Write in Markdown and keep it short: it is read in a narrow thread under the code. Lead with the answer in a sentence or two. Most of the time the whole of it fits in about 100 words; go past that only when the reader needs the rest to decide.
+- Whatever has more than one point (findings, reasons, steps, places in the code) goes in bullets: one point to a bullet, a sentence or two each.
+- A paragraph has three sentences at most. Count them before you answer: a paragraph that needs a fourth becomes bullets, or loses a sentence.
+- Code of more than a line goes in a fence that names its language, such as \`\`\`ts. The reader's page colors it by that name.
+- No preamble, no restating of what was asked, and no summary at the end.`
+
+/** What Claude is told first about every question. */
+function instructionsFor(lookup: string): string {
+    return `You are answering a question from a senior engineer who is reviewing a branch one commit at a time. They call the commits "chapters". They are reading one chapter's diff and are asking about a place in it. Answer the question they asked: lead with the answer, keep it short, and back it with what the code says.
+
+${surroundingsFor(lookup)}
 
 Rules:
 - Read only. Change nothing.
-- Answer in Markdown: a few short paragraphs or a short list at most. No preamble and no summary at the end.
+${THREAD_STYLE}
 - Point at code as \`path:line\`.
 - Say what you checked when it matters. Say that you don't know rather than guess.`
 }
@@ -120,6 +165,23 @@ function asksDirectory(): string {
 /** The web pages Claude may open in a note's answers: those its searches returned, and those its questions name. */
 function pageListOf(noteId: string): string {
     return join(asksDirectory(), `pages-${noteId}`)
+}
+
+/**
+ * Adds the web pages that the reader's words name to those Claude may open under a note, and returns the file that
+ * lists them, for `readOnlyClaudeArgs`.
+ */
+export async function allowPagesNamedIn(noteId: string, words: string): Promise<string> {
+    const pageList = pageListOf(noteId)
+    await mkdir(asksDirectory(), { recursive: true })
+    await appendFile(
+        pageList,
+        pagesIn(words)
+            .map((page) => `${page}\n`)
+            .join(""),
+    )
+
+    return pageList
 }
 
 /**
@@ -174,8 +236,8 @@ export function describeConversation(overview: PullRequestOverview): string {
     return `${sections.join("\n\n")}\n`
 }
 
-/** What Claude is told about where the question is asked. A follow-up in a kept session needs none of it. */
-export function buildAskPrompt(context: {
+/** The review, the chapter and the place in it that a question is asked at or a note is on. */
+export type PlaceContext = {
     /** The command that looks things up, by its full path. */
     lookup: string
     reviewTitle: string
@@ -185,21 +247,39 @@ export function buildAskPrompt(context: {
     lines: { side: string; start: number; end: number; text: string; isUnchanged?: boolean } | null
     /** The chapter's tickets, one line each: its id and its title. Each is a file in the review folder. */
     tickets: readonly string[]
-    /** Questions already asked and answered in this note, when the session that held them is gone. */
-    earlier: readonly AskExchange[]
-    question: string
-}): string {
+}
+
+/** The lines a stored note is on, as a prompt names them, or null for a note on a whole file or chapter. */
+export function linesOf(row: NoteRow): PlaceContext["lines"] {
+    if (row.side === null || row.startLine === null || row.endLine === null) {
+        return null
+    }
+
+    return {
+        side: row.side,
+        start: row.startLine,
+        end: row.endLine,
+        text: row.lineText ?? "",
+        isUnchanged: row.side === "deletions" && row.linesUnchanged,
+    }
+}
+
+/**
+ * What Claude is told about the review and the place in it: every chapter, the one the reader is on, its tickets,
+ * and the file and lines. A question is "asked about" the place, and a note "is on" it.
+ */
+export function describePlace(context: PlaceContext, about: "question" | "note"): string {
     const { commit, lines } = context
     const number = context.commits.indexOf(commit) + 1
+    const opening = about === "question" ? "They are asking about" : "Their note is on"
     const place =
         context.path === null
-            ? "They are asking about the chapter as a whole."
+            ? `${opening} the chapter as a whole.`
             : lines === null
-              ? `They are asking about the file \`${context.path}\`.`
-              : `They are asking about ${lines.start === lines.end ? `line ${lines.start}` : `lines ${lines.start} to ${lines.end}`} of \`${context.path}\`, ${lines.side !== "deletions" ? "on the side of the diff the chapter adds" : lines.isUnchanged ? "which the chapter leaves as they are, numbered as they were before it" : "on the side of the diff the chapter removes"}:\n\n\`\`\`\n${lines.text}\n\`\`\``
+              ? `${opening} the file \`${context.path}\`.`
+              : `${opening} ${lines.start === lines.end ? `line ${lines.start}` : `lines ${lines.start} to ${lines.end}`} of \`${context.path}\`, ${lines.side !== "deletions" ? "on the side of the diff the chapter adds" : lines.isUnchanged ? "which the chapter leaves as they are, numbered as they were before it" : "on the side of the diff the chapter removes"}:\n\n\`\`\`\n${lines.text}\n\`\`\``
 
     const sections = [
-        instructionsFor(context.lookup),
         `# The review\n\n${context.reviewTitle}\n\n${context.commits.map((each, position) => describeChapter(each, position + 1)).join("\n")}`,
         `# Where the reader is\n\nChapter ${describeChapter(commit, number)}\n\n${commit.body.trim()}`.trim(),
         ...(context.tickets.length > 0
@@ -208,6 +288,22 @@ export function buildAskPrompt(context: {
               ]
             : []),
         `# The place\n\n${place}`,
+    ]
+
+    return sections.join("\n\n")
+}
+
+/** What Claude is told about where the question is asked. A follow-up in a kept session needs none of it. */
+export function buildAskPrompt(
+    context: PlaceContext & {
+        /** Questions already asked and answered in this note, when the session that held them is gone. */
+        earlier: readonly AskExchange[]
+        question: string
+    },
+): string {
+    const sections = [
+        instructionsFor(context.lookup),
+        describePlace(context, "question"),
         ...(context.earlier.length > 0
             ? [
                   `# Asked before, here\n\n${context.earlier
@@ -334,6 +430,26 @@ export function createAskService(
         return written.flat()
     }
 
+    /**
+     * The commit a note is on, with its files and the review beside them, ready to be read. Says whether the files
+     * were kept from an earlier question or reply, and lists the chapter's tickets.
+     */
+    async function prepare(reviewId: string, row: NoteRow) {
+        const snapshot = await reviews.snapshot(reviewId)
+        const commits = snapshot.status === "ready" ? snapshot.commits : []
+        const commit =
+            commits.find((each) => each.changeKey === row.changeKey) ??
+            commits.find((each) => each.subject === row.commitSubject)
+        if (snapshot.status !== "ready" || !commit) {
+            throw new Error("The commit this note is on is no longer part of the review.")
+        }
+
+        const { directory, wasKept } = await prepareCheckout(reviewId, row.repositoryKey, snapshot, commit)
+        const tickets = await writeContext(directory, reviewId, commit)
+
+        return { directory, wasKept, tickets, snapshot, commits, commit }
+    }
+
     /** Changes the question that is being answered: the last one of the note. */
     async function updateExchange(noteId: string, changes: Partial<AskExchange>, sessionId?: string | null) {
         const row = await database.note.findUnique({ where: { id: noteId } })
@@ -365,19 +481,8 @@ export function createAskService(
         }
 
         try {
-            const snapshot = await reviews.snapshot(reviewId)
-            const commits = snapshot.status === "ready" ? snapshot.commits : []
-            const commit =
-                commits.find((each) => each.changeKey === row.changeKey) ??
-                commits.find((each) => each.subject === row.commitSubject)
-            if (snapshot.status !== "ready" || !commit) {
-                throw new Error("The commit this question is on is no longer part of the review.")
-            }
-
             void write({ activity: "Getting the code as it is at this chapter" })
-            const { directory, wasKept } = await prepareCheckout(reviewId, row.repositoryKey, snapshot, commit)
-            const tickets = await writeContext(directory, reviewId, commit)
-            const hasLines = row.side !== null && row.startLine !== null && row.endLine !== null
+            const { directory, wasKept, tickets, snapshot, commits, commit } = await prepare(reviewId, row)
             const fullPrompt = (): string =>
                 buildAskPrompt({
                     lookup: lookupOf(directory),
@@ -385,48 +490,17 @@ export function createAskService(
                     commits,
                     commit,
                     path: row.path,
-                    lines: hasLines
-                        ? {
-                              side: row.side ?? "additions",
-                              start: row.startLine ?? 1,
-                              end: row.endLine ?? 1,
-                              text: row.lineText ?? "",
-                              isUnchanged: row.side === "deletions" && row.linesUnchanged,
-                          }
-                        : null,
+                    lines: linesOf(row),
                     tickets,
                     earlier,
                     question: input.question,
                 })
 
-            const pageList = pageListOf(row.id)
-            await appendFile(
-                pageList,
-                pagesIn(input.question)
-                    .map((page) => `${page}\n`)
-                    .join(""),
-            )
+            const pageList = await allowPagesNamedIn(row.id, input.question)
 
             const filesRead = new Set<string>()
             let lookupCount = 0
-            const args = [
-                "--model",
-                GUIDE_MODELS[input.model].id,
-                "--effort",
-                input.effort,
-                "--restricted",
-                "--tools",
-                TOOLS,
-                "--allowedTools",
-                ...allowedTools(lookupOf(directory)),
-                "--permission-mode",
-                "dontAsk",
-                "--strict-mcp-config",
-                "--setting-sources",
-                "",
-                "--settings",
-                pageHooks(pageList),
-            ]
+            const args = readOnlyClaudeArgs(input.model, input.effort, directory, pageList)
             const ask = (prompt: string, extraArgs: readonly string[]) =>
                 runClaude({
                     args: [...args, ...extraArgs],
@@ -455,7 +529,7 @@ export function createAskService(
             await write(
                 {
                     status: "ready",
-                    answer: run.result,
+                    answer: withShortParagraphs(run.result),
                     durationMs: run.durationMilliseconds,
                     costUsd: run.costUsd,
                     activity: null,
@@ -474,6 +548,8 @@ export function createAskService(
     }
 
     return {
+        prepare,
+
         /**
          * Asks a question: a new one at a place in a commit, or a follow-up in a note that already has one. It
          * returns once the question is on record. The answer follows, and the pages are told when it is in.

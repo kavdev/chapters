@@ -159,3 +159,37 @@ model Note {
     @@index([repositoryKey, changeKey])
     @@index([repositoryKey, commitSubject])
 }
+
+/// The changes Claude made for a review's notes, in a checkout of the tool's own, until they are pushed or
+/// discarded. A review has one set at most: a later run starts from what the run before it made.
+model ChangeRun {
+    /// Names the set of changes. A reply Claude wrote under a note for it carries the same id.
+    id            String   @id
+    reviewId      String   @unique
+    repositoryKey String
+    /// "running", "ready", "failed" or "pushed": how the last run stands. See `changeStateSchema`.
+    status        String
+    /// "commits" when each fix is a new commit, "fold" when it goes into the chapter its note is on.
+    mode          String
+    /// Who makes the changes, as shown to the reader: "Opus 5.5 · High".
+    model         String
+    /// What a running run is doing right now.
+    activity      String?
+    /// The branch's own head when the changes were started. A push replaces exactly this.
+    startSha      String
+    /// The head Claude's changes are at: what the last run that finished left. Null until one has made a commit.
+    resultSha     String?
+    /// What Claude says it did in the last run that finished, in Markdown.
+    summary       String?
+    error         String?
+    /// JSON: each note the runs answered, with when it was last sent before that, so that discarding the changes
+    /// puts the note back as it was. `{ noteId: string, sentAt: string | null }[]`
+    notes         String   @default("[]")
+    /// How many notes the last run was given.
+    noteCount     Int      @default(0)
+    durationMs    Int?
+    /// What the last run would have cost at API prices, as Claude Code reports it.
+    costUsd       Float?
+    startedAt     DateTime
+    updatedAt     DateTime @updatedAt
+}

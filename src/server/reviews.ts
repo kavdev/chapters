@@ -4,11 +4,13 @@ import { dirname } from "node:path"
 
 import { TRPCError } from "@trpc/server"
 
+import { changedChapters } from "../shared/change"
 import type { PullRequestOverview } from "../shared/pullRequest"
 import { pullRequestOverviewSchema } from "../shared/pullRequest.schema"
 import {
     ROOT_BASE,
     type ChangeSelection,
+    type CommitSummary,
     type ReviewInfo,
     type ReviewSnapshot,
     type ViewState,
@@ -53,8 +55,11 @@ type ResolvedTarget = {
     pullRequestUrl: string | null
 }
 
-/** The head and base a review's snapshot was last read at. */
-type RefState = { headSha: string | null; baseSha: string | null }
+/**
+ * The head and base a review's snapshot was last read at. `ownHeadSha` is where the review's own ref is, and
+ * `headSha` the head the review shows: the same, or Claude's changes while they are not pushed.
+ */
+type RefState = { headSha: string | null; baseSha: string | null; ownHeadSha: string | null }
 
 export type ReviewService = ReturnType<typeof createReviewService>
 
@@ -133,14 +138,19 @@ export function createReviewService(database: Database, events: EventBus) {
     }
 
     async function readRefState(review: Review): Promise<RefState> {
-        const [headSha, baseSha] = await Promise.all([
+        const [ownHeadSha, baseSha, changes] = await Promise.all([
             resolveRevision(review.repositoryKey, review.headRef),
             review.baseRef === ROOT_BASE
                 ? emptyTree(review.repositoryKey)
                 : resolveRevision(review.repositoryKey, review.baseRef),
+            database.changeRun.findUnique({ where: { reviewId: review.id }, select: { resultSha: true } }),
         ])
+        const resultSha =
+            changes?.resultSha && changes.resultSha !== ownHeadSha
+                ? await resolveRevision(review.repositoryKey, changes.resultSha)
+                : null
 
-        return { headSha, baseSha }
+        return { headSha: shownHead(ownHeadSha, resultSha), baseSha, ownHeadSha }
     }
 
     /** Starts watching a repository's refs, once, and announces every review in it whose head or base moves. */
@@ -167,11 +177,19 @@ export function createReviewService(database: Database, events: EventBus) {
         }
 
         // Every review's head and base are read with one git process. This runs once a minute for as long as
-        // the server does, and one process for each ref of each review added up to hundreds each time.
+        // the server does, and one process for each ref of each review added up to hundreds each time. Claude's
+        // changes, where a review has them, are read along, so the head is the one the review shows.
         const rootRevision = await emptyTree(gitDirectory)
+        const changes = await database.changeRun.findMany({
+            where: { repositoryKey: gitDirectory },
+            select: { reviewId: true, resultSha: true },
+        })
+        const resultShas = new Map(changes.map((change) => [change.reviewId, change.resultSha]))
         const refs = reviews.flatMap((review) => [
             review.headRef,
             review.baseRef === ROOT_BASE ? "HEAD" : review.baseRef,
+            // A review without changes asks for its head twice, which keeps every review at three places.
+            resultShas.get(review.id) ?? review.headRef,
         ])
         const shas = await resolveRevisions(gitDirectory, refs)
 
@@ -181,9 +199,11 @@ export function createReviewService(database: Database, events: EventBus) {
                 continue
             }
 
+            const ownHeadSha = shas[position * 3] ?? null
             const current: RefState = {
-                headSha: shas[position * 2] ?? null,
-                baseSha: review.baseRef === ROOT_BASE ? rootRevision : (shas[position * 2 + 1] ?? null),
+                headSha: shownHead(ownHeadSha, shas[position * 3 + 2] ?? null),
+                baseSha: review.baseRef === ROOT_BASE ? rootRevision : (shas[position * 3 + 1] ?? null),
+                ownHeadSha,
             }
             if (!sameRefs(current, known)) {
                 announced.set(review.id, current)
@@ -472,6 +492,19 @@ export function createReviewService(database: Database, events: EventBus) {
         },
 
         /**
+         * The commit the review's own ref is at now: the branch as it is, whatever the review shows while Claude's
+         * changes are not pushed. Null when the ref is gone.
+         */
+        async ownHeadSha(reviewId: string): Promise<string | null> {
+            return (await readRefStateShared(await requireReview(reviewId))).ownHeadSha
+        },
+
+        /** The review as the page knows it: its title, its refs and its pull request. */
+        async info(reviewId: string): Promise<ReviewInfo> {
+            return toReviewInfo(await requireReview(reviewId))
+        },
+
+        /**
          * The repository on GitHub as `owner/name`, from the address of its `origin` remote. Null when it has no
          * such remote or the remote is not on GitHub.
          */
@@ -575,7 +608,15 @@ async function finishedBaseOf(
 }
 
 function sameRefs(left: RefState, right: RefState): boolean {
-    return left.headSha === right.headSha && left.baseSha === right.baseSha
+    return left.headSha === right.headSha && left.baseSha === right.baseSha && left.ownHeadSha === right.ownHeadSha
+}
+
+/**
+ * The head a review shows: Claude's changes while there are some that the branch is not at, or the branch's own
+ * head. `resultSha` is the changes' head as git resolves it, or null when there are none or git has no such commit.
+ */
+function shownHead(ownHeadSha: string | null, resultSha: string | null): string | null {
+    return resultSha !== null && resultSha !== ownHeadSha ? resultSha : ownHeadSha
 }
 
 function parseJson(text: string): unknown {
@@ -619,7 +660,8 @@ async function buildSnapshot(review: Review, refs: RefState): Promise<ReviewSnap
     const info = toReviewInfo(review)
     const unavailable = (reason: string): ReviewSnapshot => ({ status: "unavailable", review: info, reason })
 
-    if (!refs.headSha) {
+    // Claude's changes are shown in place of the branch, never without it.
+    if (!refs.ownHeadSha || !refs.headSha) {
         return unavailable(`${shortRefName(review.headRef)} no longer exists in this repository.`)
     }
     if (!refs.baseSha) {
@@ -633,6 +675,13 @@ async function buildSnapshot(review: Review, refs: RefState): Promise<ReviewSnap
                 ? refs.baseSha
                 : (await runGit(review.repositoryKey, ["merge-base", refs.baseSha, refs.headSha])).trim()
         const commits = await readCommits(review.repositoryKey, mergeBaseSha, refs.headSha)
+        const unpushed =
+            refs.ownHeadSha === refs.headSha
+                ? null
+                : {
+                      ownHeadSha: refs.ownHeadSha,
+                      chapters: changedChapters(await readOwnCommits(review, refs.baseSha, refs.ownHeadSha), commits),
+                  }
 
         const fingerprint = createHash("sha256")
             .update([mergeBaseSha, ...commits.map((commit) => commit.sha)].join("\n"))
@@ -647,10 +696,21 @@ async function buildSnapshot(review: Review, refs: RefState): Promise<ReviewSnap
             mergeBaseSha,
             commits,
             fingerprint,
+            unpushed,
         }
     } catch (error) {
         return unavailable(error instanceof Error ? error.message : String(error))
     }
+}
+
+/** The branch's own commits, oldest first, as `buildSnapshot` reads the commits it shows. */
+async function readOwnCommits(review: Review, baseSha: string, ownHeadSha: string): Promise<CommitSummary[]> {
+    const mergeBaseSha =
+        review.baseRef === ROOT_BASE
+            ? baseSha
+            : (await runGit(review.repositoryKey, ["merge-base", baseSha, ownHeadSha])).trim()
+
+    return readCommits(review.repositoryKey, mergeBaseSha, ownHeadSha)
 }
 
 /** `refs/heads/feature/x` as `feature/x`, `refs/remotes/origin/main` as `origin/main`; anything else unchanged. */
