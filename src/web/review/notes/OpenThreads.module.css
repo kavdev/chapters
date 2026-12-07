@@ -1,0 +1,306 @@
+/*
+ * The reader's open threads, floating over the review at the window's lower right corner: a pill that says what
+ * waits on the reader, which unfolds into the list. It is above the page, and under a notice and a dialog.
+ */
+.anchor {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    z-index: 40;
+}
+
+/* Clear of the bar that goes through the notes, which runs along the foot of the pane. */
+.aboveBar {
+    bottom: 60px;
+}
+
+.pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 32px;
+    padding: 0 12px 0 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-full);
+    background: var(--overlay);
+    box-shadow: var(--shadow-high);
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.pill:hover {
+    background: var(--menu-hover);
+}
+
+.pill > svg {
+    width: 14px;
+    height: 14px;
+    color: var(--muted);
+}
+
+.title {
+    margin: 0;
+    color: var(--text);
+    font-size: inherit;
+    font-weight: 600;
+}
+
+/* How the threads stand as a whole: blue while something waits on the reader, Claude's orange while it replies. */
+.standing {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    color: var(--muted);
+}
+
+.standing svg {
+    flex: none;
+    width: 12px;
+    height: 12px;
+}
+
+.waits {
+    color: var(--info);
+    font-weight: var(--weight-medium);
+}
+
+.waits::before {
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--info);
+    content: "";
+}
+
+.claude {
+    color: var(--claude);
+}
+
+.settled svg {
+    color: var(--success);
+}
+
+.panel {
+    display: flex;
+    flex-direction: column;
+    width: min(380px, calc(100vw - 32px));
+    max-height: min(600px, calc(100vh - 140px));
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--overlay);
+    box-shadow: var(--shadow-high);
+}
+
+.header {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 6px 6px 12px;
+    border-bottom: 1px solid var(--border);
+}
+
+.header .title {
+    font-size: 13px;
+}
+
+.header .standing {
+    flex: 1;
+    font-size: 12px;
+}
+
+.fold {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: var(--control-height);
+    height: var(--control-height);
+    border-radius: var(--radius);
+    color: var(--muted);
+}
+
+.fold:hover {
+    background: var(--menu-hover);
+    color: var(--text);
+}
+
+/* The list scrolls inside the panel, so the panel never runs out of the window. */
+.list {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding-bottom: 6px;
+    overflow-y: auto;
+}
+
+.groupTitle {
+    display: flex;
+    gap: 6px;
+    align-items: baseline;
+    margin: 0;
+    padding: 10px 12px 2px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.groupCount {
+    font-weight: var(--weight-normal);
+    font-variant-numeric: tabular-nums;
+}
+
+.waiting .groupTitle {
+    color: var(--info);
+}
+
+.row {
+    padding: 0 6px;
+}
+
+/* A row of this group is tall, with its options under it, so a line sets it off from the next. */
+.waiting .row + .row {
+    margin-top: 4px;
+    padding-top: 4px;
+    border-top: 1px solid var(--border-faint);
+}
+
+/* Where the thread is and what its note says. A press brings the note into view. */
+.rowHead {
+    display: grid;
+    gap: 1px;
+    width: 100%;
+    padding: 5px 6px;
+    border-radius: var(--radius);
+}
+
+.rowHead:hover {
+    background: var(--menu-hover);
+}
+
+.place {
+    overflow: hidden;
+    color: var(--muted);
+    font: 11px var(--font-mono);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.words {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow-wrap: anywhere;
+}
+
+/* What a row has under its first lines: the options to pick from, what Claude is doing, what was decided. */
+.under {
+    margin: 2px 6px 8px;
+}
+
+.said {
+    display: -webkit-box;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: 12px;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow-wrap: anywhere;
+}
+
+.lost,
+.decision {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+}
+
+.lost button {
+    flex: none;
+}
+
+.decision svg {
+    flex: none;
+    align-self: center;
+    width: 11px;
+    height: 11px;
+    color: var(--success);
+}
+
+.footer {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 8px 8px 12px;
+    border-top: 1px solid var(--border);
+}
+
+.footerNote {
+    flex: 1;
+    color: var(--muted);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--control);
+    color: var(--text);
+    font-size: 12px;
+    font-weight: var(--weight-medium);
+    white-space: nowrap;
+}
+
+.button:hover:not(:disabled) {
+    background: var(--hover);
+}
+
+.button:disabled {
+    color: var(--faint);
+    cursor: default;
+}
+
+.button kbd {
+    border: 0;
+    padding: 0;
+    background: none;
+    color: inherit;
+    opacity: 0.7;
+}
+
+/*
+ * On a phone the pill sits closer to the corner, and the list is a sheet that comes up from the foot of the
+ * screen over its whole width.
+ */
+:global(:root[data-phone]) .anchor {
+    right: 8px;
+    bottom: 8px;
+}
+
+:global(:root[data-phone]) .aboveBar {
+    bottom: 64px;
+}
+
+:global(:root[data-phone]) .unfolded {
+    right: 0;
+    bottom: 0;
+    left: 0;
+}
+
+:global(:root[data-phone]) .panel {
+    width: 100%;
+    max-height: 72vh;
+    border-width: 1px 0 0;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}

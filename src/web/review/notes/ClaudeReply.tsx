@@ -84,7 +84,12 @@ function ClaudeWords(props: { text: string }) {
  * - Until it is sent, and while nothing was said after it, the decision can be taken back.
  * - A choice the reader answered in words, or one that was sent, only shows what was offered.
  */
-function ChoiceOptions(props: { note: Note; position: number }) {
+export function ChoiceOptions(props: {
+    note: Note
+    position: number
+    /** Drawn tighter, for the list of open threads, where a row has little room. */
+    isCompact?: boolean
+}) {
     const { note, position } = props
     const context = useNotesContext()
     const refresh = () => queryClient.invalidateQueries(trpc.notes.list.queryFilter({ reviewId: context.reviewId }))
@@ -105,7 +110,7 @@ function ChoiceOptions(props: { note: Note; position: number }) {
     const failure = pick.error ?? unpick.error
 
     return (
-        <div className={styles.choice}>
+        <div className={`${styles.choice} ${props.isCompact ? styles.compactChoice : ""}`}>
             <p className={styles.choiceQuestion}>{choice.question}</p>
             <ul className={styles.options} aria-label={choice.question}>
                 {choice.options.map((option, optionPosition) => (

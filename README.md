@@ -255,6 +255,7 @@ show in the diff under the lines they are on, in violet with GitHub's mark, apar
 | `T`                   | Notes: copy them for an agent                                          |
 | `Shift+T`             | Go through the notes one by one, from the first                        |
 | `.` / `,`             | Going through the notes: next / previous note                          |
+| `W`                   | Open threads: unfold or fold the list                                  |
 | `Ctrl+Enter`          | In Notes: copy the ticked. In Write guides or Take screens: start      |
 | `G`                   | Write guides                                                           |
 | `Shift+S`             | Take screens                                                           |
@@ -433,6 +434,12 @@ beside the search, have a button for the same.
     - Code that a reply, an answer or a comment sets off with a fence is drawn in the diff's colors, by the
       language the fence names. Where the diff's lines wrap, a long line of that code wraps too. Where they
       scroll, it scrolls inside its block.
+- **Open threads.** While the review has a note whose conversation is not over, a pill sits at the window's
+  lower right corner and says what waits on you. `W` or a press unfolds it into a list of those notes from every
+  chapter: the ones that wait on you first (a choice of Claude's to make, or an agent's reply to answer), then
+  the ones Claude is replying under, the ones no reply came for, and the ones that are decided and wait to be
+  sent. A row brings its note into view in its chapter, and a choice can be made in the row itself. On a phone
+  the list is a sheet over the foot of the screen.
 - **The notes dialog** (`T`) lists every note and question under its chapter, in the order they sit in the
   review, each unfolded to its code and everything said in it ("Fold all" folds them to a line each). Notes that
   wait to be sent start ticked, except one Claude is still replying under and one with a choice you have yet to

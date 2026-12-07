@@ -49,8 +49,8 @@ function describeState(note: Note): ThreadTag {
     return { label: "copied", tone: "plain" }
 }
 
-/** `DialogContent.tsx:22`: the file's name without its folders, for a bar with little room. */
-function shortPlace(note: Note): string {
+/** `DialogContent.tsx:22`: the file's name without its folders, for a bar or a list with little room. */
+export function shortPlace(note: Note): string {
     const location = noteLocation(note)
     if (location === null) {
         return "the commit"

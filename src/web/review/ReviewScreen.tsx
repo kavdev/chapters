@@ -49,6 +49,7 @@ import { commitCommentId } from "./notes/CommitCommentCard"
 import { NotesProvider, type NotesContextValue } from "./notes/NotesContext"
 import { watchAskKey } from "./notes/askKey"
 import { NotesDialog } from "./notes/NotesDialog"
+import { OpenThreads } from "./notes/OpenThreads"
 import { orderNotes } from "./notes/noteOrder"
 import type { NoteWalk, NoteWalkControls } from "./notes/NoteWalkBar"
 import { stackLink } from "./pullRequest/stackLink"
@@ -956,6 +957,14 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
                         onClose={() => setIsSendingNotes(false)}
                     />
                 )}
+
+                <OpenThreads
+                    notes={orderedNotes}
+                    chapterNumbers={chapterNumbers}
+                    isAboveBar={walk !== null && !isOverviewOpen}
+                    onShowNote={showNote}
+                    onSendNotes={openSendNotes}
+                />
 
                 {guideRequest && (
                     <GuideDialog

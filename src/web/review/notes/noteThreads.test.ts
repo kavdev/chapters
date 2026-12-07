@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { RESOLVED_WORDS, type Note, type NoteReply } from "../../../shared/note"
 
-import { isReadyToSend, threadTag } from "./noteThreads"
+import { decisionOf, isReadyToSend, openThreadsOf, threadTag } from "./noteThreads"
 
 function note(id: string, changes: Partial<Note> = {}): Note {
     return {
@@ -61,6 +61,49 @@ const resolution: NoteReply = {
     createdAt: "2026-12-03T00:06:00.000Z",
     resolved: true,
 }
+
+const ids = (notes: Note[]) => notes.map((each) => each.id)
+
+describe("openThreadsOf", () => {
+    it("lists each open note under where it stands, and leaves out asks and notes that were sent", () => {
+        const groups = openThreadsOf([
+            note("plain"),
+            note("choice", { replies: [claudeReply("ready", true)] }),
+            note("writing", { replies: [claudeReply("running")] }),
+            note("lost", { replies: [claudeReply("failed")] }),
+            note("picked", { replies: [claudeReply("ready", true), pick] }),
+            note("sent", { sentAt: "2026-12-03T00:03:00.000Z" }),
+            note("answered", { sentAt: "2026-12-03T00:03:00.000Z", replies: [agentReply] }),
+            note("resolved", { replies: [claudeReply("ready"), resolution] }),
+            note("accepted", { sentAt: "2026-12-03T00:03:00.000Z", replies: [agentReply, resolution] }),
+            note("ask", { kind: "ask" }),
+        ])
+
+        expect(ids(groups.waiting)).toEqual(["choice", "answered"])
+        expect(ids(groups.replying)).toEqual(["writing"])
+        expect(ids(groups.failed)).toEqual(["lost"])
+        expect(ids(groups.decided)).toEqual(["plain", "picked", "resolved"])
+    })
+})
+
+describe("decisionOf", () => {
+    it("is the option picked or the first line typed, and nothing for a note that stands as written", () => {
+        const typed: NoteReply = { ...pick, body: "Leave it.\nThe test is enough.", picked: undefined }
+
+        expect(decisionOf(note("picked", { replies: [claudeReply("ready", true), pick] }))).toBe("Keep both")
+        expect(decisionOf(note("typed", { replies: [claudeReply("ready", true), typed] }))).toBe("Leave it.")
+        expect(decisionOf(note("plain", { replies: [claudeReply("ready")] }))).toBeNull()
+    })
+
+    it("says that a thread is resolved, until something said after that opens it again", () => {
+        const picked = [claudeReply("ready", true), pick]
+
+        expect(decisionOf(note("resolved", { replies: [...picked, resolution] }))).toBe("Resolved")
+        expect(decisionOf(note("reopened", { replies: [...picked, resolution, claudeReply("ready")] }))).toBe(
+            "Keep both",
+        )
+    })
+})
 
 describe("threadTag", () => {
     it("says what is going on under a note, and nothing when all there is to say is whether it was sent", () => {

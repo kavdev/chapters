@@ -948,6 +948,22 @@ summary.heading {
     font-size: 12px;
 }
 
+/* In the list of open threads a row has little room: the options are tighter, and say what they mean in two lines. */
+.compactChoice {
+    padding: 0;
+}
+
+.compactChoice .option {
+    padding: 5px 8px;
+}
+
+.compactChoice .optionDetail {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
 /* A word in a note's heading on where its conversation stands. */
 .stateTag {
     padding: 0 7px;

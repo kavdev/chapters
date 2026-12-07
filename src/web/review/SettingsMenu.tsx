@@ -77,6 +77,7 @@ const SHORTCUTS: [keys: string, action: string][] = [
     ["T", "Notes: copy them for an agent"],
     ["Shift T", "Go through the notes one by one"],
     [". / ,", "Going through the notes: next / previous"],
+    ["W", "Open threads: what waits on you, on Claude, or to be sent"],
     ["Ctrl ↵", "In Notes: copy the ticked. In Write guides or Take screens: start"],
     ["L", "The tickets' Linear project"],
     ["G", "Write guides"],

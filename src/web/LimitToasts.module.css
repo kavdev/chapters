@@ -9,6 +9,11 @@
     width: min(380px, calc(100vw - 32px));
 }
 
+/* While the review has open threads, their pill is in this corner, and a notice stands above it. */
+:global(:root[data-open-threads]) .toasts {
+    bottom: 60px;
+}
+
 .toast {
     display: flex;
     align-items: flex-start;

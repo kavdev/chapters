@@ -122,7 +122,7 @@ box once you type), so that no reply is started and nothing is spent. Part 9 tur
 5. **Stopping:** `Esc` closes the bar, once no box is open and no line is picked. So does ✕.
 6. **From the overview:** `Shift+T` in the pull request overview leaves it for the first note.
 
-## 9. Claude's replies (spends usage)
+## 9. Claude's replies and open threads (spends usage)
 
 1. **The switch:** start a note and type. Left of Cancel are the switch "Claude replies" and, while it is on,
    the model that will reply. Switch it off, save, and start another note: it is still off. Switch it on again.
@@ -147,14 +147,26 @@ box once you type), so that no reply is started and nothing is spent. Part 9 tur
    heading. It starts a reply with the model used last.
 9. **Failure:** run `chapters restart` while a reply is being written. The reply says "No reply came. The server
    restarted before the reply came." with "Try again", which asks again and replaces the failed one.
-10. **The dialog:** press `T`. A note Claude is replying under is tagged "Claude is replying" and one with a
+10. **The pill:** with at least one note not sent, a pill sits at the lower right corner: "Threads" and what
+    waits on you ("2 wait on you"), or "Claude is replying", or how many are decided. It is not there in a
+    review without open notes.
+11. **The list:** press the pill or `W`. The list has "Waits on you", "Claude is replying", "No reply came" and
+    "Decided", each with its count, and only the groups that have notes. `W` or the arrow folds it. It is
+    unfolded again after a reload if it was left so.
+12. **From the list:** press a row: its chapter opens and the note comes into view with a ring. Press an option
+    in a row under "Waits on you": the note moves to "Decided" with the option's name, and its card in the diff
+    shows the same decision.
+13. **With the bar:** press `Shift+T`. The pill, or the list, stands above the bar and covers none of it.
+14. **The dialog:** press `T`. A note Claude is replying under is tagged "Claude is replying" and one with a
     choice to make "waits on you"; both are unticked. Its options can be pressed there too.
-11. **The message:** decide a note with options and copy it. The message carries "Claude replied in the page:"
+15. **The message:** decide a note with options and copy it. The message carries "Claude replied in the page:"
     with the question and the numbered options, then "My decision (option N):" with the option's words.
-12. **Resolve:** under a note with a reply and no choice left to make, press "Resolve" in the heading, left of
-    "Delete". The note folds to "✓ Resolved · not sent" with its replies counted and its words. It is still
-    folded after a reload. Unfolded, the thread ends in "✓ Resolved" and the time. "Reopen" opens it again, and
-    so does a reply in its box.
-13. **What Resolve leaves alone:** a note with a choice that is not made has no "Resolve", and neither has one
+16. **On a phone:** the pill sits in the corner, and the list comes up as a sheet over the foot of the screen.
+    A row closes the sheet and shows the note.
+17. **Resolve:** under a note with a reply and no choice left to make, press "Resolve" in the heading, left of
+    "Delete". The note folds to "✓ Resolved · not sent" with its replies counted and its words, and the list
+    has it under "Decided" with "Resolved". It is still folded after a reload. Unfolded, the thread ends in
+    "✓ Resolved" and the time. "Reopen" opens it again, and so does a reply in its box.
+18. **What Resolve leaves alone:** a note with a choice that is not made has no "Resolve", and neither has one
     Claude is replying under or one nothing was said under. Under a sent note an agent replied to, "Resolve"
     folds the note as sent.

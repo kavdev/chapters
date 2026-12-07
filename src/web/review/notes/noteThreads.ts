@@ -1,4 +1,42 @@
-import { isWaitingToBeSent, threadState, type Note } from "../../../shared/note"
+import { isResolved, isWaitingToBeSent, threadState, type Note, type ThreadState } from "../../../shared/note"
+
+/** Where an open thread can stand. A note that was sent, with nothing said since, is not open. */
+export type OpenThreadState = Exclude<ThreadState, "sent">
+
+/** The states of an open thread, in the order the panel lists them: what waits on the reader comes first. */
+export const OPEN_THREAD_STATES: readonly OpenThreadState[] = ["waiting", "replying", "failed", "decided"]
+
+/**
+ * The notes of a review whose conversation is still open, by where each stands. A question to Claude is not
+ * among them, since it is answered where it stands, and neither is a note that went to an agent and has had
+ * nothing said under it since. Each group keeps the order the notes came in.
+ */
+export function openThreadsOf(notes: readonly Note[]): Record<OpenThreadState, Note[]> {
+    const groups: Record<OpenThreadState, Note[]> = { waiting: [], replying: [], failed: [], decided: [] }
+    for (const note of notes) {
+        const state = threadState(note)
+        if (state !== null && state !== "sent") {
+            groups[state].push(note)
+        }
+    }
+
+    return groups
+}
+
+/**
+ * What the reader decided under a note, in one line: that the thread is resolved, the option picked, or the first
+ * line of what was typed. Null for a note the reader has said nothing under, which stands as it was written.
+ */
+export function decisionOf(note: Note): string | null {
+    if (isResolved(note)) {
+        return "Resolved"
+    }
+
+    const last = note.replies.findLast((reply) => reply.author === "reader" && !reply.resolved)
+    const firstLine = last?.body.trim().split("\n")[0]?.trim() ?? ""
+
+    return firstLine === "" ? null : firstLine
+}
 
 /** A word or two on where a note's conversation stands, in the color the lists of notes tag it with. */
 export type ThreadTag = { label: string; tone: "ask" | "replied" | "plain" }
