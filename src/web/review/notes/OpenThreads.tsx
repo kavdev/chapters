@@ -1,6 +1,7 @@
 import { useMutation } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
 
+import type { ChangeState } from "../../../shared/change"
 import { noteSummary, type Note } from "../../../shared/note"
 import { queryClient, trpc } from "../../api"
 import { count } from "../../format"
@@ -27,6 +28,12 @@ type OpenThreadsProps = {
     onShowNote: (note: Note) => void
     /** Opens the dialog that copies notes for an agent. */
     onSendNotes: () => void
+    /** The changes Claude makes for the notes, or made and has yet to see pushed. Null while there are none. */
+    changeState: ChangeState | null
+    /** Why Claude cannot be asked to make the changes right now, or null when it can. */
+    startBlocker: string | null
+    /** Opens the dialog that asks Claude to make what the decided notes ask for. */
+    onMakeChanges: () => void
 }
 
 const HEADINGS: Record<OpenThreadState, string> = {
@@ -51,13 +58,16 @@ function readIsUnfolded(): boolean {
  * How the threads stand as a whole, in a few words: what the pill says, and the list's own first line. What waits
  * on the reader comes before anything Claude is doing.
  */
-function standingOf(groups: Record<OpenThreadState, Note[]>): {
-    label: string
-    tone: "waits" | "claude" | "settled"
-} {
+function standingOf(
+    groups: Record<OpenThreadState, Note[]>,
+    isMakingChanges: boolean,
+): { label: string; tone: "waits" | "claude" | "settled" } {
     const waiting = groups.waiting.length
     if (waiting > 0) {
         return { label: waiting === 1 ? "1 waits on you" : `${waiting} wait on you`, tone: "waits" }
+    }
+    if (isMakingChanges) {
+        return { label: "Claude is making the changes", tone: "claude" }
     }
     if (groups.replying.length > 0) {
         return { label: "Claude is replying", tone: "claude" }
@@ -154,6 +164,7 @@ function ThreadRow(props: { note: Note; state: OpenThreadState; chapterNumber: n
  * - The list has what waits on the reader first, then what Claude is replying under, then what is decided and
  *   has yet to be sent.
  * - A row brings its note into view in its chapter. A choice Claude put can be made in the row itself.
+ * - Once every decision is taken, its foot asks Claude to make the changes the notes ask for.
  * - It is not there at all while the review has no open thread.
  */
 export function OpenThreads(props: OpenThreadsProps) {
@@ -185,7 +196,7 @@ export function OpenThreads(props: OpenThreadsProps) {
         return null
     }
 
-    const standing = standingOf(groups)
+    const standing = standingOf(groups, props.changeState?.status === "running")
     const standingLine = (
         <span className={`${styles.standing} ${styles[standing.tone] ?? ""}`}>
             {standing.tone === "claude" && (
@@ -275,6 +286,18 @@ export function OpenThreads(props: OpenThreadsProps) {
                         onClick={props.onSendNotes}
                     >
                         Copy for an agent… <Keys>T</Keys>
+                    </button>
+                    <button
+                        type="button"
+                        className={`${styles.button} ${styles.primary} ${props.startBlocker === null ? "" : styles.held}`}
+                        aria-disabled={props.startBlocker !== null}
+                        title={
+                            props.startBlocker ??
+                            "Has Claude make what the decided notes ask for, in a checkout of its own. It asks first."
+                        }
+                        onClick={() => props.startBlocker === null && props.onMakeChanges()}
+                    >
+                        Make the changes…
                     </button>
                 </footer>
             </section>

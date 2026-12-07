@@ -84,6 +84,8 @@ type PullRequestPageProps = {
     onClose: () => void
     onGoToChapter: (number: number) => void
     onChangeSettings: (changes: SettingsPatch) => void
+    /** The bar that says the review shows Claude's changes, while there are any. */
+    changesBar: ReactNode
 }
 
 /**
@@ -239,6 +241,7 @@ export function PullRequestPage(props: PullRequestPageProps) {
                 </button>
             </div>
 
+            {props.changesBar}
             {props.error && (
                 <div className={`${paneStyles.notice} ${paneStyles.noticeError}`} role="alert">
                     GitHub could not be read{overview ? ", so this may be out of date" : ""}. {props.error}

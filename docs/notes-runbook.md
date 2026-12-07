@@ -169,4 +169,43 @@ box once you type), so that no reply is started and nothing is spent. Part 9 tur
     "✓ Resolved" and the time. "Reopen" opens it again, and so does a reply in its box.
 18. **What Resolve leaves alone:** a note with a choice that is not made has no "Resolve", and neither has one
     Claude is replying under or one nothing was said under. Under a sent note an agent replied to, "Resolve"
-    folds the note as sent.
+    folds the note as sent, and it no longer holds "Make the changes…" back.
+
+## 10. Claude makes the changes (spends usage)
+
+Use a branch you can throw away: Claude commits to a copy of it, and the last steps push.
+
+1. **The button:** with a note that waits on you, or one Claude is replying under, "Make the changes…" at the
+   foot of the open threads is dimmed, and says why when pointed at. With every note decided it can be pressed.
+2. **The dialog:** it lists the decided notes, ticked, each with its chapter, its place and your decision. A
+   note whose reply never came is listed unticked. "How a fix lands" has "Into its chapter" first and "New
+   commits" second, and opens on the way used last, which is "Into its chapter" until a run was started. The
+   model opens on the one used last. With nothing ticked the button is dimmed.
+3. **Running:** start it. A bar across the top of the pane says "Claude is making the changes" with what it is
+   doing right now, and the pill says the same. The bar is there in the pull request overview too.
+4. **Stop:** press "Stop" while it runs. The bar says "The changes were not made. Stopped before the changes
+   were finished." with "Try again…" and "Dismiss". The review shows the branch as it was.
+5. **New commits:** let a run with "New commits" finish. The bar says "You are reading Claude's changes. They
+   are not pushed." The new chapters are at the end of the list. Each note Claude did has Claude's reply with
+   what it did and its commit. "What it did" unfolds Claude's account, with the model, the time and the cost.
+6. **Into its chapter:** on another branch, run with "Into its chapter". The chapter keeps its subject. A
+   commit you had open says it was rewritten, with "Update".
+7. **A note Claude leaves undone:** it replies under the note with why, and the note still waits, under
+   "Decided".
+8. **On top:** write another note, decide it and make the changes again. They go on top of the ones that are
+   there, and the bar's account is of the last run.
+9. **Discard:** press "Discard…", then "Discard". The review shows the branch as it was, Claude's replies about
+   the changes are gone from the notes, and the notes wait to be acted on again.
+10. **Push, pull request:** press "Push…". The dialog names the branch and lists the commits it gets and, after
+    a rewrite, the ones it loses. Confirm: the bar says "Pushed." until GitHub shows the branch with the
+    changes, then goes, and the chapters lose their tags.
+11. **Push, branch moved:** push another commit to the branch from elsewhere, then press "Push…". The dialog
+    says the branch has moved and offers no push. "Make the changes…" then refuses more changes on top, and
+    says to discard these first.
+12. **A local branch:** in a review of a local branch the button is "Move the branch…". Its dialog gives a
+    command to copy. Run it: the bar goes, and the review shows the branch itself.
+13. **No push by Claude:** in a note, ask for the branch to be pushed. Claude's reply says it could not, and
+    the branch on GitHub has not moved. The same holds in a repository whose remote has a `pushurl` of its
+    own.
+14. **Restart:** run `chapters restart` while Claude is working. The bar says the server restarted, with "Try
+    again…". Changes made by an earlier run are still there.

@@ -1,0 +1,128 @@
+/* The rest of the dialog is drawn with the guide dialog's styles, so the two read as one kind of dialog. */
+
+.dialog {
+    width: min(600px, calc(100vw - 48px));
+}
+
+/* Where Claude works and what it cannot do, above the list of notes. It keeps its size while the list scrolls. */
+.about {
+    flex: none;
+    display: grid;
+    gap: 4px;
+    margin: 6px 16px 0;
+    padding-left: 18px;
+    color: var(--muted);
+    line-height: 1.5;
+    list-style: disc;
+}
+
+/* A note in the list: where it is, what it says, and under that what was decided on it. */
+.place {
+    display: block;
+    overflow: hidden;
+    color: var(--muted);
+    font: 11px var(--font-mono);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.words {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow-wrap: anywhere;
+}
+
+.under {
+    display: flex;
+    gap: 6px;
+    align-items: baseline;
+    margin-top: 2px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.decision span {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow-wrap: anywhere;
+}
+
+.decision svg {
+    flex: none;
+    align-self: center;
+    width: 11px;
+    height: 11px;
+    color: var(--success);
+}
+
+/* The two ways a fix can land, side by side. They keep their size while the list of notes scrolls. */
+.modes {
+    display: grid;
+    flex: none;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    /* A fieldset keeps its padding under its legend, so the space above the legend is a margin. */
+    margin: 14px 0 0;
+    padding: 0 16px;
+    border: 0;
+}
+
+.modes legend {
+    padding: 0 0 6px;
+}
+
+.mode {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 7px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    cursor: pointer;
+}
+
+.mode:hover {
+    background: var(--hover);
+}
+
+.mode.selected {
+    border-color: var(--faint);
+    background: var(--selected);
+}
+
+.mode input {
+    flex: none;
+    margin: 3px 0 0;
+    accent-color: var(--accent);
+}
+
+.modeLabel {
+    display: block;
+    font-weight: var(--weight-medium);
+}
+
+.modeDetail {
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+/* Why Claude could not be started, above the buttons. */
+.failure {
+    flex: none;
+    margin: 0;
+    padding: 0 16px 10px;
+    color: var(--danger);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+/* On a phone the two ways are one under the other. */
+:global(:root[data-phone]) .modes {
+    grid-template-columns: 1fr;
+}

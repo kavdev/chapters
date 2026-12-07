@@ -1,6 +1,6 @@
 import { DIFFS_TAG_NAME, parsePatchFiles, type FileDiffMetadata } from "@pierre/diffs"
 import { useMutation, useQuery } from "@tanstack/react-query"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 
 import type { LineSide, Note } from "../../shared/note"
 import type { ConversationEntry } from "../../shared/pullRequest"
@@ -57,6 +57,8 @@ import { useDiffOptions } from "./useDiffOptions"
 
 type ChangePaneProps = {
     snapshot: ReadyReviewSnapshot
+    /** The bar that says the review shows Claude's changes, while there are any. */
+    changesBar: ReactNode
     pinned: PinnedCommit
     /** False when the pinned commit was rewritten or removed after it was opened. */
     isPinnedCurrent: boolean
@@ -697,6 +699,7 @@ export function ChangePane(props: ChangePaneProps) {
                 )}
             </div>
 
+            {props.changesBar}
             {!props.isPinnedCurrent && (
                 <div className={styles.updateBar} role="status">
                     <span>This commit was rewritten after you opened it. You are reading the earlier version.</span>

@@ -440,6 +440,39 @@ beside the search, have a button for the same.
   the ones Claude is replying under, the ones no reply came for, and the ones that are decided and wait to be
   sent. A row brings its note into view in its chapter, and a choice can be made in the row itself. On a phone
   the list is a sheet over the foot of the screen.
+- **Claude makes the changes.** Once nothing waits on you and Claude is replying under no note, "Make the
+  changes…" at the foot of the open threads has Claude Code make what the notes ask for. Its dialog lists the
+  notes that can be acted on with what you decided under each, and takes the model and how a fix lands:
+  folded into the chapter its note is on, which rewrites the branch, or as a new commit on top of the branch.
+  It opens on the way used last, and on "Into its chapter" until one was.
+    - Claude works in a checkout of the branch that Chapters keeps for it in its data folder
+      (`changes/<review id>`), with the main checkout's `.env` linked into it. It can read, change and run
+      anything there. Your own checkout is not touched.
+    - It cannot push. Claude Code is started with `git push` and `gh` refused, and git is told, through the
+      environment Claude's commands run in, to turn every address it would push to into one that does not
+      exist, so a push fails however git is called. Before Claude starts, Chapters asks git where each remote
+      would push to, and does not start Claude when one is still open. This stops a push made by mistake or
+      by a script. It does not hold against a session that sets out to undo it, since Claude's commands run
+      with your rights.
+    - It follows the repository's own `CLAUDE.md`, which Chapters hands it. Your personal one is not read, and
+      it gets no connectors, so it writes to no tracker.
+    - While it works, a bar across the top of the pane says what it is doing, and "Stop" drops what the run
+      changed. When it is done, Claude has replied under each note with what it did. A note it left undone
+      says why, and waits as before.
+    - What Claude leaves is checked before it is kept. A run asked for new commits that rewrote one, a run
+      that folded fixes in and lost, moved or renamed a chapter, and a rebase left unfinished are each
+      dropped, and the bar says which it was.
+    - The review then shows the branch with Claude's changes, and the bar says so: "You are reading Claude's
+      changes. They are not pushed." "What it did" unfolds Claude's own account.
+    - "Push…" asks GitHub where the branch is, lists the commits the branch would get and, after a rewrite, the
+      ones it would lose, and pushes when you confirm. The push names the commit Claude started from
+      (`--force-with-lease`), so it goes through only while the branch is still there. Nothing is pushed to a
+      pull request that is closed, or whose branch is in a fork. The push runs in Claude's checkout, so a hook
+      of the repository's that runs before a push has the files to check.
+    - A review of a local branch is not pushed. "Move the branch…" gives the command that moves your branch to
+      Claude's changes, to copy and run, and the review shows the branch itself again once it is there.
+    - "Discard…" drops Claude's commits and what it replied, and the notes wait to be acted on again. More
+      notes can be acted on before a push: those changes go on top of the ones that are there.
 - **The notes dialog** (`T`) lists every note and question under its chapter, in the order they sit in the
   review, each unfolded to its code and everything said in it ("Fold all" folds them to a line each). Notes that
   wait to be sent start ticked, except one Claude is still replying under and one with a choice you have yet to

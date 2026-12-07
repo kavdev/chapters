@@ -23,6 +23,8 @@ function refetchWhatChanged(event: ServerEvent): void {
             void queryClient.invalidateQueries(trpc.notes.list.queryFilter({ reviewId: event.reviewId }))
             // New commits can name tickets the review did not have before.
             void queryClient.invalidateQueries(trpc.tickets.list.queryFilter({ reviewId: event.reviewId }))
+            // Claude's changes end once the branch itself shows them, which only a new reading of it tells.
+            void queryClient.invalidateQueries(trpc.changes.state.queryFilter({ reviewId: event.reviewId }))
             break
         case "reviewsChanged":
             void queryClient.invalidateQueries(trpc.reviews.list.queryFilter())
@@ -38,6 +40,9 @@ function refetchWhatChanged(event: ServerEvent): void {
             break
         case "notesChanged":
             void queryClient.invalidateQueries(trpc.notes.pathFilter())
+            break
+        case "changesChanged":
+            void queryClient.invalidateQueries(trpc.changes.pathFilter())
             break
         case "ticketsChanged":
             void queryClient.invalidateQueries(trpc.tickets.pathFilter())

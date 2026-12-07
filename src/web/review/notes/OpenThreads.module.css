@@ -279,6 +279,27 @@
     opacity: 0.7;
 }
 
+/* What the list leads up to: asking Claude to make the changes, once every decision is taken. */
+.primary {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--accent-text);
+}
+
+.primary:hover:not(.held) {
+    border-color: var(--accent-hover);
+    background: var(--accent-hover);
+}
+
+/* Held back while a thread is still open. It can be pointed at, to read why. */
+.primary.held,
+.primary.held:hover {
+    border-color: var(--border);
+    background: var(--control);
+    color: var(--faint);
+    cursor: default;
+}
+
 /*
  * On a phone the pill sits closer to the corner, and the list is a sheet that comes up from the foot of the
  * screen over its whole width.
