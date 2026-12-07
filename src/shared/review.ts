@@ -79,4 +79,5 @@ export const DEFAULT_SETTINGS: Settings = {
     // Choosing screens needs less thought than writing a guide: at medium it picked well on the runs tried.
     screensModel: "opus-5.5",
     screensEffort: "medium",
+    claudeReplies: true,
 }

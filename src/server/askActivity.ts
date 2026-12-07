@@ -95,6 +95,9 @@ function describeToolUse(name: string, input: Record<string, unknown>, directory
             return { activity: `Searching the web for ${shorten(text(input.query))}`, file: null, isLookup: true }
         case "WebFetch":
             return { activity: `Reading ${hostOf(text(input.url))}`, file: null, isLookup: true }
+        case "StructuredOutput":
+            // With `--json-schema`, Claude hands in its answer through this call: the reply is being written.
+            return { activity: "Writing the reply", file: null, isLookup: false }
         default:
             return { activity: `Using ${name}`, file: null, isLookup: false }
     }

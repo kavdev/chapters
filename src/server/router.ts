@@ -3,7 +3,7 @@ import { z } from "zod"
 
 import { actionKeySchema, registeredActionSchema } from "../shared/action.schema"
 import type { ServerEvent } from "../shared/events"
-import { noteDraftSchema, noteReplySchema } from "../shared/note.schema"
+import { noteDraftSchema } from "../shared/note.schema"
 import { newCommentSchema } from "../shared/reviewThread.schema"
 import {
     changeSelectionSchema,
@@ -23,6 +23,7 @@ import type { LabelService } from "./labels"
 import { currentLimits } from "./limits"
 import type { LookupService } from "./lookups"
 import type { MarkService } from "./marks"
+import type { NoteReplyService } from "./noteReplies"
 import type { NoteService } from "./notes"
 import type { ProjectService } from "./projects"
 import type { ReviewService } from "./reviews"
@@ -42,6 +43,7 @@ export type Services = {
     settings: SettingsService
     tickets: TicketService
     notes: NoteService
+    noteReplies: NoteReplyService
     asks: AskService
     projects: ProjectService
     stacks: StackService
@@ -59,6 +61,8 @@ const reviewInput = z.object({ reviewId: z.string() })
 const noteInput = z.object({ noteId: z.string() })
 /** A commit named by its SHA. Nothing else is accepted, so a page can't pass git an option in its place. */
 const commitInput = reviewInput.extend({ sha: z.string().regex(/^[0-9a-f]{7,64}$/) })
+/** The Claude model that replies under a note, and how hard it thinks. */
+const claudeInput = z.object({ model: guideModelSchema, effort: guideEffortSchema })
 /** A label by its name. GitHub allows names of up to 50 characters. */
 const labelName = z.string().min(1).max(100)
 
@@ -72,6 +76,7 @@ export function createAppRouter(services: Services) {
         settings,
         tickets,
         notes,
+        noteReplies,
         asks,
         projects,
         stacks,
@@ -279,9 +284,21 @@ export function createAppRouter(services: Services) {
             /** The reader's notes on the commits of a review. */
             list: protectedProcedure.input(reviewInput).query(({ input }) => notes.list(input.reviewId)),
 
+            /**
+             * Writes a new note. With `claude`, Claude replies under it at once, and the model and effort become
+             * the settings' choice, so the next reply starts from them.
+             */
             create: protectedProcedure
-                .input(reviewInput.extend({ draft: noteDraftSchema }))
-                .mutation(({ input }) => notes.create(input.reviewId, input.draft)),
+                .input(reviewInput.extend({ draft: noteDraftSchema, claude: claudeInput.nullable().default(null) }))
+                .mutation(async ({ input }) => {
+                    const note = await notes.create(input.reviewId, input.draft)
+                    if (input.claude) {
+                        await settings.update({ askModel: input.claude.model, askEffort: input.claude.effort })
+                        await noteReplies.start(input.reviewId, note.id, input.claude)
+                    }
+
+                    return note
+                }),
 
             update: protectedProcedure
                 .input(noteInput.extend({ body: z.string().trim().min(1) }))
@@ -289,11 +306,53 @@ export function createAppRouter(services: Services) {
 
             /**
              * Adds a reply under a note. An agent the note was sent to answers this way, through
-             * `chapters note reply`, and the reader answers that from the page.
+             * `chapters note reply`, and the reader answers from the page. With `claude` and the review, Claude
+             * replies to the reader's words at once.
              */
             reply: protectedProcedure
-                .input(noteInput.extend({ author: noteReplySchema.shape.author, body: z.string().trim().min(1) }))
-                .mutation(({ input }) => notes.reply(input.noteId, input.author, input.body)),
+                .input(
+                    noteInput.extend({
+                        author: z.enum(["agent", "reader"]),
+                        body: z.string().trim().min(1),
+                        reviewId: z.string().optional(),
+                        claude: claudeInput.nullish(),
+                    }),
+                )
+                .mutation(async ({ input }) => {
+                    if (input.claude && input.reviewId && input.author === "reader") {
+                        await settings.update({ askModel: input.claude.model, askEffort: input.claude.effort })
+                        await noteReplies.start(input.reviewId, input.noteId, input.claude, input.body)
+
+                        return { reviewId: input.reviewId }
+                    }
+
+                    return notes.reply(input.noteId, input.author, input.body)
+                }),
+
+            /** Answers the choice Claude put under a note with one of its options, by its position. */
+            pick: protectedProcedure
+                .input(noteInput.extend({ option: z.number().int().nonnegative() }))
+                .mutation(({ input }) => notes.pick(input.noteId, input.option)),
+
+            /** Takes back the reader's last pick under a note, while it has not gone to an agent. */
+            unpick: protectedProcedure.input(noteInput).mutation(({ input }) => notes.unpick(input.noteId)),
+
+            /** Resolves the thread under a note, which settles it as it stands. Claude is not asked to reply. */
+            resolve: protectedProcedure.input(noteInput).mutation(({ input }) => notes.resolve(input.noteId)),
+
+            /** Opens a resolved thread again, while the resolution has not gone to an agent. */
+            reopen: protectedProcedure.input(noteInput).mutation(({ input }) => notes.reopen(input.noteId)),
+
+            /**
+             * Asks Claude to reply under a note that is there already, or to try again after a reply that did not
+             * come. The model and effort become the settings' choice.
+             */
+            askForReply: protectedProcedure
+                .input(reviewInput.extend({ noteId: z.string(), model: guideModelSchema, effort: guideEffortSchema }))
+                .mutation(async ({ input }) => {
+                    await settings.update({ askModel: input.model, askEffort: input.effort })
+                    await noteReplies.start(input.reviewId, input.noteId, { model: input.model, effort: input.effort })
+                }),
 
             remove: protectedProcedure
                 .input(z.object({ noteIds: z.array(z.string()).min(1) }))

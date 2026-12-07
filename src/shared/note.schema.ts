@@ -42,14 +42,56 @@ export const askExchangeSchema = z.object({
 })
 export type AskExchange = z.infer<typeof askExchangeSchema>
 
+/** How the writing of one of Claude's replies under a note stands, and what it took. */
+const replyRunSchema = z.object({
+    status: z.enum(["running", "ready", "failed"]),
+    error: z.string().nullable(),
+    /** Who writes it, as shown to the reader: "Opus 5.5 · High". */
+    writtenBy: z.string(),
+    durationMs: z.number().nullable(),
+    /** What the reply would have cost at API prices, as Claude Code reports it. */
+    costUsd: z.number().nullable(),
+    /** What Claude is doing right now, while the reply is being written: "Reading core/mixins.py". */
+    activity: z.string().nullable(),
+    /** How many files Claude read for the reply, and how many things it looked up outside the code. */
+    filesRead: z.number(),
+    lookups: z.number(),
+})
+export type ReplyRun = z.infer<typeof replyRunSchema>
+
+/** One way forward that Claude offers the reader: a few words, and a sentence on what picking it means. */
+const replyOptionSchema = z.object({ label: z.string(), detail: z.string() })
+export type ReplyOption = z.infer<typeof replyOptionSchema>
+
+/** A choice Claude puts to the reader: a question and the ways forward, the one it recommends first. */
+const replyChoiceSchema = z.object({ question: z.string(), options: z.array(replyOptionSchema) })
+export type ReplyChoice = z.infer<typeof replyChoiceSchema>
+
 /**
- * A reply under a note. An agent the note was sent to answers with `chapters note reply`, and the reader answers
- * that in the page. The reader's reply waits to be sent like a note does.
+ * A reply under a note.
+ *
+ * - Claude replies in the page as soon as a note is saved, and again when the reader answers in words. It only
+ *   reads. Its reply carries how its writing stands (`run`) and, when there is more than one way forward, the
+ *   choice it puts to the reader (`choice`).
+ * - The reader answers in the page: in words, or by picking one of the options of the reply before (`picked`).
+ *   Either waits to be sent like a note does.
+ * - The reader also resolves the thread in the page (`resolved`), which settles it as it stands and says nothing
+ *   new.
+ * - An agent the note was sent to answers with `chapters note reply`.
  */
 export const noteReplySchema = z.object({
-    author: z.enum(["agent", "reader"]),
+    author: z.enum(["agent", "reader", "claude"]),
     body: z.string(),
     createdAt: z.string(),
+    run: replyRunSchema.optional(),
+    choice: replyChoiceSchema.optional(),
+    /** The position of the option picked, among the options of the reply before this one. */
+    picked: z.number().int().nonnegative().optional(),
+    /**
+     * Set on the reader's reply that resolves the thread: what was last said in it stands as decided. Its words
+     * say so. Anything said after it opens the thread again.
+     */
+    resolved: z.boolean().optional(),
 })
 export type NoteReply = z.infer<typeof noteReplySchema>
 

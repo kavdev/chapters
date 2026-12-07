@@ -49,6 +49,12 @@ describe("stepsOf", () => {
         ).toMatchObject({ isLookup: true })
     })
 
+    it("says the reply is being written when Claude hands in an answer in a given shape", () => {
+        const [step] = stepsOf(calls({ name: "StructuredOutput", input: { reply: "Yes.", options: [] } }), directory)
+
+        expect(step).toEqual({ activity: "Writing the reply", file: null, isLookup: false })
+    })
+
     it("gives one step for each call of a message, and says when the answer is being written", () => {
         const both = calls(
             { name: "Grep", input: { pattern: "index" } },
