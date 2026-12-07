@@ -62,6 +62,9 @@ function parseJson(text: string): unknown {
  * the moment it is written, a tool call among them, and the answer is the run's last message as before.
  *
  * With `signal`, Claude Code is stopped when the signal aborts, and the run fails with the signal's reason.
+ *
+ * With `environment`, these variables are added to the server's own for this run. The commands Claude runs
+ * inherit them too.
  */
 export function runClaude(options: {
     args: readonly string[]
@@ -70,6 +73,7 @@ export function runClaude(options: {
     timeoutMilliseconds: number
     onEvent?: (event: ClaudeEvent) => void
     signal?: AbortSignal
+    environment?: Readonly<Record<string, string>>
 }): Promise<ClaudeRun> {
     const startedAt = Date.now()
     const format = options.onEvent ? ["--output-format", "stream-json", "--verbose"] : ["--output-format", "json"]
@@ -77,6 +81,7 @@ export function runClaude(options: {
     return new Promise((resolve, reject) => {
         const child = spawn(claudeCommand(), ["--print", ...format, ...options.args], {
             cwd: options.workingDirectory,
+            env: { ...process.env, ...options.environment },
             stdio: ["pipe", "pipe", "pipe"],
         })
         const timer = setTimeout(() => {

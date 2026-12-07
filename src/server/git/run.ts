@@ -28,6 +28,8 @@ type RunOptions = {
     /** What the command reads on its standard input. Without it, the command finds its input empty. */
     input?: string
     timeoutMilliseconds?: number
+    /** Variables added to the server's own for this one command. */
+    environment?: Readonly<Record<string, string>>
 }
 
 function run(command: string, args: readonly string[], options: RunOptions): Promise<string> {
@@ -42,6 +44,8 @@ function run(command: string, args: readonly string[], options: RunOptions): Pro
                 maxBuffer: MAX_OUTPUT_BYTES,
                 encoding: "utf8",
                 timeout: timeoutMilliseconds,
+                // Without variables of its own, the command gets the server's, which is what leaving `env` out does.
+                env: options.environment ? { ...process.env, ...options.environment } : undefined,
             },
             (error, stdout, stderr) => {
                 if (error) {
@@ -123,9 +127,16 @@ export async function runGitInEmptyFolder(
     }
 }
 
-/** Runs git inside a checkout, for the few questions that depend on one, such as which branch it is on. */
-export function runGitInCheckout(directory: string, args: readonly string[]): Promise<string> {
-    return run("git", args, { workingDirectory: directory })
+/**
+ * Runs git inside a checkout, for the few questions that depend on one, such as which branch it is on. With
+ * `environment`, these variables are added to the server's own for this one command.
+ */
+export function runGitInCheckout(
+    directory: string,
+    args: readonly string[],
+    environment?: Readonly<Record<string, string>>,
+): Promise<string> {
+    return run("git", args, { workingDirectory: directory, environment })
 }
 
 /** Runs the GitHub CLI inside a checkout, with the user's own login. */
