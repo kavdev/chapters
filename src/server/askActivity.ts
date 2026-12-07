@@ -24,10 +24,15 @@ function text(value: unknown): string {
     return typeof value === "string" ? value : ""
 }
 
+/** A path as the reader knows it: relative to the folder Claude works in. */
+function inCheckout(path: string, directory: string): string {
+    return path.startsWith("/") ? relative(directory, path) : path
+}
+
 function describeRead(path: string, directory: string): AskStep {
-    const inCheckout = path.startsWith("/") ? relative(directory, path) : path
-    const ticket = /^\.chapters\/tickets\/(.+)\.md$/.exec(inCheckout)
-    const chapter = /^\.chapters\/chapter-(\d+)\.patch$/.exec(inCheckout)
+    const file = inCheckout(path, directory)
+    const ticket = /^\.chapters\/tickets\/(.+)\.md$/.exec(file)
+    const chapter = /^\.chapters\/chapter-(\d+)\.patch$/.exec(file)
 
     if (ticket) {
         return { activity: `Reading the ticket ${ticket[1]}`, file: null, isLookup: true }
@@ -35,14 +40,14 @@ function describeRead(path: string, directory: string): AskStep {
     if (chapter) {
         return { activity: `Reading chapter ${Number(chapter[1])}'s diff`, file: null, isLookup: false }
     }
-    if (inCheckout === ".chapters/pull-request.md") {
+    if (file === ".chapters/pull-request.md") {
         return { activity: "Reading the pull request's conversation", file: null, isLookup: true }
     }
-    if (inCheckout.startsWith(".chapters/")) {
+    if (file.startsWith(".chapters/")) {
         return { activity: "Reading the list of chapters", file: null, isLookup: false }
     }
 
-    return { activity: `Reading ${inCheckout}`, file: inCheckout, isLookup: false }
+    return { activity: `Reading ${file}`, file, isLookup: false }
 }
 
 /** A lookup as Claude runs it: `.chapters/lookup ticket ENG-1`, `.chapters/lookup git log -3`. */
@@ -85,6 +90,21 @@ function describeToolUse(name: string, input: Record<string, unknown>, directory
     switch (name) {
         case "Read":
             return describeRead(text(input.file_path), directory)
+        case "Edit":
+        case "MultiEdit":
+            return {
+                activity: `Changing ${inCheckout(text(input.file_path), directory)}`,
+                file: null,
+                isLookup: false,
+            }
+        case "NotebookEdit":
+            return {
+                activity: `Changing ${inCheckout(text(input.notebook_path || input.file_path), directory)}`,
+                file: null,
+                isLookup: false,
+            }
+        case "Write":
+            return { activity: `Writing ${inCheckout(text(input.file_path), directory)}`, file: null, isLookup: false }
         case "Grep":
             return { activity: `Searching for ${shorten(text(input.pattern))}`, file: null, isLookup: false }
         case "Glob":

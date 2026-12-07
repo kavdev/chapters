@@ -284,6 +284,24 @@ function wordsOfReply(reply: NoteReply): string | null {
 }
 
 /**
+ * The notes as a message carries them, a section for each chapter that has any, in the order of the chapters:
+ * a heading that names the chapter, and under it each note with its file and lines, the code as it was, what the
+ * reader wrote, and what was replied under it. A note of the reader's own has its id in brackets.
+ */
+export function notesByChapter(chapters: readonly MessageChapter[], notes: readonly Note[]): string[] {
+    return chapters.flatMap((chapter) => {
+        const ofChapter = notes.filter((note) => note.commit.changeKey === chapter.changeKey)
+        if (ofChapter.length === 0) {
+            return []
+        }
+
+        const heading = `## Chapter ${chapter.number}: ${chapter.subject} (\`${chapter.sha.slice(0, 7)}\`)`
+
+        return [`${heading}\n\n${ofChapter.map((note) => entryOf(note)).join("\n\n")}`]
+    })
+}
+
+/**
  * The message that carries notes to an agent: the notes under the chapter each is on, in the order of the
  * chapters, with the file and lines, the code as it was, what the reader wrote, and what was replied under it.
  *
@@ -295,17 +313,7 @@ export function composeNotesMessage(
     chapters: readonly MessageChapter[],
     notes: readonly Note[],
 ): string {
-    const sections = chapters.flatMap((chapter) => {
-        const ofChapter = notes.filter((note) => note.commit.changeKey === chapter.changeKey)
-        if (ofChapter.length === 0) {
-            return []
-        }
-
-        const heading = `## Chapter ${chapter.number}: ${chapter.subject} (\`${chapter.sha.slice(0, 7)}\`)`
-
-        return [`${heading}\n\n${ofChapter.map((note) => entryOf(note)).join("\n\n")}`]
-    })
-
+    const sections = notesByChapter(chapters, notes)
     const named = chaptersNamedIn(notes, chapters)
     const opening = [`Review notes on ${reviewTitle}, from reading it commit by commit in Chapters.`]
     if (notes.some((note) => note.kind === "note")) {

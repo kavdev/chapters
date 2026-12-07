@@ -22,6 +22,8 @@ export type ServerEvent =
     | { type: "actionsChanged" }
     /** A note was written, changed, sent or removed, or a question in one was answered. */
     | { type: "notesChanged" }
+    /** Claude's changes for a review's notes started, moved on, finished, failed, were pushed or discarded. */
+    | { type: "changesChanged" }
     /** A ticket was moved to another state from a page here. */
     | { type: "ticketsChanged" }
     /** Linear or GitHub started refusing requests because its limit is reached. */

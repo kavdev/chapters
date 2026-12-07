@@ -2,6 +2,7 @@ import { tracked } from "@trpc/server"
 import { z } from "zod"
 
 import { actionKeySchema, registeredActionSchema } from "../shared/action.schema"
+import { changeRequestSchema } from "../shared/change.schema"
 import type { ServerEvent } from "../shared/events"
 import { noteDraftSchema } from "../shared/note.schema"
 import { newCommentSchema } from "../shared/reviewThread.schema"
@@ -17,6 +18,7 @@ import { ticketMoveSchema } from "../shared/ticket.schema"
 
 import type { ActionService } from "./actions"
 import type { AskService } from "./asks"
+import type { ChangeService } from "./changes"
 import type { EventBus } from "./events"
 import type { GuideService } from "./guides"
 import type { LabelService } from "./labels"
@@ -44,6 +46,7 @@ export type Services = {
     tickets: TicketService
     notes: NoteService
     noteReplies: NoteReplyService
+    changes: ChangeService
     asks: AskService
     projects: ProjectService
     stacks: StackService
@@ -77,6 +80,7 @@ export function createAppRouter(services: Services) {
         tickets,
         notes,
         noteReplies,
+        changes,
         asks,
         projects,
         stacks,
@@ -157,7 +161,11 @@ export function createAppRouter(services: Services) {
                     }),
                 ),
 
-            remove: protectedProcedure.input(reviewInput).mutation(({ input }) => reviews.remove(input.reviewId)),
+            /** Removes a review. Claude's changes for it go first, so no checkout of them is left behind. */
+            remove: protectedProcedure.input(reviewInput).mutation(async ({ input }) => {
+                await changes.forget(input.reviewId).catch(() => undefined)
+                await reviews.remove(input.reviewId)
+            }),
 
             snapshot: protectedProcedure.input(reviewInput).query(({ input }) => reviews.snapshot(input.reviewId)),
 
@@ -390,6 +398,54 @@ export function createAppRouter(services: Services) {
             markSent: protectedProcedure
                 .input(z.object({ noteIds: z.array(z.string()).min(1) }))
                 .mutation(({ input }) => notes.markSent(input.noteIds)),
+        }),
+
+        changes: router({
+            /** Claude's changes for the review's notes as they stand, or null when it has none. */
+            state: protectedProcedure.input(reviewInput).query(({ input }) => changes.state(input.reviewId)),
+
+            /**
+             * Starts making the changes the given notes ask for, and returns once the run is on record. The model,
+             * the effort and how the changes land become the settings' choice, so the next run starts from them.
+             */
+            start: protectedProcedure
+                .input(
+                    reviewInput.extend({
+                        request: changeRequestSchema,
+                        model: guideModelSchema,
+                        effort: guideEffortSchema,
+                    }),
+                )
+                .mutation(async ({ input }) => {
+                    await settings.update({
+                        changeModel: input.model,
+                        changeEffort: input.effort,
+                        changeMode: input.request.mode,
+                    })
+                    await changes.start(input.reviewId, {
+                        noteIds: input.request.noteIds,
+                        mode: input.request.mode,
+                        model: input.model,
+                        effort: input.effort,
+                    })
+                }),
+
+            /** Stops the run that is making the review's changes. What it made in that run is not kept. */
+            stop: protectedProcedure.input(reviewInput).mutation(({ input }) => changes.stop(input.reviewId)),
+
+            /** What a push of the review's changes would do, read afresh: where to, and which commits. */
+            pushPlan: protectedProcedure.input(reviewInput).query(({ input }) => changes.pushPlan(input.reviewId)),
+
+            /**
+             * Pushes the review's changes to its pull request's branch. The head is the one the reader was shown,
+             * so nothing else is pushed in its place.
+             */
+            push: protectedProcedure
+                .input(reviewInput.extend({ headSha: z.string().regex(/^[0-9a-f]{40,64}$/) }))
+                .mutation(({ input }) => changes.push(input.reviewId, input.headSha)),
+
+            /** Throws the review's changes away, and puts the notes they answered back as they were. */
+            discard: protectedProcedure.input(reviewInput).mutation(({ input }) => changes.discard(input.reviewId)),
         }),
 
         lookups: router({

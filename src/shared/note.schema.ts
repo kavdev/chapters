@@ -78,6 +78,7 @@ export type ReplyChoice = z.infer<typeof replyChoiceSchema>
  * - The reader also resolves the thread in the page (`resolved`), which settles it as it stands and says nothing
  *   new.
  * - An agent the note was sent to answers with `chapters note reply`.
+ * - Claude also answers a note it was given to act on, with what it changed (`change`). See `./change.schema`.
  */
 export const noteReplySchema = z.object({
     author: z.enum(["agent", "reader", "claude"]),
@@ -92,6 +93,11 @@ export const noteReplySchema = z.object({
      * say so. Anything said after it opens the thread again.
      */
     resolved: z.boolean().optional(),
+    /**
+     * Set on a reply of Claude's that says what it changed for the note: the id of those changes. Discarding the
+     * changes takes the reply away with them.
+     */
+    change: z.string().optional(),
 })
 export type NoteReply = z.infer<typeof noteReplySchema>
 

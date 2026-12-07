@@ -49,6 +49,19 @@ describe("stepsOf", () => {
         ).toMatchObject({ isLookup: true })
     })
 
+    it("names the file Claude changes or writes, without counting it as a file read", () => {
+        expect(
+            stepsOf(calls({ name: "Edit", input: { file_path: `${directory}/jobs/views.py` } }), directory),
+        ).toEqual([{ activity: "Changing jobs/views.py", file: null, isLookup: false }])
+        expect(activityOf("MultiEdit", { file_path: "jobs/models.py" })).toBe("Changing jobs/models.py")
+        expect(activityOf("NotebookEdit", { notebook_path: `${directory}/analysis.ipynb` })).toBe(
+            "Changing analysis.ipynb",
+        )
+        expect(activityOf("Write", { file_path: `${directory}/jobs/tests/test_views.py` })).toBe(
+            "Writing jobs/tests/test_views.py",
+        )
+    })
+
     it("says the reply is being written when Claude hands in an answer in a given shape", () => {
         const [step] = stepsOf(calls({ name: "StructuredOutput", input: { reply: "Yes.", options: [] } }), directory)
 
