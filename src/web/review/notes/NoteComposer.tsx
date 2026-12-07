@@ -1,7 +1,9 @@
 import { useState } from "react"
 
+import type { GuideEffort, GuideModel } from "../../../shared/review"
 import { ModelPicker } from "../guides/ModelPicker"
 
+import { ReplyControls } from "./ClaudeReply"
 import { describePlace } from "./NoteCard"
 import styles from "./Notes.module.css"
 import { useNotesContext } from "./NotesContext"
@@ -53,7 +55,8 @@ export function PendingReviewNotice(props: {
 
 /**
  * The open composer, drawn where its note will be: a new note, a note being changed, or a new question to
- * Claude. A question has the model that will answer beside its button, which opens on the one used last.
+ * Claude. A question has the model that will answer beside its button, which opens on the one used last. A new
+ * note has the switch that has Claude reply under it, and the model that will while the switch is on.
  */
 export function NoteComposer(props: {
     composer: OpenComposer
@@ -67,7 +70,12 @@ export function NoteComposer(props: {
     const [effort, setEffort] = useState(context.askEffort)
     const isAsk = composer.mode === "ask"
     const isComment = composer.mode === "github"
+    const isNewNote = composer.mode === "note" && !composer.editing
     const { place } = composer
+    const setModelAndEffort = (pickedModel: GuideModel, pickedEffort: GuideEffort): void => {
+        setModel(pickedModel)
+        setEffort(pickedEffort)
+    }
 
     // GitHub has no place for a comment on some lines. Started from the keyboard on one, the box says why.
     if (isComment && composer.refusal) {
@@ -113,11 +121,10 @@ export function NoteComposer(props: {
                             effort={effort}
                             title="The model that answers, and how hard it thinks"
                             isCompact
-                            onChange={(pickedModel, pickedEffort) => {
-                                setModel(pickedModel)
-                                setEffort(pickedEffort)
-                            }}
+                            onChange={setModelAndEffort}
                         />
+                    ) : isNewNote ? (
+                        <ReplyControls model={model} effort={effort} onChange={setModelAndEffort} />
                     ) : undefined
                 }
                 error={
@@ -125,7 +132,13 @@ export function NoteComposer(props: {
                         ? `${isAsk ? "The question was not asked." : "The note was not saved."} ${editing.error}`
                         : null
                 }
-                onSubmit={() => (isComment ? editing.post() : isAsk ? editing.ask(model, effort) : editing.save())}
+                onSubmit={() =>
+                    isComment
+                        ? editing.post()
+                        : isAsk
+                          ? editing.ask(model, effort)
+                          : editing.save(isNewNote && context.claudeReplies ? { model, effort } : null)
+                }
                 onCancel={editing.cancel}
                 onEscape={editing.dismiss}
                 isAskingToDiscard={composer.isAskingToDiscard}

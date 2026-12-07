@@ -18,9 +18,12 @@ export type NotesContextValue = {
     pendingReviewUrl: string | null
     /** The reader's name on GitHub, for a comment drawn while it is on its way there. Null when not known. */
     viewer: string | null
-    /** The model and effort the last question was asked with. */
+    /** The model and effort the last question was asked with, or the last reply under a note. */
     askModel: GuideModel
     askEffort: GuideEffort
+    /** Whether Claude replies under a note as soon as it is saved, and what switches that on and off. */
+    claudeReplies: boolean
+    onSetClaudeReplies: (claudeReplies: boolean) => void
     /** Opens a chapter by its commit, as a link in an answer does. */
     onOpenChapter: (sha: string) => void
 }

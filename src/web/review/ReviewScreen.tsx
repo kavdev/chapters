@@ -315,6 +315,8 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
         viewer: threadsQuery.data?.viewer ?? null,
         askModel: settings.askModel,
         askEffort: settings.askEffort,
+        claudeReplies: settings.claudeReplies,
+        onSetClaudeReplies: (claudeReplies) => saveSettings({ claudeReplies }),
         onOpenChapter: openCommit,
     }
     // The Linear projects the review's tickets are in. They change slowly; the dialog asks afresh when it opens.
@@ -330,6 +332,7 @@ function ReviewWorkspace(props: ReviewWorkspaceProps) {
     }
     const [isSendingNotes, setIsSendingNotes] = useState(false)
     const openSendNotes = (): void => setIsSendingNotes(true)
+
     const pinnedNotes = useMemo(
         () => notes.filter((note) => note.commit.changeKey === pinned.commit.changeKey),
         [notes, pinned],

@@ -302,7 +302,11 @@ export function useNoteEditing(
             }
         },
 
-        save(): void {
+        /**
+         * Saves the words in the composer: as a new note, or over the note being changed. With `claude`, a new
+         * note is replied to by that model as soon as it is saved.
+         */
+        save(claude: { model: GuideModel; effort: GuideEffort } | null = null): void {
             const body = composer?.text.trim() ?? ""
             if (!composer || body === "") {
                 return
@@ -310,7 +314,8 @@ export function useNoteEditing(
             if (composer.editing) {
                 update.mutate({ noteId: composer.editing.id, body }, whenSaved(commit.changeKey))
             } else {
-                create.mutate({ reviewId, draft: { commit, ...composer.place, body } }, whenSaved(commit.changeKey))
+                const draft = { commit, ...composer.place, body }
+                create.mutate({ reviewId, draft, claude }, whenSaved(commit.changeKey))
             }
         },
 

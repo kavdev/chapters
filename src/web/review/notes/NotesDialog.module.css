@@ -111,10 +111,16 @@
     height: 12px;
 }
 
-/* An agent has answered under the note, and the reader has not answered that yet. */
+/* The note waits on the reader: an agent has answered under it, or Claude put a choice that is yet to be made. */
 .tag.replied {
     background: var(--info-surface);
     color: var(--info);
+}
+
+/* Claude is writing a reply under the note. */
+.tag.claude {
+    background: color-mix(in srgb, var(--claude) 12%, transparent);
+    color: var(--claude);
 }
 
 .tag {
