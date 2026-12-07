@@ -4,13 +4,15 @@ import rehypeRaw from "rehype-raw"
 import rehypeSanitize from "rehype-sanitize"
 import remarkGfm from "remark-gfm"
 
+import { CodeBlock } from "./CodeBlock"
+import { fencedCode } from "./fencedCode"
 import styles from "./GitHubMarkdown.module.css"
 import { TextImage, TextLink } from "./TextMedia"
 
 /**
  * Text written on GitHub: a pull request's description or a comment on it. It is GitHub's Markdown, tables and
  * task lists included, with the HTML GitHub allows in it, such as a `<details>` block. Its pictures, videos and
- * Loom recordings are drawn by `TextMedia`.
+ * Loom recordings are drawn by `TextMedia`, and code set off by a fence by `CodeBlock`, in the diffs' colors.
  *
  * Anyone who can comment on the pull request writes this text, and this page can reach a server that acts as the
  * reader. So the HTML is cut down to GitHub's own safe list before it is drawn: no scripts, no event handlers.
@@ -32,6 +34,11 @@ export function GitHubMarkdown(props: {
             a: ({ node: _node, ...link }) =>
                 renderLink.current?.(link.href ?? "", link.children) ?? <TextLink {...link} />,
             img: ({ node: _node, ...image }) => <TextImage {...image} />,
+            pre: ({ node, ...pre }) => {
+                const fence = fencedCode(node)
+
+                return fence ? <CodeBlock code={fence.code} language={fence.language} /> : <pre {...pre} />
+            },
         }),
         [],
     )

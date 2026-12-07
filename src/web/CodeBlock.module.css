@@ -1,0 +1,20 @@
+/*
+ * A piece of colored code carries its color in both themes as properties, and its weight, slant and underline
+ * where a theme gives it one. The theme the page is in picks which apply, as it picks the page's own colors. A
+ * property a piece does not carry leaves it as the code around it.
+ */
+.code span {
+    color: var(--code-light);
+    font-style: var(--code-light-font-style);
+    font-weight: var(--code-light-font-weight);
+    text-decoration: var(--code-light-text-decoration);
+}
+
+@media (prefers-color-scheme: dark) {
+    .code span {
+        color: var(--code-dark);
+        font-style: var(--code-dark-font-style);
+        font-weight: var(--code-dark-font-weight);
+        text-decoration: var(--code-dark-text-decoration);
+    }
+}

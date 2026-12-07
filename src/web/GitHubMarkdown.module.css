@@ -109,6 +109,17 @@
     overflow-wrap: normal;
 }
 
+/*
+ * In a pane whose diffs wrap their lines (`data-wraps-lines`), code under them wraps as they do. Left on one line,
+ * it counts as wide as its longest line when the width of the note it is in is worked out, and the note takes
+ * that width from the diff's columns.
+ */
+:global([data-wraps-lines]) .markdown pre,
+:global([data-wraps-lines]) .markdown pre code {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
 .markdown blockquote {
     padding-left: 12px;
     border-left: 3px solid var(--border);

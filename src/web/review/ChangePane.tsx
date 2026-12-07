@@ -577,7 +577,8 @@ export function ChangePane(props: ChangePaneProps) {
     ]
 
     return (
-        <main className={styles.pane}>
+        // Where the diffs wrap their lines, code set off in a note under them wraps too: see `GitHubMarkdown`.
+        <main className={styles.pane} data-wraps-lines={settings.wrapLines ? "" : undefined}>
             <div className={styles.top}>
                 <div className={styles.toolbar}>
                     <button
