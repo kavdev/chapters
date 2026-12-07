@@ -67,6 +67,17 @@ export function threadState(note: Note): ThreadState | null {
 }
 
 /**
+ * Whether Claude made the note's change itself: the last word under the note is Claude's account of what it
+ * changed, and the note has counted as sent since. Such a note was acted on, and never copied for an agent. A
+ * note Claude left undone has the same last word, and was not sent with it.
+ */
+export function wasDoneByClaude(note: Note): boolean {
+    const last = note.replies.at(-1)
+
+    return last?.change !== undefined && note.sentAt !== null && note.sentAt >= last.createdAt
+}
+
+/**
  * Whether a note waits on the reader: the last word under it is an agent's, or a choice of Claude's that the
  * reader has yet to make.
  */

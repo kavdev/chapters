@@ -253,15 +253,28 @@ export function ChangePane(props: ChangePaneProps) {
     /** A file to bring into view again once the diffs above it are drawn and have pushed it down. */
     const pendingScroll = useRef<string | null>(null)
     const [isGoToOpen, setIsGoToOpen] = useState(false)
-    /** The file whose changes since it was reviewed are on screen, with the commit it was reviewed in. */
-    const [changesSince, setChangesSince] = useState<{ path: string; reviewedSha: string } | null>(null)
+    /**
+     * The file whose changes are on screen, with the commit it is compared with: the one it was reviewed in, or
+     * the one the branch has in this chapter's place while Claude's changes to it are not pushed.
+     */
+    const [changesSince, setChangesSince] = useState<{
+        path: string
+        earlierSha: string
+        comparedWith: "reviewed" | "branch"
+    } | null>(null)
 
     function showChangesSince(file: FileChange): void {
         const reviewedSha = props.reviewedShaOf(file)
         if (reviewedSha && props.stateOfFile(file) === "changed") {
-            setChangesSince({ path: file.path, reviewedSha })
+            setChangesSince({ path: file.path, earlierSha: reviewedSha, comparedWith: "reviewed" })
         }
     }
+
+    // What Claude's changes did to this chapter, while they are not pushed. In a chapter Claude rewrote, each
+    // file that is not as the branch has it can be compared with the branch's.
+    const unpushed = props.isPinnedCurrent ? snapshot.unpushed?.chapters[pinned.commit.changeKey] : undefined
+    const branchShaOf = (file: FileChange): string | null =>
+        unpushed?.kind === "rewritten" && unpushed.paths.includes(file.path) ? unpushed.earlierSha : null
 
     function scrollToFile(path: string, block: ScrollLogicalPosition): void {
         const selector = `[data-file-path="${CSS.escape(path)}"]`
@@ -823,6 +836,16 @@ export function ChangePane(props: ChangePaneProps) {
                                     onShowChanges={
                                         props.reviewedShaOf(file) ? () => showChangesSince(file) : undefined
                                     }
+                                    onShowClaudeChanges={
+                                        branchShaOf(file)
+                                            ? () =>
+                                                  setChangesSince({
+                                                      path: file.path,
+                                                      earlierSha: branchShaOf(file) ?? "",
+                                                      comparedWith: "branch",
+                                                  })
+                                            : undefined
+                                    }
                                     onToggleFold={() => props.onSetFold(file, !isFolded(file))}
                                     onToggleReviewed={() => props.onToggleReviewed(file)}
                                     onAddNote={(mode) => startFileNote(file, mode)}
@@ -889,7 +912,8 @@ export function ChangePane(props: ChangePaneProps) {
                 <ChangesSinceDialog
                     reviewId={reviewId}
                     path={changesSince.path}
-                    reviewedSha={changesSince.reviewedSha}
+                    earlierSha={changesSince.earlierSha}
+                    comparedWith={changesSince.comparedWith}
                     currentSha={pinned.commit.sha}
                     diffStyle={settings.diffStyle}
                     wrapLines={settings.wrapLines}

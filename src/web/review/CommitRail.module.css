@@ -332,6 +332,12 @@
     color: var(--github);
 }
 
+/* A chapter Claude's changes added or changed, in Claude's color, for as long as they are not pushed. */
+.notes.unpushed {
+    background: color-mix(in srgb, var(--claude) 18%, transparent);
+    color: var(--claude);
+}
+
 .files {
     padding: 2px 0 8px;
 }
@@ -364,6 +370,11 @@
 
 .calloutDot.danger {
     background: var(--danger);
+}
+
+/* A file Claude's changes left different from what the branch has. */
+.calloutDot.byClaude {
+    background: var(--claude);
 }
 
 .file {

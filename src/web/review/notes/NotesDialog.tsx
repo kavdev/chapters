@@ -6,6 +6,7 @@ import {
     isWaitingToBeSent,
     noteLocation,
     noteSummary,
+    wasDoneByClaude,
     type MessageChapter,
     type Note,
 } from "../../../shared/note"
@@ -264,7 +265,7 @@ export function NotesDialog(props: NotesDialogProps) {
                                             )}
                                             {isSent && note.sentAt && (
                                                 <span className={styles.tag} title={formatDate(note.sentAt)}>
-                                                    copied
+                                                    {wasDoneByClaude(note) ? "done by Claude" : "copied"}
                                                 </span>
                                             )}
                                         </label>

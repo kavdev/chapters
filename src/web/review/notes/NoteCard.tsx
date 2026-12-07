@@ -10,6 +10,7 @@ import {
     noteSummary,
     pickedOption,
     threadState,
+    wasDoneByClaude,
     type Note,
     type NoteReply,
 } from "../../../shared/note"
@@ -404,7 +405,7 @@ export function NoteCard(props: NoteCardProps) {
         const replies = said > 0 ? ` · ${said} ${said === 1 ? "reply" : "replies"}` : ""
         // A resolved thread that has yet to go anywhere says so, where a sent note says where it went.
         const standing = isSent
-            ? `Copied · ${formatDate(sentAt)}`
+            ? `${wasDoneByClaude(note) ? "Done by Claude" : "Copied"} · ${formatDate(sentAt)}`
             : `Resolved · ${sentAt ? "reply not sent" : "not sent"}`
 
         return (

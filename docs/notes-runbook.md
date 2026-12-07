@@ -186,10 +186,13 @@ Use a branch you can throw away: Claude commits to a copy of it, and the last st
 4. **Stop:** press "Stop" while it runs. The bar says "The changes were not made. Stopped before the changes
    were finished." with "Try again…" and "Dismiss". The review shows the branch as it was.
 5. **New commits:** let a run with "New commits" finish. The bar says "You are reading Claude's changes. They
-   are not pushed." The new chapters are at the end of the list. Each note Claude did has Claude's reply with
-   what it did and its commit. "What it did" unfolds Claude's account, with the model, the time and the cost.
-6. **Into its chapter:** on another branch, run with "Into its chapter". The chapter keeps its subject. A
-   commit you had open says it was rewritten, with "Update".
+   are not pushed." The new chapters are at the end of the list, each tagged "new". Each note Claude did is
+   folded to a line that says "Done by Claude"; opened, it has Claude's reply with what it did and its commit.
+   "What it did" unfolds Claude's account, with the model, the time and the cost.
+6. **Into its chapter:** on another branch, run with "Into its chapter". The chapter keeps its subject and is
+   tagged "changed", with a dot beside each file Claude changed. Such a file has "Changed by Claude" in its
+   header, which opens only what Claude changed in it. A commit you had open says it was rewritten, with
+   "Update".
 7. **A note Claude leaves undone:** it replies under the note with why, and the note still waits, under
    "Decided".
 8. **On top:** write another note, decide it and make the changes again. They go on top of the ones that are

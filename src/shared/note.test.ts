@@ -13,6 +13,7 @@ import {
     pickedOption,
     RESOLVED_WORDS,
     threadState,
+    wasDoneByClaude,
     whyNotResolvable,
     wordsOfOption,
     type AskExchange,
@@ -100,6 +101,25 @@ describe("isWaitingToBeSent", () => {
         expect(hasUnansweredReply(note({ replies: [agentReply] }))).toBe(true)
         expect(hasUnansweredReply(note({ replies: [agentReply, readerReply] }))).toBe(false)
         expect(hasUnansweredReply(note({}))).toBe(false)
+    })
+})
+
+describe("wasDoneByClaude", () => {
+    const account = {
+        author: "claude" as const,
+        body: "Done in `a1b2c3d`.",
+        createdAt: "2026-11-23T08:00:00.000Z",
+        change: "changes",
+    }
+
+    it("is true for a note Claude changed the code for, which counts as sent from then", () => {
+        expect(wasDoneByClaude(note({ sentAt: "2026-11-23T08:00:00.004Z", replies: [account] }))).toBe(true)
+    })
+
+    it("is false for a note Claude left undone, and for one that was copied for an agent", () => {
+        expect(wasDoneByClaude(note({ replies: [account] }))).toBe(false)
+        expect(wasDoneByClaude(note({ sentAt: "2026-11-23T07:00:00.000Z", replies: [account] }))).toBe(false)
+        expect(wasDoneByClaude(note({ sentAt: "2026-11-23T09:00:00.000Z" }))).toBe(false)
     })
 })
 

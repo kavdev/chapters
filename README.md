@@ -457,13 +457,15 @@ beside the search, have a button for the same.
     - It follows the repository's own `CLAUDE.md`, which Chapters hands it. Your personal one is not read, and
       it gets no connectors, so it writes to no tracker.
     - While it works, a bar across the top of the pane says what it is doing, and "Stop" drops what the run
-      changed. When it is done, Claude has replied under each note with what it did. A note it left undone
-      says why, and waits as before.
+      changed. When it is done, Claude has replied under each note with what it did, and a note it did folds
+      to a line that says "Done by Claude". A note it left undone says why, and waits as before.
     - What Claude leaves is checked before it is kept. A run asked for new commits that rewrote one, a run
       that folded fixes in and lost, moved or renamed a chapter, and a rebase left unfinished are each
       dropped, and the bar says which it was.
     - The review then shows the branch with Claude's changes, and the bar says so: "You are reading Claude's
-      changes. They are not pushed." "What it did" unfolds Claude's own account.
+      changes. They are not pushed." In the list a chapter Claude added is tagged "new" and one it rewrote
+      "changed", with a dot beside each file that is not as the branch has it. Such a file has "Changed by
+      Claude" in its header, which opens what Claude changed in it. "What it did" unfolds Claude's own account.
     - "Push…" asks GitHub where the branch is, lists the commits the branch would get and, after a rewrite, the
       ones it would lose, and pushes when you confirm. The push names the commit Claude started from
       (`--force-with-lease`), so it goes through only while the branch is still there. Nothing is pushed to a

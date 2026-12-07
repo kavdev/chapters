@@ -18,6 +18,7 @@ import {
     type FileChange,
     type GuideState,
     type ReadyReviewSnapshot,
+    type UnpushedChapter,
 } from "../../shared/review"
 import {
     commitProgress,
@@ -95,6 +96,9 @@ export function CommitRail(props: CommitRailProps) {
     const { review } = snapshot
     const isCommitOpen = (commit: CommitSummary): boolean => isPinnedCurrent && pinned.commit.sha === commit.sha
     const isCommitExpanded = (commit: CommitSummary): boolean => expansion[commit.changeKey] ?? isCommitOpen(commit)
+    /** What Claude's changes did to a chapter, while they are not pushed. Undefined for one the branch has as it is. */
+    const unpushedOf = (commit: CommitSummary): UnpushedChapter | undefined =>
+        snapshot.unpushed?.chapters[commit.changeKey]
     /** The change keys of folded chapters shown again by a click. A fold that holds any of them is open. */
     const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(() => new Set())
 
@@ -218,8 +222,9 @@ export function CommitRail(props: CommitRailProps) {
         chapters: run.chapters.map(({ commit, number }) => ({
             commit,
             number,
-            // The open chapter stays out of a fold, and joins one once another chapter is opened.
-            isFoldable: !isCommitOpen(commit) && isChapterSettled(factsOf(commit)),
+            // The open chapter stays out of a fold, and joins one once another chapter is opened. So does one
+            // Claude added or changed, which is told apart from the branch's own for as long as it is not pushed.
+            isFoldable: !isCommitOpen(commit) && isChapterSettled(factsOf(commit)) && !unpushedOf(commit),
         })),
     }))
     const pieces = foldRail(groups, { hasHeadings: props.groupByTicket, isFolding: props.foldsReviewed })
@@ -287,6 +292,7 @@ export function CommitRail(props: CommitRailProps) {
                     unsentNotes={facts.unsentNotes}
                     progress={facts.progress}
                     guideStatus={props.guideStates[commit.changeKey]?.status}
+                    unpushed={unpushedOf(commit)?.kind}
                     isOpen={isCommitOpen(commit) && !props.isOverviewOpen}
                     isExpanded={isCommitExpanded(commit)}
                     onOpen={() => props.onPinCommit(commit.sha)}
@@ -297,6 +303,8 @@ export function CommitRail(props: CommitRailProps) {
                         files={commit.files}
                         guideState={props.guideStates[commit.changeKey]}
                         groupByGuide={props.groupByGuide}
+                        // In a chapter Claude added every file is its own, which the chapter's row says already.
+                        claudePaths={unpushedOf(commit)?.kind === "rewritten" ? unpushedOf(commit)?.paths : undefined}
                         stateOf={(file) => fileReviewState(markIndex, file, commit.subject)}
                         onShow={(path) => props.onShowFile(commit.sha, path)}
                     />
@@ -501,6 +509,8 @@ function CommitRow(props: {
     progress: Progress
     /** Where the commit's guide stands, or undefined when it has none. */
     guideStatus: GuideState["status"] | undefined
+    /** What Claude's changes did to the chapter, while they are not pushed: added it, or rewrote it. */
+    unpushed: UnpushedChapter["kind"] | undefined
     isOpen: boolean
     isExpanded: boolean
     /** True for the one row of the list that Tab lands on. The others are reached from it with the arrows. */
@@ -573,6 +583,18 @@ function CommitRow(props: {
                             {props.openThreads} {props.openThreads === 1 ? "thread" : "threads"}
                         </span>
                     )}
+                    {props.unpushed && (
+                        <span
+                            className={`${styles.notes} ${styles.unpushed}`}
+                            title={
+                                props.unpushed === "added"
+                                    ? "Claude added this chapter. It is not pushed."
+                                    : "Claude changed this chapter. The change is not pushed."
+                            }
+                        >
+                            {props.unpushed === "added" ? "new" : "changed"}
+                        </span>
+                    )}
                 </span>
             </button>
         </div>
@@ -629,6 +651,8 @@ function FileList(props: {
     files: FileChange[]
     guideState: GuideState | undefined
     groupByGuide: boolean
+    /** The files Claude's changes left different from what the branch has, in a chapter they rewrote. */
+    claudePaths: readonly string[] | undefined
     stateOf: (file: FileChange) => FileReviewState
     onShow: (path: string) => void
 }) {
@@ -663,6 +687,12 @@ function FileList(props: {
                                         <span
                                             className={`${styles.calloutDot} ${styles[calloutLevels.get(file.path) ?? "info"]}`}
                                             title={`The guide has a ${calloutLevels.get(file.path)} callout on this file`}
+                                        />
+                                    )}
+                                    {props.claudePaths?.includes(file.path) && (
+                                        <span
+                                            className={`${styles.calloutDot} ${styles.byClaude}`}
+                                            title="Claude changed this file. The change is not pushed."
                                         />
                                     )}
                                     <PathText path={directory} className={styles.fileDirectory} />
