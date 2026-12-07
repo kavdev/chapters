@@ -26,6 +26,7 @@ import { columnsOfDraft, newNoteId, parseExchanges } from "./notes"
 import { dataDirectory, projectRoot } from "./paths"
 import type { ReviewService } from "./reviews"
 import { pagesIn } from "./webPages"
+import { withShortParagraphs } from "./shortParagraphs"
 
 const ASK_TIMEOUT_MILLISECONDS = 8 * 60_000
 
@@ -59,6 +60,13 @@ function lookupOf(directory: string): string {
     return join(directory, REVIEW_FOLDER, "lookup")
 }
 
+/** How an answer is written, for the narrow thread under the code where it is read. */
+const THREAD_STYLE = `- Write in Markdown and keep it short: it is read in a narrow thread under the code. Lead with the answer in a sentence or two. Most of the time the whole of it fits in about 100 words; go past that only when the reader needs the rest to decide.
+- Whatever has more than one point (findings, reasons, steps, places in the code) goes in bullets: one point to a bullet, a sentence or two each.
+- A paragraph has three sentences at most. Count them before you answer: a paragraph that needs a fourth becomes bullets, or loses a sentence.
+- Code of more than a line goes in a fence that names its language, such as \`\`\`ts. The reader's page colors it by that name.
+- No preamble, no restating of what was asked, and no summary at the end.`
+
 /** What Claude is told first about every question. */
 function instructionsFor(lookup: string): string {
     return `You are answering a question from a senior engineer who is reviewing a branch one commit at a time. They call the commits "chapters". They are reading one chapter's diff and are asking about a place in it. Answer the question they asked: lead with the answer, keep it short, and back it with what the code says.
@@ -80,7 +88,7 @@ The reader cannot see what you see. If what they ask about is changed, fixed, mo
 
 Rules:
 - Read only. Change nothing.
-- Answer in Markdown: a few short paragraphs or a short list at most. No preamble and no summary at the end.
+${THREAD_STYLE}
 - Point at code as \`path:line\`.
 - Say what you checked when it matters. Say that you don't know rather than guess.`
 }
@@ -455,7 +463,7 @@ export function createAskService(
             await write(
                 {
                     status: "ready",
-                    answer: run.result,
+                    answer: withShortParagraphs(run.result),
                     durationMs: run.durationMilliseconds,
                     costUsd: run.costUsd,
                     activity: null,
