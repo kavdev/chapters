@@ -3,6 +3,7 @@ import { formatDate, formatDay } from "../../format"
 import { GitHubMarkdown } from "../../GitHubMarkdown"
 import { GitHubIcon } from "../../icons"
 
+import { Message } from "./Message"
 import styles from "./Notes.module.css"
 
 /** What a comment on a commit is found by on the page, as a note is by its id. */
@@ -34,15 +35,12 @@ export function CommitCommentCard(props: { entry: ConversationEntry; words: stri
                     )}
                 </span>
             </div>
-            <div className={styles.exchange}>
-                <div className={styles.commentHeading}>
-                    <span className={styles.kind}>{entry.author}</span>
-                    <span title={formatDate(entry.createdAt)}>{formatDay(entry.createdAt)}</span>
-                </div>
-                <div className={styles.answer}>
-                    <GitHubMarkdown text={props.words} />
-                </div>
-            </div>
+            <Message
+                author={entry.author}
+                details={<span title={formatDate(entry.createdAt)}>{formatDay(entry.createdAt)}</span>}
+            >
+                <GitHubMarkdown text={props.words} />
+            </Message>
         </div>
     )
 }

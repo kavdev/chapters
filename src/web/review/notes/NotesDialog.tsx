@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query"
-import { useEffect, useRef, useState } from "react"
+import { Fragment, useEffect, useRef, useState } from "react"
 
 import {
     composeNotesMessage,
@@ -19,7 +19,8 @@ import { CopyIcon, SparkIcon } from "../../icons"
 import { Keys } from "../../Keys"
 import { useCollapsed } from "../useCollapsed"
 
-import { Reply } from "./NoteCard"
+import { Answer, Question } from "./AskCard"
+import { NoteBody, Reply } from "./NoteCard"
 import noteStyles from "./Notes.module.css"
 import styles from "./NotesDialog.module.css"
 
@@ -48,18 +49,18 @@ function NoteThread(props: { note: Note }) {
             )}
             {note.kind === "ask" ? (
                 note.exchanges.map((exchange, position) => (
-                    <div key={position} className={noteStyles.exchange}>
-                        <p className={noteStyles.question}>{exchange.question}</p>
+                    <Fragment key={position}>
+                        <Question text={exchange.question} />
                         {exchange.answer && (
-                            <div className={noteStyles.answer}>
+                            <Answer exchange={exchange}>
                                 <GitHubMarkdown text={exchange.answer} />
-                            </div>
+                            </Answer>
                         )}
-                    </div>
+                    </Fragment>
                 ))
             ) : (
                 <>
-                    {note.body && <div className={`${noteStyles.body} ${noteStyles.typed}`}>{note.body}</div>}
+                    {note.body && <NoteBody note={note} />}
                     {note.replies.map((reply, position) => (
                         <Reply
                             key={position}

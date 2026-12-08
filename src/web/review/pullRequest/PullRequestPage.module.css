@@ -702,37 +702,9 @@ a.check:hover {
     font-size: 12px;
 }
 
-.comment {
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
-}
-
-.comment + .comment {
-    margin-top: 10px;
-}
-
-.commentHeading {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 37px;
-    padding: 6px 8px 6px 12px;
-    background: var(--panel);
-    border-radius: var(--radius-md);
-}
-
-summary.commentHeading {
-    cursor: pointer;
-}
-
-/* The mark that a comment folds. It points down while the comment is open. */
-.comment[open] > .commentHeading .commentFold svg {
-    transform: rotate(90deg);
-}
-
-.comment[open] > .commentHeading {
-    border-bottom: 1px solid var(--border);
-    border-radius: var(--radius-md) var(--radius-md) 0 0;
+/* A comment or review under the pull request, drawn as a message is on a card, at the page's width. */
+.conversation .comment {
+    margin: 0 0 8px;
 }
 
 .bot {
@@ -752,6 +724,7 @@ summary.commentHeading {
 
 /* Goes to a comment on a commit in that commit's chapter. */
 .commentChapter {
+    margin-block: -3px;
     padding: 2px 8px;
     border-radius: var(--radius);
     color: var(--muted);
@@ -769,6 +742,7 @@ summary.commentHeading {
     justify-content: center;
     width: 24px;
     height: 24px;
+    margin-block: -5px;
     border-radius: var(--radius);
     color: var(--muted);
 }
@@ -781,8 +755,4 @@ summary.commentHeading {
 .commentLink svg {
     width: 13px;
     height: 13px;
-}
-
-.commentBody {
-    padding: 10px 12px;
 }

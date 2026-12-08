@@ -10,6 +10,7 @@ import { ChatIcon } from "../../icons"
 
 import { useCollapsed, useOpened } from "../useCollapsed"
 
+import { Message } from "./Message"
 import styles from "./Notes.module.css"
 import { useNotesContext } from "./NotesContext"
 import { ThreadInput } from "./ThreadInput"
@@ -112,25 +113,31 @@ export function CollapseButton(props: { label: string; isCollapsed: boolean; onT
     )
 }
 
-/** One reply under a note. An agent writes Markdown; the reader's own words are shown as typed. */
+/** A note's own words, the first message of its thread. */
+export function NoteBody(props: { note: Note }) {
+    return (
+        <Message author="You" details={<span>{formatDate(props.note.createdAt)}</span>}>
+            <GitHubMarkdown text={props.note.body} isTyped />
+        </Message>
+    )
+}
+
+/** One reply under a note: an agent's, or the reader's answer to it. */
 export function Reply(props: { reply: NoteReply; isWaiting: boolean }) {
     const { reply } = props
 
     return (
-        <div className={styles.reply}>
-            <div className={styles.replyHeading}>
-                <span className={styles.kind}>{reply.author === "agent" ? "Agent" : "You"}</span>
-                <span>{formatDate(reply.createdAt)}</span>
-                {props.isWaiting && <span>not sent</span>}
-            </div>
-            {reply.author === "agent" ? (
-                <div className={styles.replyBody}>
-                    <GitHubMarkdown text={reply.body} />
-                </div>
-            ) : (
-                <div className={`${styles.replyBody} ${styles.typed}`}>{reply.body}</div>
-            )}
-        </div>
+        <Message
+            author={reply.author === "agent" ? "Agent" : "You"}
+            details={
+                <>
+                    <span>{formatDate(reply.createdAt)}</span>
+                    {props.isWaiting && <span>not sent</span>}
+                </>
+            }
+        >
+            <GitHubMarkdown text={reply.body} isTyped={reply.author === "reader"} />
+        </Message>
     )
 }
 
@@ -188,7 +195,7 @@ export function NoteCard(props: NoteCardProps) {
     const sentAt = note.sentAt
     const thread = (
         <>
-            {note.body && <div className={`${styles.body} ${styles.typed}`}>{note.body}</div>}
+            {note.body && <NoteBody note={note} />}
             {props.hasLostItsLines && note.lines && note.lines.text.trim() !== "" && (
                 <pre className={styles.oldLines}>{note.lines.text}</pre>
             )}

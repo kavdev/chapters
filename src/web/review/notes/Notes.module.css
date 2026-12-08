@@ -113,16 +113,6 @@ summary.heading {
     font-weight: 600;
 }
 
-.body {
-    padding: 0 10px 8px;
-    overflow-wrap: anywhere;
-}
-
-/* Words as the reader typed them, line breaks and all. */
-.typed {
-    white-space: pre-wrap;
-}
-
 .lost {
     color: var(--warning);
 }
@@ -152,24 +142,44 @@ summary.heading {
     visibility: hidden;
 }
 
-/* A reply under a note: an agent's, or the reader's answer to it. */
-.reply {
+/*
+ * One message on a card, whoever wrote it: a note's words, a reply, a question to Claude, its answer, a comment
+ * on GitHub. Each is a shaded box headed by who wrote it.
+ */
+.message {
     margin: 0 10px 8px;
-    padding: 6px 10px 2px;
+    padding: 6px 10px;
     border-radius: var(--radius);
     background: var(--tint);
 }
 
-.replyHeading {
+.messageHeading {
     display: flex;
-    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 8px;
     color: var(--muted);
     font-size: 12px;
 }
 
-.replyBody {
-    padding: 2px 0 4px;
+.messageHeading > svg {
+    flex: none;
+    width: 13px;
+    height: 13px;
+}
+
+/* The line of a message that folds, which folds and unfolds it. */
+.messageFold {
+    cursor: pointer;
+}
+
+.messageBody {
+    padding-top: 2px;
     overflow-wrap: anywhere;
+}
+
+.message .error {
+    padding: 0;
 }
 
 /*
@@ -283,7 +293,7 @@ summary.heading {
     animation: arrive var(--duration) var(--ease-out);
 }
 
-/* An answer, and the line under it that says who wrote it, come in as the box's buttons do. */
+/* An answer, and the line at its foot that says what it took, come in as the box's buttons do. */
 .answer,
 .run {
     animation: arrive var(--duration) var(--ease-out);
@@ -461,43 +471,14 @@ summary.heading {
     margin-left: 2px;
 }
 
-/* One question and its answer. A follow-up is set off from the answer before it by a line. */
-.exchange {
-    padding: 0 10px 8px;
-}
-
-.exchange + .exchange {
-    padding-top: 8px;
-    border-top: 1px solid var(--border);
-}
-
-.question {
-    font-weight: 600;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-}
-
-.answer {
-    margin-top: 6px;
-    color: var(--text);
-}
-
-/* Who answered, how long it took, what it cost and what it read. */
+/* How long an answer took, what it cost and what it read, at its foot. */
 .run {
     margin-top: 4px;
     color: var(--faint);
     font-size: 12px;
 }
 
-/* The line under a question that is being answered: Claude's spark at work, and what it is doing right now. */
-.reading {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-top: 6px;
-    font-size: 12px;
-}
-
+/* The head of an answer that is being written: Claude's spark at work, and what it is doing right now. */
 .working {
     display: grid;
     flex: none;
@@ -560,10 +541,6 @@ summary.heading {
     .shimmer {
         color: var(--muted);
     }
-}
-
-.exchange .error {
-    padding: 6px 0 0;
 }
 
 /* Asks a question again that got no answer. It sits at the end of the line that says so. */
@@ -637,13 +614,6 @@ summary.heading {
 
 .thread.sent {
     border-left-color: color-mix(in srgb, var(--github) 45%, var(--border));
-}
-
-.commentHeading {
-    display: flex;
-    gap: 8px;
-    color: var(--muted);
-    font-size: 12px;
 }
 
 /* A comment or a reply that was sent and that GitHub does not list yet. */

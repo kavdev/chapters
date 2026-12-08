@@ -3,6 +3,7 @@ import { formatDate, formatDay } from "../../format"
 import { GitHubMarkdown } from "../../GitHubMarkdown"
 import { GitHubIcon } from "../../icons"
 
+import { Message } from "./Message"
 import { DeleteNoteButton } from "./NoteCard"
 import styles from "./Notes.module.css"
 import { useNotesContext } from "./NotesContext"
@@ -64,15 +65,13 @@ export function PostingCard(props: { entry: PostingComment; editing: NoteEditing
                     )}
                 </span>
             </div>
-            <div className={`${styles.exchange} ${entry.failure === null ? styles.onItsWay : ""}`}>
-                <div className={styles.commentHeading}>
-                    <span className={styles.kind}>{context.viewer ?? "You"}</span>
-                    <span title={formatDate(entry.createdAt)}>{formatDay(entry.createdAt)}</span>
-                </div>
-                <div className={styles.answer}>
-                    <GitHubMarkdown text={entry.body} />
-                </div>
-            </div>
+            <Message
+                className={entry.failure === null ? styles.onItsWay : ""}
+                author={context.viewer ?? "You"}
+                details={<span title={formatDate(entry.createdAt)}>{formatDay(entry.createdAt)}</span>}
+            >
+                <GitHubMarkdown text={entry.body} />
+            </Message>
             {entry.failure !== null && (
                 <p className={styles.error} role="alert">
                     GitHub did not take it. {entry.failure}

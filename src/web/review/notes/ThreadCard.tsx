@@ -9,6 +9,7 @@ import { GitHubMarkdown } from "../../GitHubMarkdown"
 import { GitHubIcon } from "../../icons"
 import { useCollapsed, useOpened } from "../useCollapsed"
 
+import { Message } from "./Message"
 import { CollapseButton } from "./NoteCard"
 import { PendingReviewNotice } from "./NoteComposer"
 import styles from "./Notes.module.css"
@@ -79,32 +80,36 @@ export function ThreadCard(props: { thread: ReviewThread }) {
         <>
             {!thread.place?.lines && thread.code && <pre className={styles.oldLines}>{thread.code}</pre>}
             {thread.comments.map((comment) => (
-                <div key={comment.id} className={styles.exchange}>
-                    <div className={styles.commentHeading}>
-                        <span className={styles.kind}>{comment.author}</span>
-                        <span title={formatDate(comment.createdAt)}>{formatDay(comment.createdAt)}</span>
-                        {comment.isPending && (
-                            <span title="Part of a review you started on GitHub and have not submitted. Only you see it.">
-                                pending
-                            </span>
-                        )}
-                    </div>
-                    <div className={styles.answer}>
-                        <GitHubMarkdown text={withSuggestions(comment.body, thread.code)} />
-                    </div>
-                </div>
+                <Message
+                    key={comment.id}
+                    author={comment.author}
+                    details={
+                        <>
+                            <span title={formatDate(comment.createdAt)}>{formatDay(comment.createdAt)}</span>
+                            {comment.isPending && (
+                                <span title="Part of a review you started on GitHub and have not submitted. Only you see it.">
+                                    pending
+                                </span>
+                            )}
+                        </>
+                    }
+                >
+                    <GitHubMarkdown text={withSuggestions(comment.body, thread.code)} />
+                </Message>
             ))}
             {sending && (
-                <div className={`${styles.exchange} ${styles.onItsWay}`}>
-                    <div className={styles.commentHeading}>
-                        <span className={styles.kind}>{context.viewer ?? "You"}</span>
-                        <span>{formatDay(sending.createdAt)}</span>
-                        <span>posting…</span>
-                    </div>
-                    <div className={styles.answer}>
-                        <GitHubMarkdown text={withSuggestions(sending.body, thread.code)} />
-                    </div>
-                </div>
+                <Message
+                    className={styles.onItsWay}
+                    author={context.viewer ?? "You"}
+                    details={
+                        <>
+                            <span>{formatDay(sending.createdAt)}</span>
+                            <span>posting…</span>
+                        </>
+                    }
+                >
+                    <GitHubMarkdown text={withSuggestions(sending.body, thread.code)} />
+                </Message>
             )}
             {thread.canReply && context.pendingReviewUrl && (
                 <PendingReviewNotice url={context.pendingReviewUrl} isShort />

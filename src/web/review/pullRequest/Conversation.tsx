@@ -1,8 +1,8 @@
 import type { CheckState, ConversationEntry } from "../../../shared/pullRequest"
-import { Chevron } from "../../Chevron"
 import { formatDate } from "../../format"
 import { GitHubMarkdown } from "../../GitHubMarkdown"
 import { ExternalLinkIcon } from "../../icons"
+import { Message } from "../notes/Message"
 
 import { CheckStateIcon } from "./CheckStateIcon"
 import styles from "./PullRequestPage.module.css"
@@ -34,7 +34,7 @@ export function Conversation(props: {
     ].filter((count) => count !== null)
 
     return (
-        <section>
+        <section className={styles.conversation}>
             <h3 className={styles.sectionTitle}>
                 Conversation{" "}
                 <span className={styles.sectionNote}>{counts.length > 0 ? counts.join(", ") : "Nothing yet"}</span>
@@ -42,11 +42,10 @@ export function Conversation(props: {
             {props.entries.map((entry) => {
                 const verdict = entry.verdict ? VERDICT_TEXTS[entry.verdict] : null
                 const chapter = props.chapterOfComment(entry)
-                const heading = (
+                const details = (
                     <>
-                        {verdict && <CheckStateIcon state={verdict.state} label={verdict.text} />}
-                        <strong>{entry.author}</strong>
                         {entry.isBot && <span className={styles.bot}>bot</span>}
+                        {verdict && <CheckStateIcon state={verdict.state} label={verdict.text} />}
                         {verdict && <span>{verdict.text}</span>}
                         <span className={styles.commentDate}>{formatDate(entry.createdAt)}</span>
                         {chapter !== null && (
@@ -77,29 +76,19 @@ export function Conversation(props: {
                         )}
                     </>
                 )
-                const key = `${entry.author}/${entry.createdAt}/${entry.verdict ?? "comment"}`
-
                 // A review without text of its own is its heading alone, with nothing to unfold.
-                if (entry.body.trim() === "") {
-                    return (
-                        <div key={key} className={`${styles.comment} ${styles.commentHeading}`}>
-                            {heading}
-                        </div>
-                    )
-                }
+                const hasText = entry.body.trim() !== ""
 
                 return (
-                    <details key={key} className={styles.comment} open={!entry.isBot || verdict !== null}>
-                        <summary className={styles.commentHeading}>
-                            <span className={styles.commentFold}>
-                                <Chevron isOpen={false} />
-                            </span>
-                            {heading}
-                        </summary>
-                        <div className={styles.commentBody}>
-                            <GitHubMarkdown text={entry.body} />
-                        </div>
-                    </details>
+                    <Message
+                        key={`${entry.author}/${entry.createdAt}/${entry.verdict ?? "comment"}`}
+                        className={styles.comment}
+                        author={entry.author}
+                        details={details}
+                        startsOpen={hasText ? !entry.isBot || verdict !== null : undefined}
+                    >
+                        {hasText && <GitHubMarkdown text={entry.body} />}
+                    </Message>
                 )
             })}
         </section>

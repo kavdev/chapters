@@ -53,7 +53,8 @@ and a real lookup are still to be seen.
    Ctrl+Enter asks; Enter is a new line.
 3. **While it works:** the Claude spark turns, and the line beside it says what Claude is doing: "Reading
    core/mixins.py…", "Searching for …", "Looking up ENG-… in Linear…".
-4. **The answer:** under it, the model, the time, the cost, and how many files and lookups it read.
+4. **The answer:** in its own box headed by the Claude spark and the model, under the question's box headed "You";
+   at its foot, the time, the cost, and how many files and lookups it read.
 5. **Later-chapter question:** on an early chapter, ask about something a later chapter changes. The answer should
    name that chapter by short SHA, and the SHA should be a link that opens it.
 6. **Context:** ask something only a ticket's comments, the pull request's conversation, another pull request or

@@ -2,10 +2,15 @@ import { useMemo, useRef, type ReactNode } from "react"
 import ReactMarkdown, { type Components } from "react-markdown"
 import rehypeRaw from "rehype-raw"
 import rehypeSanitize from "rehype-sanitize"
+import remarkBreaks from "remark-breaks"
 import remarkGfm from "remark-gfm"
 
 import styles from "./GitHubMarkdown.module.css"
+import { endQuotes } from "./quotes"
 import { TextImage, TextLink } from "./TextMedia"
+
+const GITHUB_PLUGINS = [remarkGfm]
+const TYPED_PLUGINS = [remarkGfm, remarkBreaks]
 
 /**
  * Text written on GitHub: a pull request's description or a comment on it. It is GitHub's Markdown, tables and
@@ -22,6 +27,11 @@ export function GitHubMarkdown(props: {
      * returns nothing for is drawn as usual, opening in a new tab.
      */
     renderLink?: (href: string, children: ReactNode) => ReactNode | undefined
+    /**
+     * The reader's own words, typed in this page: a note, a reply under one, or a question to Claude. Each line
+     * break is kept as it was typed, and a quote ends at the first line that does not start with `>`.
+     */
+    isTyped?: boolean
 }) {
     // The link component is made once. Made anew on each draw, it would be a different component every time, and
     // every link would be thrown away and rebuilt, in the middle of a click on it if the page drew just then.
@@ -39,11 +49,11 @@ export function GitHubMarkdown(props: {
     return (
         <div className={styles.markdown}>
             <ReactMarkdown
-                remarkPlugins={[remarkGfm]}
+                remarkPlugins={props.isTyped ? TYPED_PLUGINS : GITHUB_PLUGINS}
                 rehypePlugins={[rehypeRaw, rehypeSanitize]}
                 components={components}
             >
-                {props.text}
+                {props.isTyped ? endQuotes(props.text) : props.text}
             </ReactMarkdown>
         </div>
     )
